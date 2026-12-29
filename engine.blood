@@ -1,0 +1,714 @@
+namespace blood_dash
+
+pub const STATUS_PLAYING: i32 = 0
+pub const STATUS_STAGE_CLEAR: i32 = 1
+pub const STATUS_GAME_OVER: i32 = 2
+
+pub const SFX_DASH: i32 = 1
+pub const SFX_WALL: i32 = 2
+pub const SFX_GEM: i32 = 4
+pub const SFX_CORE: i32 = 8
+pub const SFX_PORTAL_OPEN: i32 = 16
+pub const SFX_STAGE_CLEAR: i32 = 32
+pub const SFX_HURT: i32 = 64
+pub const SFX_SHIELD: i32 = 128
+pub const SFX_WARP: i32 = 256
+pub const SFX_GAME_OVER: i32 = 512
+
+pub const COLOR_PLAYER: i32 = 0
+pub const COLOR_GEM: i32 = 1
+pub const COLOR_CORE: i32 = 2
+pub const COLOR_PORTAL: i32 = 3
+pub const COLOR_HAZARD: i32 = 4
+pub const COLOR_SHIELD: i32 = 5
+pub const COLOR_WARP: i32 = 6
+
+const DASH_SPEED_MILLI: i32 = 25000
+const PULSE_PERIOD_MS: i32 = 3200
+const PULSE_WARN_START_MS: i32 = 1700
+const PULSE_DEADLY_START_MS: i32 = 2300
+const COMBO_WINDOW_MS: i32 = 2400
+const CLEAR_WAIT_MS: i32 = 1350
+const MAX_HEARTS: i32 = 3
+const MAX_PARTICLES: u64 = 48
+const MAX_TRAIL: u64 = 14
+
+@derive(Copy, Eq)
+pub struct Particle {
+    pub x_milli: i32
+    pub y_milli: i32
+    pub vx_milli: i32
+    pub vy_milli: i32
+    pub life_ms: i32
+    pub max_life_ms: i32
+    pub color_kind: i32
+    pub size_milli: i32
+}
+
+@derive(Copy, Eq)
+pub struct TrailDot {
+    pub x_milli: i32
+    pub y_milli: i32
+    pub life_ms: i32
+}
+
+pub struct Game {
+    pub run_seed: u64
+    pub stage_num: i32
+    pub status: i32
+    pub stage: StageData
+    pub score: i32
+    pub best_score: i32
+    pub hearts: i32
+    pub has_shield: bool
+    pub cores_collected: i32
+    pub portal_open: bool
+    pub combo: i32
+    pub combo_timer_ms: i32
+    pub moves: i32
+    pub player_x_milli: i32
+    pub player_y_milli: i32
+    pub cell_x: i32
+    pub cell_y: i32
+    pub move_dir: i32
+    pub queued_dir: i32
+    pub is_moving: bool
+    pub squash_ms: i32
+    pub squash_dir: i32
+    pub invuln_ms: i32
+    pub shake_ms: i32
+    pub warp_cooldown_ms: i32
+    pub time_ms: i32
+    pub clear_timer_ms: i32
+    pub trail_accum_ms: i32
+    pub sfx_flags: i32
+    pub fx_rng: Rng
+    pub particles: Vec<Particle>
+    pub trail: Vec<TrailDot>
+}
+
+pub fn Game.new(seed: u64) -> Game {
+    let actual_seed = if seed == 0 { 0x517C_C1B7_2722_0A95 } else { seed }
+    let st = generate_stage(actual_seed, 1)
+    let sx = st.start_x
+    let sy = st.start_y
+    Game {
+        run_seed: actual_seed
+        stage_num: 1
+        status: STATUS_PLAYING
+        stage: move st
+        score: 0
+        best_score: 0
+        hearts: MAX_HEARTS
+        has_shield: false
+        cores_collected: 0
+        portal_open: false
+        combo: 1
+        combo_timer_ms: 0
+        moves: 0
+        player_x_milli: sx * 1000
+        player_y_milli: sy * 1000
+        cell_x: sx
+        cell_y: sy
+        move_dir: -1
+        queued_dir: -1
+        is_moving: false
+        squash_ms: 0
+        squash_dir: 0
+        invuln_ms: 400
+        shake_ms: 0
+        warp_cooldown_ms: 0
+        time_ms: 0
+        clear_timer_ms: 0
+        trail_accum_ms: 0
+        sfx_flags: 0
+        fx_rng: Rng.from_seed(actual_seed ^ 0xA5A5_5A5A)
+        particles: []
+        trail: []
+    }
+}
+
+priv fn Game.load_stage(mut g: Game, stage_num: i32) {
+    let st = generate_stage(g.run_seed, stage_num)
+    let sx = st.start_x
+    let sy = st.start_y
+    g.stage_num = stage_num
+    g.stage = move st
+    g.status = STATUS_PLAYING
+    g.cores_collected = 0
+    g.portal_open = false
+    g.combo = 1
+    g.combo_timer_ms = 0
+    g.moves = 0
+    g.player_x_milli = sx * 1000
+    g.player_y_milli = sy * 1000
+    g.cell_x = sx
+    g.cell_y = sy
+    g.move_dir = -1
+    g.queued_dir = -1
+    g.is_moving = false
+    g.squash_ms = 0
+    g.invuln_ms = 550
+    g.warp_cooldown_ms = 0
+    g.time_ms = 0
+    g.clear_timer_ms = 0
+    g.trail_accum_ms = 0
+    g.particles.clear()
+    g.trail.clear()
+    g.spawn_burst(sx * 1000, sy * 1000, 12, COLOR_PLAYER)
+}
+
+pub fn Game.restart_or_retry(mut g: Game) {
+    if g.status == STATUS_GAME_OVER {
+        g.score = 0
+        g.hearts = MAX_HEARTS
+        g.has_shield = false
+        g.load_stage(1)
+    } else {
+        g.load_stage(g.stage_num)
+    }
+}
+
+pub fn Game.new_random_stage(mut g: Game, new_seed: u64) {
+    let s = if new_seed == 0 { g.fx_rng.next_u64() } else { new_seed }
+    g.run_seed = if s == 0 { 0x1234_5678_9ABC_DEF0 } else { s }
+    if g.status == STATUS_GAME_OVER {
+        g.score = 0
+        g.hearts = MAX_HEARTS
+        g.has_shield = false
+        g.load_stage(1)
+    } else {
+        g.load_stage(g.stage_num)
+    }
+}
+
+pub fn Game.advance_next_stage(mut g: Game) {
+    if g.status == STATUS_STAGE_CLEAR {
+        let next = g.stage_num + 1
+        if next % 3 == 1 && g.hearts < MAX_HEARTS {
+            g.hearts += 1
+        }
+        g.load_stage(next)
+    }
+}
+
+priv fn Game.spawn_burst(mut g: Game, x_milli: i32, y_milli: i32, count: i32, color_kind: i32) {
+    for _ in 0..count.to_u64() {
+        if g.particles.len() >= MAX_PARTICLES { break }
+        let vx = g.fx_rng.next_range_i32(-3600, 3601)
+        let vy = g.fx_rng.next_range_i32(-3600, 3601)
+        let life = g.fx_rng.next_range_i32(220, 480)
+        let sz = g.fx_rng.next_range_i32(90, 210)
+        g.particles.push(Particle {
+            x_milli
+            y_milli
+            vx_milli: vx
+            vy_milli: vy
+            life_ms: life
+            max_life_ms: life
+            color_kind
+            size_milli: sz
+        })
+    }
+}
+
+priv fn Game.pulse_phase(g: Game) -> i32 {
+    let t = g.time_ms % PULSE_PERIOD_MS
+    if t < PULSE_WARN_START_MS {
+        0
+    } else if t < PULSE_DEADLY_START_MS {
+        1
+    } else {
+        2
+    }
+}
+
+priv fn Game.pulse_progress_milli(g: Game) -> i32 {
+    let t = g.time_ms % PULSE_PERIOD_MS
+    if t < PULSE_WARN_START_MS {
+        (t * 1000) / PULSE_WARN_START_MS
+    } else if t < PULSE_DEADLY_START_MS {
+        ((t - PULSE_WARN_START_MS) * 1000) / (PULSE_DEADLY_START_MS - PULSE_WARN_START_MS)
+    } else {
+        ((t - PULSE_DEADLY_START_MS) * 1000) / (PULSE_PERIOD_MS - PULSE_DEADLY_START_MS)
+    }
+}
+
+priv fn Game.add_score(mut g: Game, pts: i32) {
+    g.score += pts
+    if g.score > g.best_score {
+        g.best_score = g.score
+    }
+}
+
+priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
+    if dir < 0 || dir > 3 { return false }
+    let nx = g.cell_x + dir_dx(dir)
+    let ny = g.cell_y + dir_dy(dir)
+    if !in_bounds(nx, ny) { return false }
+    if g.stage.tiles[cell_idx(nx, ny)] == TILE_WALL {
+        // Tiny wall bump feedback when swiping directly into an adjacent wall
+        g.squash_ms = 110
+        g.squash_dir = dir
+        g.sfx_flags = g.sfx_flags | SFX_WALL
+        return false
+    }
+    g.move_dir = dir
+    g.is_moving = true
+    g.moves += 1
+    g.sfx_flags = g.sfx_flags | SFX_DASH
+    true
+}
+
+pub fn Game.swipe(mut g: Game, dir: i32) {
+    if dir < 0 || dir > 3 { return }
+    if g.status == STATUS_STAGE_CLEAR {
+        g.advance_next_stage()
+        return
+    }
+    if g.status == STATUS_GAME_OVER {
+        return
+    }
+    if g.is_moving {
+        g.queued_dir = dir
+    } else {
+        let _ = g.try_start_move(dir)
+    }
+}
+
+priv fn Game.damage_player(mut g: Game) {
+    if g.invuln_ms > 0 || g.status != STATUS_PLAYING { return }
+    if g.has_shield {
+        g.has_shield = false
+        g.invuln_ms = 950
+        g.shake_ms = 200
+        g.sfx_flags = g.sfx_flags | SFX_SHIELD
+        g.spawn_burst(g.player_x_milli, g.player_y_milli, 18, COLOR_SHIELD)
+        return
+    }
+
+    g.hearts -= 1
+    g.combo = 1
+    g.combo_timer_ms = 0
+    g.shake_ms = 280
+    g.is_moving = false
+    g.queued_dir = -1
+    g.spawn_burst(g.player_x_milli, g.player_y_milli, 22, COLOR_HAZARD)
+
+    if g.hearts <= 0 {
+        g.hearts = 0
+        g.status = STATUS_GAME_OVER
+        g.sfx_flags = g.sfx_flags | SFX_GAME_OVER
+    } else {
+        g.sfx_flags = g.sfx_flags | SFX_HURT
+        g.invuln_ms = 1100
+        g.cell_x = g.stage.start_x
+        g.cell_y = g.stage.start_y
+        g.player_x_milli = g.cell_x * 1000
+        g.player_y_milli = g.cell_y * 1000
+        g.trail.clear()
+        g.spawn_burst(g.player_x_milli, g.player_y_milli, 10, COLOR_PLAYER)
+    }
+}
+
+priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
+    g.cell_x = cx
+    g.cell_y = cy
+    let idx = cell_idx(cx, cy)
+
+    // Collect items first
+    let item = g.stage.items[idx]
+    if item == ITEM_GEM {
+        g.stage.items[idx] = ITEM_NONE
+        g.add_score(10 * g.combo)
+        if g.combo < 12 { g.combo += 1 }
+        g.combo_timer_ms = COMBO_WINDOW_MS
+        g.sfx_flags = g.sfx_flags | SFX_GEM
+        g.spawn_burst(cx * 1000, cy * 1000, 6, COLOR_GEM)
+    } else if item == ITEM_CORE {
+        g.stage.items[idx] = ITEM_NONE
+        g.cores_collected += 1
+        g.add_score(100 + g.stage_num * 15)
+        if g.combo < 12 { g.combo += 1 }
+        g.combo_timer_ms = COMBO_WINDOW_MS
+        g.sfx_flags = g.sfx_flags | SFX_CORE
+        g.spawn_burst(cx * 1000, cy * 1000, 14, COLOR_CORE)
+        if g.cores_collected >= g.stage.cores_total && !g.portal_open {
+            g.portal_open = true
+            g.sfx_flags = g.sfx_flags | SFX_PORTAL_OPEN
+            g.spawn_burst(g.stage.portal_x * 1000, g.stage.portal_y * 1000, 20, COLOR_PORTAL)
+        }
+    } else if item == ITEM_SHIELD {
+        g.stage.items[idx] = ITEM_NONE
+        g.has_shield = true
+        g.add_score(50)
+        g.sfx_flags = g.sfx_flags | SFX_SHIELD
+        g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_SHIELD)
+    }
+
+    let tile = g.stage.tiles[idx]
+    if tile == TILE_SPIKE {
+        g.player_x_milli = cx * 1000
+        g.player_y_milli = cy * 1000
+        g.damage_player()
+        return true
+    }
+    if tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
+        g.player_x_milli = cx * 1000
+        g.player_y_milli = cy * 1000
+        g.damage_player()
+        return true
+    }
+    if tile == TILE_PORTAL && g.portal_open {
+        g.player_x_milli = cx * 1000
+        g.player_y_milli = cy * 1000
+        g.is_moving = false
+        g.queued_dir = -1
+        let eff_bonus = if g.moves < 16 { (16 - g.moves) * 15 } else { 0 }
+        g.add_score(250 + g.stage_num * 50 + eff_bonus)
+        g.status = STATUS_STAGE_CLEAR
+        g.clear_timer_ms = CLEAR_WAIT_MS
+        g.sfx_flags = g.sfx_flags | SFX_STAGE_CLEAR
+        g.spawn_burst(cx * 1000, cy * 1000, 28, COLOR_PORTAL)
+        return true
+    }
+    if g.warp_cooldown_ms == 0 {
+        if tile == TILE_WARP_A && g.stage.warp_b_idx >= 0 {
+            let dest = g.stage.warp_b_idx.to_u64()
+            g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
+            g.cell_x = idx_x(dest)
+            g.cell_y = idx_y(dest)
+            g.player_x_milli = g.cell_x * 1000
+            g.player_y_milli = g.cell_y * 1000
+            g.is_moving = false
+            g.warp_cooldown_ms = 360
+            g.sfx_flags = g.sfx_flags | SFX_WARP
+            g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
+            return true
+        }
+        if tile == TILE_WARP_B && g.stage.warp_a_idx >= 0 {
+            let dest = g.stage.warp_a_idx.to_u64()
+            g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
+            g.cell_x = idx_x(dest)
+            g.cell_y = idx_y(dest)
+            g.player_x_milli = g.cell_x * 1000
+            g.player_y_milli = g.cell_y * 1000
+            g.is_moving = false
+            g.warp_cooldown_ms = 360
+            g.sfx_flags = g.sfx_flags | SFX_WARP
+            g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
+            return true
+        }
+    }
+    false
+}
+
+priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
+    if !g.is_moving || g.status != STATUS_PLAYING { return }
+
+    let rem = (DASH_SPEED_MILLI * dt_ms) / 1000
+    while rem > 0 && g.is_moving && g.status == STATUS_PLAYING {
+        let dx = dir_dx(g.move_dir)
+        let dy = dir_dy(g.move_dir)
+        let nx = g.cell_x + dx
+        let ny = g.cell_y + dy
+
+        // Distance to center of current cell or next cell
+        let target_x = if in_bounds(nx, ny) && g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL {
+            nx * 1000
+        } else {
+            g.cell_x * 1000
+        }
+        let target_y = if in_bounds(nx, ny) && g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL {
+            ny * 1000
+        } else {
+            g.cell_y * 1000
+        }
+
+        let blocked = target_x == g.cell_x * 1000 && target_y == g.cell_y * 1000
+        if blocked {
+            g.player_x_milli = g.cell_x * 1000
+            g.player_y_milli = g.cell_y * 1000
+            g.is_moving = false
+            g.squash_ms = 160
+            g.squash_dir = g.move_dir
+            g.shake_ms = if g.shake_ms < 75 { 75 } else { g.shake_ms }
+            g.sfx_flags = g.sfx_flags | SFX_WALL
+            g.spawn_burst(
+                g.player_x_milli + dx * 350,
+                g.player_y_milli + dy * 350,
+                6,
+                COLOR_PLAYER
+            )
+            if g.queued_dir >= 0 {
+                let q = g.queued_dir
+                g.queued_dir = -1
+                let _ = g.try_start_move(q)
+            }
+            break
+        }
+
+        let dist = if dx != 0 {
+            abs_i32(target_x - g.player_x_milli)
+        } else {
+            abs_i32(target_y - g.player_y_milli)
+        }
+
+        if rem >= dist {
+            g.player_x_milli = target_x
+            g.player_y_milli = target_y
+            rem -= dist
+            let interrupted = g.enter_cell(nx, ny)
+            if interrupted {
+                break
+            }
+        } else {
+            g.player_x_milli += dx * rem
+            g.player_y_milli += dy * rem
+            rem = 0
+        }
+    }
+}
+
+priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
+    for i in 0..g.stage.sentinels.len() {
+        let s = g.stage.sentinels[i]
+        let delta = (s.speed_milli * dt_ms) / 1000
+        let np = s.pos_milli + s.vel_dir * delta
+        let nv = s.vel_dir
+        if np >= s.max_pos {
+            np = s.max_pos
+            nv = -1
+        } else if np <= s.min_pos {
+            np = s.min_pos
+            nv = 1
+        }
+        g.stage.sentinels[i] = Sentinel {
+            pos_milli: np
+            vel_dir: nv
+            ..s
+        }
+
+        if g.status == STATUS_PLAYING && g.invuln_ms == 0 {
+            let sx = if s.axis == 0 { np } else { s.fixed * 1000 }
+            let sy = if s.axis == 0 { s.fixed * 1000 } else { np }
+            let dx = g.player_x_milli - sx
+            let dy = g.player_y_milli - sy
+            if dx * dx + dy * dy < 540 * 540 {
+                g.damage_player()
+            }
+        }
+    }
+}
+
+priv fn Game.step_fx(mut g: Game, dt_ms: i32) {
+    // Emit trail while dashing
+    if g.is_moving {
+        g.trail_accum_ms += dt_ms
+        if g.trail_accum_ms >= 14 {
+            g.trail_accum_ms = 0
+            if g.trail.len() >= MAX_TRAIL {
+                let kept: Vec<TrailDot> = []
+                for i in 1..g.trail.len() {
+                    kept.push(g.trail[i])
+                }
+                g.trail = move kept
+            }
+            g.trail.push(TrailDot {
+                x_milli: g.player_x_milli
+                y_milli: g.player_y_milli
+                life_ms: 210
+            })
+        }
+    }
+
+    // Age trail
+    let next_trail: Vec<TrailDot> = []
+    for i in 0..g.trail.len() {
+        let t = g.trail[i]
+        let nl = t.life_ms - dt_ms
+        if nl > 0 {
+            next_trail.push(TrailDot { life_ms: nl, ..t })
+        }
+    }
+    g.trail = move next_trail
+
+    // Age particles
+    let next_parts: Vec<Particle> = []
+    for i in 0..g.particles.len() {
+        let p = g.particles[i]
+        let nl = p.life_ms - dt_ms
+        if nl > 0 {
+            let nx = p.x_milli + (p.vx_milli * dt_ms) / 1000
+            let ny = p.y_milli + (p.vy_milli * dt_ms) / 1000
+            let nvx = (p.vx_milli * 94) / 100
+            let nvy = (p.vy_milli * 94) / 100
+            next_parts.push(Particle {
+                x_milli: nx
+                y_milli: ny
+                vx_milli: nvx
+                vy_milli: nvy
+                life_ms: nl
+                ..p
+            })
+        }
+    }
+    g.particles = move next_parts
+}
+
+pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
+    let dt = if raw_dt_ms < 0 {
+        0
+    } else if raw_dt_ms > 50 {
+        50
+    } else {
+        raw_dt_ms
+    }
+    if dt == 0 { return }
+
+    g.time_ms += dt
+    if g.squash_ms > 0 { g.squash_ms = if g.squash_ms > dt { g.squash_ms - dt } else { 0 } }
+    if g.invuln_ms > 0 { g.invuln_ms = if g.invuln_ms > dt { g.invuln_ms - dt } else { 0 } }
+    if g.shake_ms > 0 { g.shake_ms = if g.shake_ms > dt { g.shake_ms - dt } else { 0 } }
+    if g.warp_cooldown_ms > 0 { g.warp_cooldown_ms = if g.warp_cooldown_ms > dt { g.warp_cooldown_ms - dt } else { 0 } }
+    if g.combo_timer_ms > 0 {
+        g.combo_timer_ms = if g.combo_timer_ms > dt { g.combo_timer_ms - dt } else { 0 }
+        if g.combo_timer_ms == 0 { g.combo = 1 }
+    }
+
+    if g.status == STATUS_STAGE_CLEAR {
+        g.step_fx(dt)
+        if g.clear_timer_ms > dt {
+            g.clear_timer_ms -= dt
+        } else {
+            g.clear_timer_ms = 0
+            g.advance_next_stage()
+        }
+        return
+    }
+
+    if g.status == STATUS_GAME_OVER {
+        g.step_fx(dt)
+        return
+    }
+
+    g.step_movement(dt)
+
+    // Check standing on a pulse spike when it activates
+    if g.status == STATUS_PLAYING && !g.is_moving {
+        let cur_tile = g.stage.tiles[cell_idx(g.cell_x, g.cell_y)]
+        if cur_tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
+            g.damage_player()
+        }
+    }
+
+    g.step_sentinels(dt)
+    g.step_fx(dt)
+}
+
+/// Packs the complete game render snapshot into a flat `i32` buffer for JS Canvas rendering.
+pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
+    let min_cap: u64 = 33 + GRID_CELLS + GRID_CELLS + 16
+    if out.len() < min_cap { return 0 }
+
+    out[0] = 1
+    out[1] = GRID_W
+    out[2] = GRID_H
+    out[3] = g.status
+    out[4] = g.stage_num
+    out[5] = g.stage.theme
+    out[6] = g.score
+    out[7] = g.best_score
+    out[8] = g.hearts
+    out[9] = MAX_HEARTS
+    out[10] = if g.has_shield { 1 } else { 0 }
+    out[11] = g.cores_collected
+    out[12] = g.stage.cores_total
+    out[13] = if g.portal_open { 1 } else { 0 }
+    out[14] = g.combo
+    out[15] = g.combo_timer_ms
+    out[16] = g.moves
+    out[17] = g.player_x_milli
+    out[18] = g.player_y_milli
+    out[19] = g.move_dir
+    out[20] = if g.is_moving { 1 } else { 0 }
+    out[21] = g.squash_ms
+    out[22] = g.squash_dir
+    out[23] = g.invuln_ms
+    out[24] = g.shake_ms
+    out[25] = g.pulse_phase()
+    out[26] = g.pulse_progress_milli()
+    out[27] = g.time_ms
+    out[28] = (g.stage.seed & 0xFFFF_FFFF).to_i32()
+    out[29] = ((g.stage.seed >> 32) & 0xFFFF_FFFF).to_i32()
+    out[30] = g.sfx_flags
+    out[31] = g.clear_timer_ms
+    out[32] = g.stage.par_moves
+    g.sfx_flags = 0
+
+    let pos: u64 = 33
+    for i in 0..GRID_CELLS {
+        out[pos] = g.stage.tiles[i]
+        pos += 1
+    }
+    for i in 0..GRID_CELLS {
+        out[pos] = g.stage.items[i]
+        pos += 1
+    }
+
+    // Sentinels
+    let n_sent = g.stage.sentinels.len()
+    out[pos] = n_sent.to_i32()
+    pos += 1
+    for i in 0..n_sent {
+        if pos + 4 > out.len() { break }
+        let s = g.stage.sentinels[i]
+        let sx = if s.axis == 0 { s.pos_milli } else { s.fixed * 1000 }
+        let sy = if s.axis == 0 { s.fixed * 1000 } else { s.pos_milli }
+        out[pos] = sx
+        out[pos + 1] = sy
+        out[pos + 2] = s.axis
+        out[pos + 3] = s.vel_dir
+        pos += 4
+    }
+
+    // Particles
+    let n_part = g.particles.len()
+    if pos + 1 + n_part * 5 <= out.len() {
+        out[pos] = n_part.to_i32()
+        pos += 1
+        for i in 0..n_part {
+            let p = g.particles[i]
+            let life_milli = if p.max_life_ms > 0 { (p.life_ms * 1000) / p.max_life_ms } else { 0 }
+            out[pos] = p.x_milli
+            out[pos + 1] = p.y_milli
+            out[pos + 2] = life_milli
+            out[pos + 3] = p.color_kind
+            out[pos + 4] = p.size_milli
+            pos += 5
+        }
+    } else {
+        out[pos] = 0
+        pos += 1
+    }
+
+    // Trail
+    let n_trail = g.trail.len()
+    if pos + 1 + n_trail * 3 <= out.len() {
+        out[pos] = n_trail.to_i32()
+        pos += 1
+        for i in 0..n_trail {
+            let t = g.trail[i]
+            let alpha = (t.life_ms * 1000) / 210
+            out[pos] = t.x_milli
+            out[pos + 1] = t.y_milli
+            out[pos + 2] = alpha
+            pos += 3
+        }
+    } else {
+        out[pos] = 0
+        pos += 1
+    }
+
+    pos.to_i32()
+}

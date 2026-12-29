@@ -1,0 +1,216 @@
+namespace blood_dash
+
+priv fn assert_stage_valid(st: StageData) {
+    // 1. Outer border is solid walls
+    for x in 0..GRID_W.to_u64() {
+        let xi = x.to_i32()
+        assert st.tiles[cell_idx(xi, 0)] == TILE_WALL
+        assert st.tiles[cell_idx(xi, GRID_H - 1)] == TILE_WALL
+    }
+    for y in 0..GRID_H.to_u64() {
+        let yi = y.to_i32()
+        assert st.tiles[cell_idx(0, yi)] == TILE_WALL
+        assert st.tiles[cell_idx(GRID_W - 1, yi)] == TILE_WALL
+    }
+
+    // 2. Start is interior and safe
+    assert st.start_x >= 1 && st.start_x < GRID_W - 1
+    assert st.start_y >= 1 && st.start_y < GRID_H - 1
+    let start_i = cell_idx(st.start_x, st.start_y)
+    assert st.tiles[start_i] == TILE_EMPTY
+
+    // 3. Portal exists and matches coordinates
+    let portal_i = cell_idx(st.portal_x, st.portal_y)
+    assert st.tiles[portal_i] == TILE_PORTAL
+    let portal_count: i32 = 0
+    for i in 0..GRID_CELLS {
+        if st.tiles[i] == TILE_PORTAL { portal_count += 1 }
+    }
+    assert portal_count == 1
+
+    // 4. Exact state-space BFS proves a full non-softlocking tour exists: Start -> all Cores -> Portal
+    let reach = solve_reachability(st.tiles, st.start_x, st.start_y)
+    assert reach.start_safe_dirs >= 2
+    assert reach.touch_dist[portal_i] >= 1
+
+    let core_count: i32 = 0
+    for i in 0..GRID_CELLS {
+        if st.items[i] == ITEM_CORE {
+            core_count += 1
+            assert reach.touch_dist[i] >= 1
+        }
+    }
+    assert core_count == st.cores_total
+    assert core_count >= 2
+
+    let par = solve_full_stage_par(st.tiles, st.items, st.start_x, st.start_y, st.portal_x, st.portal_y)
+    assert par >= 2
+    assert par == st.par_moves
+
+    // 5. No sentinel spawns on top of the start tile
+    for i in 0..st.sentinels.len() {
+        let s = st.sentinels[i]
+        let sx = if s.axis == 0 { s.pos_milli / 1000 } else { s.fixed }
+        let sy = if s.axis == 0 { s.fixed } else { s.pos_milli / 1000 }
+        assert !(sx == st.start_x && sy == st.start_y)
+    }
+}
+
+test "property: every random stage across seeds and depths is guaranteed solvable" (seed: u64, mut random: std.Tape) {
+    let run_seed = random.pick(1_000_000) + seed * 7919 + 1
+    let depth = (random.pick(12) + 1).to_i32()
+    let st = generate_stage(run_seed, depth)
+    assert_stage_valid(st)
+}
+
+test "stages across seeds produce varied layouts" {
+    let a = generate_stage(101, 1)
+    let b = generate_stage(202, 1)
+    let diff: i32 = 0
+    for i in 0..GRID_CELLS {
+        if a.tiles[i] != b.tiles[i] { diff += 1 }
+    }
+    assert diff >= 5
+}
+
+test "swiping moves player to wall and buffered swipe chains cleanly" {
+    let g = Game.new(77)
+    // Pick a safe initial direction from start
+    let chosen: i32 = -1
+    for d in 0..4 {
+        let dir = d.to_i32()
+        let nx = g.cell_x + dir_dx(dir)
+        let ny = g.cell_y + dir_dy(dir)
+        if g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL && g.stage.tiles[cell_idx(nx, ny)] != TILE_SPIKE {
+            chosen = dir
+            break
+        }
+    }
+    assert chosen >= 0
+
+    let start_x = g.cell_x
+    let start_y = g.cell_y
+    g.swipe(chosen)
+    assert g.is_moving
+    assert g.moves == 1
+
+    // Step until dash hits a wall
+    for _ in 0..40 {
+        g.step(20)
+        if !g.is_moving { break }
+    }
+    assert !g.is_moving
+    assert g.cell_x != start_x || g.cell_y != start_y
+}
+
+test "collecting all cores unlocks portal and clears stage" {
+    let g = Game.new(1234)
+    // Build a tiny controlled stage inside g to test core -> portal -> next stage flow
+    let tiles: Vec<i32> = Vec.filled(GRID_CELLS, TILE_WALL)
+    tiles[cell_idx(2, 5)] = TILE_EMPTY
+    tiles[cell_idx(3, 5)] = TILE_EMPTY
+    tiles[cell_idx(4, 5)] = TILE_EMPTY
+    tiles[cell_idx(5, 5)] = TILE_PORTAL
+    let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
+    items[cell_idx(3, 5)] = ITEM_CORE
+    items[cell_idx(4, 5)] = ITEM_CORE
+    g.stage = StageData {
+        tiles: move tiles
+        items: move items
+        start_x: 2
+        start_y: 5
+        portal_x: 5
+        portal_y: 5
+        warp_a_idx: -1
+        warp_b_idx: -1
+        cores_total: 2
+        par_moves: 1
+        theme: 0
+        stage_num: 1
+        seed: 1234
+        sentinels: []
+    }
+    g.cell_x = 2
+    g.cell_y = 5
+    g.player_x_milli = 2000
+    g.player_y_milli = 5000
+    g.cores_collected = 0
+    g.portal_open = false
+
+    // Single swipe right sweeps both cores and triggers the unlocked portal!
+    g.swipe(DIR_RIGHT)
+    for _ in 0..30 {
+        g.step(16)
+    }
+    assert g.cores_collected == 2
+    assert g.portal_open
+    assert g.status == STATUS_STAGE_CLEAR
+    assert g.score > 400
+
+    // Advancing loads Stage 2
+    g.advance_next_stage()
+    assert g.stage_num == 2
+    assert g.status == STATUS_PLAYING
+}
+
+test "shield absorbs hazard hit before hearts and game over at zero hearts" {
+    let g = Game.new(99)
+    let tiles: Vec<i32> = Vec.filled(GRID_CELLS, TILE_WALL)
+    tiles[cell_idx(2, 5)] = TILE_EMPTY
+    tiles[cell_idx(3, 5)] = TILE_SPIKE
+    let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
+    g.stage = StageData {
+        tiles: move tiles
+        items: move items
+        start_x: 2
+        start_y: 5
+        portal_x: 2
+        portal_y: 5
+        warp_a_idx: -1
+        warp_b_idx: -1
+        cores_total: 1
+        par_moves: 1
+        theme: 0
+        stage_num: 1
+        seed: 99
+        sentinels: []
+    }
+    g.cell_x = 2
+    g.cell_y = 5
+    g.player_x_milli = 2000
+    g.player_y_milli = 5000
+    g.invuln_ms = 0
+    g.has_shield = true
+    g.hearts = 1
+
+    // Hit spike with shield: survives, loses shield
+    g.swipe(DIR_RIGHT)
+    for _ in 0..10 { g.step(16) }
+    assert !g.has_shield
+    assert g.hearts == 1
+    assert g.status == STATUS_PLAYING
+
+    // Wait out invuln, reset position and hit spike without shield -> Game Over
+    g.invuln_ms = 0
+    g.cell_x = 2
+    g.player_x_milli = 2000
+    g.swipe(DIR_RIGHT)
+    for _ in 0..10 { g.step(16) }
+    assert g.hearts == 0
+    assert g.status == STATUS_GAME_OVER
+}
+
+test "wasm export lifecycle and snapshot packing" {
+    let h = game_new(2026)
+    assert h != 0
+    let buf: Vec<i32> = Vec.filled(1024, 0)
+    let written = game_snapshot(h, mut buf.items.slice_mut(0, 1024))
+    assert written >= 269
+    assert buf[0] == 1
+    assert buf[1] == GRID_W
+    assert buf[2] == GRID_H
+    assert buf[4] == 1
+    assert buf[12] >= 2
+    assert game_random_stage(h, 9999) == 1
+    assert game_free(h) == 1
+}

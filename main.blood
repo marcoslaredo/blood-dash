@@ -1,0 +1,109 @@
+namespace blood_dash
+
+/// Creates a new Blood Dash game instance stored in `std.hot` and returns its handle.
+@export("game_new")
+pub fn game_new(seed: u64) -> u64 {
+    let g = Game.new(seed)
+    match std.hot.try_box_new(move g) {
+        .Ok(h) => h
+        .Err(_) => 0
+    }
+}
+
+/// Frees a Blood Dash game instance.
+@export("game_free")
+pub fn game_free(handle: u64) -> i32 {
+    if std.hot.try_box_drop<Game>(handle) { 1 } else { 0 }
+}
+
+/// Queues or starts a dash swipe (`0=Up, 1=Right, 2=Down, 3=Left`).
+@export("game_swipe")
+pub fn game_swipe(handle: u64, dir: i32) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.swipe(dir)
+        1
+    } ?? 0
+}
+
+/// Advances the game simulation by `dt_ms` milliseconds.
+@export("game_step")
+pub fn game_step(handle: u64, dt_ms: i32) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.step(dt_ms)
+        g.status
+    } ?? -1
+}
+
+/// Restarts the current stage, or starts a fresh run if in Game Over.
+@export("game_restart")
+pub fn game_restart(handle: u64) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.restart_or_retry()
+        1
+    } ?? 0
+}
+
+/// Jumps to a brand-new randomly generated stage using `new_seed`.
+@export("game_random_stage")
+pub fn game_random_stage(handle: u64, new_seed: u64) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.new_random_stage(new_seed)
+        1
+    } ?? 0
+}
+
+/// Immediately advances when on the Stage Clear celebration screen.
+@export("game_next_stage")
+pub fn game_next_stage(handle: u64) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.advance_next_stage()
+        1
+    } ?? 0
+}
+
+/// Packs the current frame state into `out` and returns the number of `i32`s written.
+@export("game_snapshot")
+pub fn game_snapshot(handle: u64, mut out: [i32]) -> i32 {
+    let .Some(g) = std.hot.try_box_take<Game>(handle) else { return 0 }
+    let n = g.write_snapshot(mut out)
+    let _ = std.hot.try_box_put<Game>(handle, move g)
+    n
+}
+
+/// CLI entrypoint: prints an ASCII map of a randomly generated Stage 1 & Stage 3.
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let st = generate_stage(42, 3)
+    let out = std.bytes.Bytes.new()
+    out.push_str("Blood Dash — Stage 3 (seed 42)\n")
+    for y in 0..GRID_H.to_u64() {
+        for x in 0..GRID_W.to_u64() {
+            let xi = x.to_i32()
+            let yi = y.to_i32()
+            let i = cell_idx(xi, yi)
+            let ch = if xi == st.start_x && yi == st.start_y {
+                "@"
+            } else if st.tiles[i] == TILE_WALL {
+                "#"
+            } else if st.tiles[i] == TILE_SPIKE {
+                "^"
+            } else if st.tiles[i] == TILE_PORTAL {
+                "O"
+            } else if st.tiles[i] == TILE_PULSE_SPIKE {
+                "!"
+            } else if st.tiles[i] == TILE_WARP_A || st.tiles[i] == TILE_WARP_B {
+                "W"
+            } else if st.items[i] == ITEM_CORE {
+                "*"
+            } else if st.items[i] == ITEM_SHIELD {
+                "S"
+            } else if st.items[i] == ITEM_GEM {
+                "."
+            } else {
+                " "
+            }
+            out.push_str(ch)
+        }
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+}
