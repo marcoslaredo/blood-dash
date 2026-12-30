@@ -3,70 +3,228 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="data:," />
-  <title>Blood Dash — Procedural Mobile Arcade (Blood -> WASM)</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Blood Dash — Full-Screen Mobile Arcade (Blood -> WASM)</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090b12;
+      color: #f8fafc;
       overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .app-shell {
+
+    .app-window {
+      position: fixed;
+      inset: 0;
       width: 100%;
-      max-width: 390px;
-      margin: 0 auto;
-      padding: 8px 10px 14px;
+      height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      align-items: center;
+      gap: 6px;
+      padding:
+        max(6px, env(safe-area-inset-top))
+        max(8px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom))
+        max(8px, env(safe-area-inset-left));
+      background: #090b12;
+      overflow: hidden;
+      transition: background-color 0.35s ease;
     }
-    .hud-card {
-      border-radius: 12px;
-      padding: 8px 11px;
+    .app-window.iframe-fallback {
+      position: relative;
+      height: 680px;
+      min-height: 680px;
+    }
+
+    /* Compact Top HUD */
+    .hud-bar {
+      width: 100%;
+      max-width: 480px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 13px;
+      padding: 6px 10px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
     }
     .hud-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      min-width: 0;
+    }
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      background: #f43f5e;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .biome-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(248, 250, 252, 0.9);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .score-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+    .score-num {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .best-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 8px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.12);
+      color: #fde68a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .best-btn:active { transform: scale(0.95); }
+    .hud-sub {
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+    }
+    .cores-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+    }
+    .cores-pill.open {
+      background: rgba(16, 185, 129, 0.22);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+    .mini-badge {
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .badge-shield {
+      background: rgba(34, 211, 238, 0.2);
+      color: #22d3ee;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+    }
+    .badge-combo {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    /* Maximized Playfield Container */
+    .stage-area {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
     }
     .board-wrap {
       position: relative;
       width: 312px;
       height: 451px;
-      max-width: 100%;
-      margin: 0 auto;
       border-radius: 16px;
       overflow: hidden;
       background: #090b12;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
       touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      flex-shrink: 0;
     }
     .board-canvas {
       display: block;
       width: 100%;
       height: 100%;
     }
-    .action-bar {
+
+    /* Optional Compact D-Pad */
+    .dpad-grid {
+      flex-shrink: 0;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       width: 100%;
-      max-width: 326px;
-      margin: 0 auto;
+      max-width: 210px;
+    }
+    .dpad-btn {
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dpad-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.16); }
+
+    /* Sleek Bottom Action Bar */
+    .action-bar {
+      flex-shrink: 0;
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
     }
     .action-btn {
-      height: 36px;
-      border-radius: 10px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.065);
+      color: #f1f5f9;
       font-size: 12px;
       font-weight: 600;
       display: flex;
@@ -75,34 +233,15 @@
       gap: 4px;
       cursor: pointer;
       touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
     }
-    .dpad-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      width: 100%;
-      max-width: 210px;
-      margin: 0 auto;
+    .action-btn:active { transform: scale(0.94); background: rgba(255, 255, 255, 0.14); }
+    .action-btn.active {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.18);
+      color: #bae6fd;
     }
-    .dpad-btn {
-      height: 40px;
-      border-radius: 11px;
-      font-size: 16px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: transform 0.06s ease;
-    }
-    .dpad-btn:active, .action-btn:active {
-      transform: scale(0.93);
-    }
+
+    /* Overlays & Modals */
     .overlay-box {
       position: absolute;
       inset: 0;
@@ -110,135 +249,291 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
+      z-index: 20;
     }
-    .is-hidden {
-      display: none !important;
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 12, 0.78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
     }
+    .modal-card {
+      width: 100%;
+      max-width: 330px;
+      border-radius: 18px;
+      background: #121524;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 16px;
+      color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .score-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 10px 0 14px;
+    }
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+    .score-row.highlight {
+      background: rgba(251, 191, 36, 0.13);
+      border-color: rgba(251, 191, 36, 0.42);
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .secondary-btn {
+      width: 100%;
+      padding: 9px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .is-hidden { display: none !important; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
-  <div class="app-shell">
+<body>
+  <div id="appWindow" class="app-window">
     <!-- Compact Top HUD -->
-    <div class="hud-card bg-[var(--card)] border border-[var(--border)] shadow-sm">
+    <div class="hud-bar">
       <div class="hud-row">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="stageBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold tracking-wide bg-[var(--primary)] text-[var(--primary-foreground)]">STAGE 1</span>
-          <span id="biomeName" class="text-xs font-semibold truncate text-[var(--foreground)]">Crimson Core</span>
+        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <span id="stageBadge" class="stage-pill">STAGE 1</span>
+          <span id="biomeName" class="biome-label">Crimson Core</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0 font-mono tabular-nums text-xs">
-          <span><span class="text-[var(--muted-foreground)]">PTS</span> <strong id="scoreVal" class="text-sm text-[var(--foreground)]">0</strong></span>
-          <span class="pl-2 border-l border-[var(--border)] text-[var(--muted-foreground)]">HI <strong id="bestVal">0</strong></span>
-        </div>
-      </div>
-
-      <div class="hud-row pt-1 border-t border-[var(--card-border)] text-xs">
-        <div class="flex items-center gap-1.5">
-          <span id="heartsRow" class="tracking-widest text-sm leading-none" aria-label="Hearts"></span>
-          <span id="shieldBadge" class="is-hidden px-1.5 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-400/40">SHIELD</span>
-        </div>
-        <div id="coresBadge" class="font-mono tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          ◆ 0/2
-        </div>
-        <div class="flex items-center gap-1.5 font-mono tabular-nums text-[var(--muted-foreground)]">
-          <span id="movesPar">0 / PAR 4</span>
-          <span id="comboBadge" class="is-hidden px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-amber-500/20 text-amber-400 border border-amber-400/40">×2</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Playfield Canvas (explicit pixel size, never relies on dvh/vh) -->
-    <div id="boardWrap" class="board-wrap border border-[var(--border)] shadow-lg">
-      <canvas id="gameCanvas" class="board-canvas"></canvas>
-
-      <!-- First-play subtle hint -->
-      <div id="swipeHint" style="pointer-events:none; position:absolute; left:10px; right:10px; bottom:10px; display:flex; justify-content:center; transition:opacity 0.3s ease;">
-        <div style="padding:5px 12px; border-radius:999px; background:rgba(0,0,0,0.72); border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.92); font-size:12px; font-weight:500; text-align:center;">
-          Swipe anywhere to dash • Collect ◆ Cores
-        </div>
-      </div>
-
-      <!-- Stage Clear Overlay -->
-      <div id="clearOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.58);">
-        <div style="width:100%; max-width:250px; border-radius:16px; background:rgba(17,21,36,0.96); border:1px solid rgba(52,211,153,0.45); padding:16px; text-align:center; color:#fff;">
-          <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#34d399; margin-bottom:4px;">Portal Reached</div>
-          <div id="clearTitle" style="font-size:20px; font-weight:800; margin-bottom:4px;">Stage 1 Clear!</div>
-          <div id="clearStats" style="font-size:12px; color:rgba(255,255,255,0.78); font-family:monospace; margin-bottom:12px;">Moves: 4 • Par: 4</div>
-          <button id="btnNextStage" type="button" style="width:100%; padding:10px 14px; border:0; border-radius:12px; background:#10b981; color:#052e16; font-weight:800; font-size:13px; cursor:pointer;">
-            Next Random Stage →
+        <div class="score-group">
+          <span><span style="color:rgba(255,255,255,0.55); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
+          <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Best Scores">
+            <span>🏆</span><span id="bestVal">0</span>
           </button>
         </div>
       </div>
 
-      <!-- Game Over Overlay -->
-      <div id="gameOverOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.72);">
-        <div style="width:100%; max-width:260px; border-radius:16px; background:rgba(18,19,31,0.96); border:1px solid rgba(244,63,94,0.45); padding:16px; text-align:center; color:#fff;">
-          <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#fb7185; margin-bottom:4px;">Run Ended</div>
-          <div style="font-size:20px; font-weight:800; margin-bottom:8px;">Game Over</div>
-          <div id="overStats" style="font-size:12px; color:rgba(255,255,255,0.82); font-family:monospace; margin-bottom:14px; line-height:1.5;">
-            <div>Stage Reached: 1</div>
-            <div>Final Score: 0</div>
+      <div class="hud-row hud-sub">
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span id="heartsRow" style="letter-spacing:2px; font-size:14px; line-height:1;" aria-label="Hearts"></span>
+          <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHIELD</span>
+        </div>
+        <div id="coresBadge" class="cores-pill">◆ 0/2</div>
+        <div style="display:flex; align-items:center; gap:5px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:rgba(255,255,255,0.68);">
+          <span id="movesPar">0 / PAR 4</span>
+          <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Maximized Full-Window Game Area -->
+    <div id="stageArea" class="stage-area">
+      <div id="boardWrap" class="board-wrap">
+        <canvas id="gameCanvas" class="board-canvas"></canvas>
+
+        <!-- First-play subtle hint -->
+        <div id="swipeHint" style="pointer-events:none; position:absolute; left:10px; right:10px; bottom:12px; display:flex; justify-content:center; transition:opacity 0.3s ease;">
+          <div style="padding:6px 13px; border-radius:999px; background:rgba(0,0,0,0.74); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.94); font-size:12px; font-weight:600; text-align:center;">
+            Swipe anywhere to dash • Collect ◆ Cores
           </div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button id="btnPlayAgain" type="button" style="width:100%; padding:10px 14px; border:0; border-radius:12px; background:#f43f5e; color:#fff; font-weight:800; font-size:13px; cursor:pointer;">
-              Play Again
-            </button>
-            <button id="btnOverNewSeed" type="button" style="width:100%; padding:8px 14px; border:1px solid rgba(255,255,255,0.18); border-radius:12px; background:rgba(255,255,255,0.10); color:#fff; font-weight:600; font-size:12px; cursor:pointer;">
-              New Random Seed
+        </div>
+
+        <!-- Stage Clear Overlay -->
+        <div id="clearOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.58);">
+          <div style="width:100%; max-width:255px; border-radius:16px; background:rgba(17,21,36,0.96); border:1px solid rgba(52,211,153,0.45); padding:16px; text-align:center; color:#fff;">
+            <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#34d399; margin-bottom:4px;">Portal Reached</div>
+            <div id="clearTitle" style="font-size:20px; font-weight:800; margin-bottom:4px;">Stage 1 Clear!</div>
+            <div id="clearStats" style="font-size:12px; color:rgba(255,255,255,0.78); font-family:monospace; margin-bottom:12px;">Moves: 4 • Par: 4</div>
+            <button id="btnNextStage" type="button" class="primary-btn" style="background:#10b981; color:#052e16;">
+              Next Random Stage →
             </button>
           </div>
         </div>
-      </div>
 
-      <!-- Loading / Error Overlay -->
-      <div id="loadOverlay" class="overlay-box" style="background:#090b12; flex-direction:column; color:#fff; text-align:center;">
-        <div style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
-        <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#fb7185; font-family:monospace; word-break:break-word;"></div>
+        <!-- Game Over Overlay (with mini Top Scores) -->
+        <div id="gameOverOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.76);">
+          <div style="width:100%; max-width:276px; border-radius:16px; background:rgba(18,19,31,0.97); border:1px solid rgba(244,63,94,0.45); padding:15px; text-align:center; color:#fff;">
+            <div id="overTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#fb7185; margin-bottom:2px;">Run Ended</div>
+            <div style="font-size:20px; font-weight:800; margin-bottom:6px;">Game Over</div>
+            <div id="overStats" style="font-size:12px; color:rgba(255,255,255,0.85); font-family:monospace; margin-bottom:10px; line-height:1.5;">
+              <div>Stage 1 • Score 0</div>
+            </div>
+            <div id="overLeaderboard" style="text-align:left; margin-bottom:12px;"></div>
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <button id="btnPlayAgain" type="button" class="primary-btn" style="background:#f43f5e; color:#fff;">
+                Play Again
+              </button>
+              <button id="btnOverNewSeed" type="button" class="secondary-btn">
+                New Random Seed
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading / Error Overlay -->
+        <div id="loadOverlay" class="overlay-box" style="background:#090b12; flex-direction:column; color:#fff; text-align:center;">
+          <div style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
+          <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#fb7185; font-family:monospace; word-break:break-word;"></div>
+        </div>
       </div>
     </div>
 
-    <!-- Action Controls -->
+    <!-- Optional Compact Thumb D-Pad (hidden by default for full-screen mobile swipe) -->
+    <div id="dpad" class="dpad-grid is-hidden">
+      <div></div>
+      <button data-dir="0" type="button" aria-label="Swipe Up" class="dpad-btn">▲</button>
+      <div></div>
+      <button data-dir="3" type="button" aria-label="Swipe Left" class="dpad-btn">◀</button>
+      <button data-dir="2" type="button" aria-label="Swipe Down" class="dpad-btn">▼</button>
+      <button data-dir="1" type="button" aria-label="Swipe Right" class="dpad-btn">▶</button>
+    </div>
+
+    <!-- Sleek Bottom Action Bar -->
     <div class="action-bar">
-      <button id="btnRandom" type="button" class="action-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
-        <span>🎲</span><span>Stage</span>
-      </button>
-      <button id="btnRetry" type="button" class="action-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
-        <span>↺</span><span>Retry</span>
-      </button>
-      <button id="btnSound" type="button" class="action-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
-        <span id="soundIcon">🔊</span><span>SFX</span>
-      </button>
-      <button id="btnPadToggle" type="button" class="action-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
-        <span>✚</span><span>Pad</span>
-      </button>
+      <button id="btnScores" type="button" class="action-btn"><span>🏆</span><span>Best</span></button>
+      <button id="btnRandom" type="button" class="action-btn"><span>🎲</span><span>New</span></button>
+      <button id="btnRetry" type="button" class="action-btn"><span>↺</span><span>Retry</span></button>
+      <button id="btnSound" type="button" class="action-btn"><span id="soundIcon">🔊</span><span>SFX</span></button>
+      <button id="btnPadToggle" type="button" class="action-btn"><span>✚</span><span>Pad</span></button>
     </div>
+  </div>
 
-    <!-- Compact Mobile Thumb D-Pad -->
-    <div id="dpad" class="dpad-grid">
-      <div></div>
-      <button data-dir="0" type="button" aria-label="Swipe Up" class="dpad-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">▲</button>
-      <div></div>
-      <button data-dir="3" type="button" aria-label="Swipe Left" class="dpad-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">◀</button>
-      <button data-dir="2" type="button" aria-label="Swipe Down" class="dpad-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">▼</button>
-      <button data-dir="1" type="button" aria-label="Swipe Right" class="dpad-btn bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">▶</button>
-    </div>
+  <!-- Best Scores Modal -->
+  <div id="scoreModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Best Scores">
+    <div class="modal-card">
+      <div class="hud-row" style="margin-bottom:4px;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:18px;">🏆</span>
+          <div>
+            <div style="font-size:16px; font-weight:800; line-height:1.1;">Best Scores</div>
+            <div id="scoreMeta" style="font-size:11px; color:rgba(255,255,255,0.55); font-family:monospace;">Blood v0.0.26 → WASM</div>
+          </div>
+        </div>
+        <button id="btnCloseScoresX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.06); color:#fff; font-size:15px; cursor:pointer;">✕</button>
+      </div>
 
-    <!-- Footer Metadata -->
-    <div class="hud-row text-[11px] text-[var(--muted-foreground)] px-1 font-mono" style="max-width:326px; width:100%; margin:0 auto;">
-      <span id="engineBadge">Blood v0.0.26 → WASM</span>
-      <span id="seedLabel">Seed #00000</span>
+      <div id="scoreList" class="score-list"></div>
+
+      <div style="display:flex; gap:8px;">
+        <button id="btnClearScores" type="button" class="secondary-btn" style="flex:0 0 auto; width:auto; padding:9px 12px; color:#fda4af; border-color:rgba(244,63,94,0.35);">Clear</button>
+        <button id="btnCloseScores" type="button" class="primary-btn" style="background:#38bdf8; color:#082f49;">Back to Game</button>
+      </div>
     </div>
   </div>
 
   <script>
     const WASM_RAW_B64 = "__WASM_RAW_B64__";
+    const STORAGE_KEY = "blood_dash_scoreboard_v1";
 
     const BIOMES = [
-      { name: "Crimson Core", bg: "#0b0912", grid: "rgba(255, 82, 119, 0.09)", wallFill: "#241326", wallTop: "#ff3b6b", wallInner: "#3b1b36", player: "#fff0f5", playerGlow: "#ff477e", gem: "#ffd166", core: "#ff9f1c", portal: "#2ec4b6", hazard: "#ff2a55", warp: "#b565ff" },
-      { name: "Cobalt Vault", bg: "#080d18", grid: "rgba(56, 189, 248, 0.09)", wallFill: "#13213c", wallTop: "#38bdf8", wallInner: "#1d355e", player: "#f0f9ff", playerGlow: "#38bdf8", gem: "#fde047", core: "#fb923c", portal: "#34d399", hazard: "#fb7185", warp: "#c084fc" },
-      { name: "Emerald Crypt", bg: "#081210", grid: "rgba(52, 211, 153, 0.09)", wallFill: "#122b25", wallTop: "#34d399", wallInner: "#1a4037", player: "#ecfdf5", playerGlow: "#10b981", gem: "#fcd34d", core: "#fb7185", portal: "#38bdf8", hazard: "#f43f5e", warp: "#a78bfa" },
-      { name: "Amber Forge", bg: "#130d08", grid: "rgba(251, 146, 60, 0.09)", wallFill: "#2d1d11", wallTop: "#fb923c", wallInner: "#452c19", player: "#fff7ed", playerGlow: "#f97316", gem: "#fef08a", core: "#38bdf8", portal: "#4ade80", hazard: "#ef4444", warp: "#e879f9" },
-      { name: "Violet Abyss", bg: "#0e0817", grid: "rgba(192, 132, 252, 0.10)", wallFill: "#24143b", wallTop: "#c084fc", wallInner: "#371e59", player: "#faf5ff", playerGlow: "#d946ef", gem: "#fde047", core: "#22d3ee", portal: "#4ade80", hazard: "#fb7185", warp: "#60a5fa" }
+      { name: "Crimson Core", accent: "#f43f5e", bg: "#0b0912", grid: "rgba(255, 82, 119, 0.09)", wallFill: "#241326", wallTop: "#ff3b6b", wallInner: "#3b1b36", player: "#fff0f5", playerGlow: "#ff477e", gem: "#ffd166", core: "#ff9f1c", portal: "#2ec4b6", hazard: "#ff2a55", warp: "#b565ff" },
+      { name: "Cobalt Vault", accent: "#0284c7", bg: "#080d18", grid: "rgba(56, 189, 248, 0.09)", wallFill: "#13213c", wallTop: "#38bdf8", wallInner: "#1d355e", player: "#f0f9ff", playerGlow: "#38bdf8", gem: "#fde047", core: "#fb923c", portal: "#34d399", hazard: "#fb7185", warp: "#c084fc" },
+      { name: "Emerald Crypt", accent: "#059669", bg: "#081210", grid: "rgba(52, 211, 153, 0.09)", wallFill: "#122b25", wallTop: "#34d399", wallInner: "#1a4037", player: "#ecfdf5", playerGlow: "#10b981", gem: "#fcd34d", core: "#fb7185", portal: "#38bdf8", hazard: "#f43f5e", warp: "#a78bfa" },
+      { name: "Amber Forge", accent: "#ea580c", bg: "#130d08", grid: "rgba(251, 146, 60, 0.09)", wallFill: "#2d1d11", wallTop: "#fb923c", wallInner: "#452c19", player: "#fff7ed", playerGlow: "#f97316", gem: "#fef08a", core: "#38bdf8", portal: "#4ade80", hazard: "#ef4444", warp: "#e879f9" },
+      { name: "Violet Abyss", accent: "#9333ea", bg: "#0e0817", grid: "rgba(192, 132, 252, 0.10)", wallFill: "#24143b", wallTop: "#c084fc", wallInner: "#371e59", player: "#faf5ff", playerGlow: "#d946ef", gem: "#fde047", core: "#22d3ee", portal: "#4ade80", hazard: "#fb7185", warp: "#60a5fa" }
     ];
+
+    // Persistent Top-5 Scoreboard (localStorage with safe memory fallback)
+    let memScores = [];
+    function loadScores() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return memScores.slice();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(e => e && typeof e.score === "number" && e.score > 0).slice(0, 5);
+      } catch (_) {
+        return memScores.slice();
+      }
+    }
+    function saveScores(list) {
+      const top = list.slice(0, 5);
+      memScores = top;
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(top)); } catch (_) {}
+      return top;
+    }
+    function shortDateStr() {
+      try {
+        return new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      } catch (_) {
+        return "Today";
+      }
+    }
+    let currentRunId = "";
+    let lastRecordedScore = 0;
+    let lastRecordedStage = 0;
+    let isNewRecordThisRun = false;
+    function beginNewRunId() {
+      currentRunId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      lastRecordedScore = 0;
+      lastRecordedStage = 0;
+      isNewRecordThisRun = false;
+    }
+    function getAllTimeBest() {
+      const list = loadScores();
+      return list.length > 0 ? list[0].score : 0;
+    }
+    function recordRunProgress(score, stage, seedHex) {
+      if (score <= 0) return;
+      if (score === lastRecordedScore && stage === lastRecordedStage) return;
+      lastRecordedScore = score;
+      lastRecordedStage = stage;
+      const list = loadScores();
+      const prevTop = list.length > 0 ? list[0].score : 0;
+      const existing = list.find(e => e.id === currentRunId);
+      if (existing) {
+        existing.score = Math.max(existing.score, score);
+        existing.stage = Math.max(existing.stage, stage);
+        existing.seed = seedHex;
+        existing.date = shortDateStr();
+      } else {
+        list.push({ id: currentRunId, score, stage, seed: seedHex, date: shortDateStr() });
+      }
+      list.sort((a, b) => (b.score - a.score) || (b.stage - a.stage));
+      if (score > prevTop && prevTop > 0) isNewRecordThisRun = true;
+      else if (prevTop === 0 && score > 0) isNewRecordThisRun = true;
+      saveScores(list);
+    }
+
+    function renderScoreListHtml(scores, compact = false) {
+      if (!scores.length) {
+        return `<div style="text-align:center; padding:${compact ? "8px" : "18px 8px"}; font-size:12px; color:rgba(255,255,255,0.55);">No scores yet — dash through gems & cores to set your first record!</div>`;
+      }
+      const medals = ["🥇", "🥈", "🥉", "4.", "5."];
+      const limit = compact ? 3 : 5;
+      return scores.slice(0, limit).map((e, i) => {
+        const isCurrent = e.id === currentRunId;
+        return `<div class="score-row${isCurrent ? " highlight" : ""}" style="${compact ? "padding:5px 8px; font-size:11px;" : ""}">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span style="min-width:20px; text-align:center;">${medals[i] || (i + 1) + "."}</span>
+            <strong style="color:#fff; font-size:${compact ? "12px" : "14px"};">${e.score.toLocaleString()}</strong>
+            <span style="color:rgba(255,255,255,0.6);">Stg ${e.stage}</span>
+          </div>
+          <span style="color:rgba(255,255,255,0.48); font-size:11px;">${isCurrent ? "NOW" : (e.date || "")}</span>
+        </div>`;
+      }).join("");
+    }
 
     // Procedural Web Audio Synthesizer
     let audioCtx = null;
@@ -649,33 +944,46 @@
     }
 
     let engine = null;
+    let scoresOpen = false;
+    let engineLabel = "Blood v0.0.26 → WASM";
 
+    const appWindow = document.getElementById("appWindow");
+    const stageArea = document.getElementById("stageArea");
+    const boardWrap = document.getElementById("boardWrap");
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
-    const boardWrap = document.getElementById("boardWrap");
     const swipeHint = document.getElementById("swipeHint");
     const clearOverlay = document.getElementById("clearOverlay");
     const gameOverOverlay = document.getElementById("gameOverOverlay");
     const loadOverlay = document.getElementById("loadOverlay");
+    const scoreModal = document.getElementById("scoreModal");
+    const scoreList = document.getElementById("scoreList");
+    const dpadEl = document.getElementById("dpad");
+    const padToggleBtn = document.getElementById("btnPadToggle");
 
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
     let lastStatus = -1;
     let lastHudKey = "";
+    let lastSeedHex = "00000";
 
     function syncBoardSize() {
-      const shellW = boardWrap.parentElement ? boardWrap.parentElement.clientWidth - 20 : 312;
-      const dpadHidden = document.getElementById("dpad").classList.contains("is-hidden");
-      let targetW = Math.min(326, Math.max(220, shellW));
-
+      // If opened inside a collapsed auto-height iframe (<420px), give a concrete full-height fallback
       const vh = window.innerHeight || 0;
-      if (vh >= 520) {
-        const chromeH = dpadHidden ? 155 : 246;
-        const maxBoardH = Math.max(300, vh - chromeH);
-        const wFromH = Math.floor((maxBoardH * 9) / 13);
-        targetW = Math.min(targetW, Math.max(210, wFromH));
+      const useFallback = vh > 0 && vh < 420;
+      appWindow.classList.toggle("iframe-fallback", useFallback);
+
+      const rect = stageArea.getBoundingClientRect();
+      const availW = Math.max(200, Math.floor(rect.width));
+      const availH = Math.max(280, Math.floor(rect.height));
+
+      // Fill the maximum 9:13 rectangle inside the live full-window stageArea
+      let targetW = Math.min(availW, Math.floor((availH * 9) / 13));
+      let targetH = Math.floor((targetW * 13) / 9);
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = Math.floor((targetH * 9) / 13);
       }
-      const targetH = Math.round((targetW * 13) / 9);
 
       if (boardWrap.style.width !== targetW + "px") boardWrap.style.width = targetW + "px";
       if (boardWrap.style.height !== targetH + "px") boardWrap.style.height = targetH + "px";
@@ -690,7 +998,7 @@
     }
 
     function sendSwipe(dir, fx, fy) {
-      if (!engine) return;
+      if (!engine || scoresOpen) return;
       ensureAudio();
       engine.swipe(dir);
       if (!hasSwipedOnce) {
@@ -701,36 +1009,85 @@
       if (fx !== undefined && fy !== undefined) swipeFlash = { dir, alpha: 0.85, x: fx, y: fy };
     }
 
-    let pointerActive = false, startX = 0, startY = 0, triggeredThisGesture = false;
+    function openScoresModal() {
+      scoresOpen = true;
+      document.getElementById("scoreMeta").textContent = `${engineLabel} • Seed #${lastSeedHex}`;
+      scoreList.innerHTML = renderScoreListHtml(loadScores(), false);
+      scoreModal.classList.remove("is-hidden");
+    }
+    function closeScoresModal() {
+      scoresOpen = false;
+      scoreModal.classList.add("is-hidden");
+    }
+
+    // Full-window swipe anywhere on the screen (blocks mobile browser scroll/pull-to-refresh!)
+    let swipeActive = false, startX = 0, startY = 0, cooldown = false;
     const SWIPE_THRESHOLD = 18;
 
-    boardWrap.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("button")) return;
-      pointerActive = true;
-      triggeredThisGesture = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      try { boardWrap.setPointerCapture(e.pointerId); } catch (_) {}
-    });
+    function isInteractiveTarget(el) {
+      return !!(el && el.closest && el.closest("button, #scoreModal"));
+    }
 
-    boardWrap.addEventListener("pointermove", (e) => {
-      if (!pointerActive || triggeredThisGesture) return;
-      const dx = e.clientX - startX, dy = e.clientY - startY;
+    function handleGestureStart(x, y, target) {
+      if (scoresOpen || isInteractiveTarget(target)) return false;
+      swipeActive = true;
+      cooldown = false;
+      startX = x;
+      startY = y;
+      return true;
+    }
+
+    function handleGestureMove(x, y) {
+      if (!swipeActive || cooldown || scoresOpen) return;
+      const dx = x - startX, dy = y - startY;
       const adx = Math.abs(dx), ady = Math.abs(dy);
       if (Math.max(adx, ady) >= SWIPE_THRESHOLD) {
         const dir = adx > ady ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
         const rect = boardWrap.getBoundingClientRect();
-        sendSwipe(dir, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
-        startX = e.clientX;
-        startY = e.clientY;
-        triggeredThisGesture = true;
-        setTimeout(() => { triggeredThisGesture = false; }, 110);
+        const fx = Math.max(0.1, Math.min(0.9, (x - rect.left) / Math.max(1, rect.width)));
+        const fy = Math.max(0.1, Math.min(0.9, (y - rect.top) / Math.max(1, rect.height)));
+        sendSwipe(dir, fx, fy);
+        startX = x;
+        startY = y;
+        cooldown = true;
+        setTimeout(() => { cooldown = false; }, 105);
       }
+    }
+
+    // Non-passive touch listeners on the entire document so swiping anywhere never scrolls the page
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (handleGestureStart(t.clientX, t.clientY, e.target)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener("touchmove", (e) => {
+      if (scoresOpen) return;
+      if (!isInteractiveTarget(e.target)) {
+        e.preventDefault();
+      }
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        handleGestureMove(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    document.addEventListener("touchend", () => { swipeActive = false; }, { passive: true });
+    document.addEventListener("touchcancel", () => { swipeActive = false; }, { passive: true });
+
+    // Mouse drag support on desktop
+    document.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      handleGestureStart(e.clientX, e.clientY, e.target);
     });
+    document.addEventListener("mousemove", (e) => {
+      if (swipeActive) handleGestureMove(e.clientX, e.clientY);
+    });
+    document.addEventListener("mouseup", () => { swipeActive = false; });
 
-    boardWrap.addEventListener("pointerup", () => { pointerActive = false; });
-    boardWrap.addEventListener("pointercancel", () => { pointerActive = false; });
-
+    // D-pad buttons
     document.querySelectorAll("#dpad button[data-dir]").forEach((btn) => {
       btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();
@@ -738,31 +1095,72 @@
       });
     });
 
-    document.getElementById("btnRandom").addEventListener("click", () => { if (engine) { ensureAudio(); engine.randomStage(randomSeed64()); } });
-    document.getElementById("btnRetry").addEventListener("click", () => { if (engine) { ensureAudio(); engine.restart(); } });
-    document.getElementById("btnNextStage").addEventListener("click", () => { if (engine) { ensureAudio(); engine.nextStage(); } });
-    document.getElementById("btnPlayAgain").addEventListener("click", () => { if (engine) { ensureAudio(); engine.restart(); } });
-    document.getElementById("btnOverNewSeed").addEventListener("click", () => { if (engine) { ensureAudio(); engine.randomStage(randomSeed64()); } });
+    // Action buttons
+    document.getElementById("btnScores").addEventListener("click", openScoresModal);
+    document.getElementById("btnBestHud").addEventListener("click", openScoresModal);
+    document.getElementById("btnCloseScores").addEventListener("click", closeScoresModal);
+    document.getElementById("btnCloseScoresX").addEventListener("click", closeScoresModal);
+    scoreModal.addEventListener("click", (e) => { if (e.target === scoreModal) closeScoresModal(); });
+    document.getElementById("btnClearScores").addEventListener("click", () => {
+      saveScores([]);
+      lastRecordedScore = 0;
+      lastHudKey = "";
+      scoreList.innerHTML = renderScoreListHtml([], false);
+    });
+
+    document.getElementById("btnRandom").addEventListener("click", () => {
+      if (!engine) return;
+      ensureAudio();
+      if (lastStatus === 2) beginNewRunId();
+      engine.randomStage(randomSeed64());
+    });
+    document.getElementById("btnRetry").addEventListener("click", () => {
+      if (!engine) return;
+      ensureAudio();
+      if (lastStatus === 2) beginNewRunId();
+      engine.restart();
+    });
+    document.getElementById("btnNextStage").addEventListener("click", () => {
+      if (engine) { ensureAudio(); engine.nextStage(); }
+    });
+    document.getElementById("btnPlayAgain").addEventListener("click", () => {
+      if (!engine) return;
+      ensureAudio();
+      beginNewRunId();
+      engine.restart();
+    });
+    document.getElementById("btnOverNewSeed").addEventListener("click", () => {
+      if (!engine) return;
+      ensureAudio();
+      beginNewRunId();
+      engine.randomStage(randomSeed64());
+    });
     document.getElementById("btnSound").addEventListener("click", () => {
       soundOn = !soundOn;
       document.getElementById("soundIcon").textContent = soundOn ? "🔊" : "🔇";
     });
-    document.getElementById("btnPadToggle").addEventListener("click", () => {
-      document.getElementById("dpad").classList.toggle("is-hidden");
+    padToggleBtn.addEventListener("click", () => {
+      const hidden = dpadEl.classList.toggle("is-hidden");
+      padToggleBtn.classList.toggle("active", !hidden);
       syncBoardSize();
     });
 
+    // Keyboard controls
     window.addEventListener("keydown", (e) => {
+      if (scoresOpen) {
+        if (e.key === "Escape") closeScoresModal();
+        return;
+      }
       if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") { e.preventDefault(); sendSwipe(0); }
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); sendSwipe(1); }
       else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); sendSwipe(2); }
       else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); sendSwipe(3); }
-      else if (e.key === "r" || e.key === "R") { if (engine) engine.restart(); }
-      else if (e.key === "n" || e.key === "N") { if (engine) engine.randomStage(randomSeed64()); }
+      else if (e.key === "r" || e.key === "R") { if (engine) { if (lastStatus === 2) beginNewRunId(); engine.restart(); } }
+      else if (e.key === "n" || e.key === "N") { if (engine) { if (lastStatus === 2) beginNewRunId(); engine.randomStage(randomSeed64()); } }
       else if (e.key === " " || e.key === "Enter") {
         if (!engine) return;
         if (lastStatus === 1) engine.nextStage();
-        else if (lastStatus === 2) engine.restart();
+        else if (lastStatus === 2) { beginNewRunId(); engine.restart(); }
       }
     });
 
@@ -783,7 +1181,7 @@
     function drawFrame(snap) {
       const gw = snap[1], gh = snap[2], status = snap[3], stageNum = snap[4];
       const themeIdx = snap[5] % BIOMES.length, biome = BIOMES[themeIdx];
-      const score = snap[6], best = snap[7], hearts = snap[8], maxHearts = snap[9];
+      const score = snap[6], sessionBest = snap[7], hearts = snap[8], maxHearts = snap[9];
       const hasShield = snap[10] === 1, coresCol = snap[11], coresTot = snap[12];
       const portalOpen = snap[13] === 1, combo = snap[14], moves = snap[16];
       const px = snap[17] / 1000, py = snap[18] / 1000, moveDir = snap[19];
@@ -793,25 +1191,35 @@
 
       playSfx(sfxFlags, combo);
 
-      const hudKey = `${stageNum}|${themeIdx}|${score}|${best}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${seedLo}|${status}`;
+      lastSeedHex = (seedLo & 0xFFFFF).toString(16).toUpperCase().padStart(5, "0");
+      if (score > 0) recordRunProgress(score, stageNum, lastSeedHex);
+      const bestAllTime = Math.max(sessionBest, getAllTimeBest());
+
+      const hudKey = `${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
-        document.getElementById("stageBadge").textContent = `STAGE ${stageNum}`;
+        appWindow.style.backgroundColor = biome.bg;
+        document.body.style.backgroundColor = biome.bg;
+        const badge = document.getElementById("stageBadge");
+        badge.textContent = `STAGE ${stageNum}`;
+        badge.style.backgroundColor = biome.accent;
         document.getElementById("biomeName").textContent = biome.name;
         document.getElementById("scoreVal").textContent = score.toLocaleString();
-        document.getElementById("bestVal").textContent = best.toLocaleString();
+        document.getElementById("bestVal").textContent = bestAllTime.toLocaleString();
         document.getElementById("heartsRow").innerHTML =
           `<span style="color:#f43f5e">${"♥".repeat(hearts)}</span><span style="opacity:0.25">${"♥".repeat(Math.max(0, maxHearts - hearts))}</span>`;
         document.getElementById("shieldBadge").classList.toggle("is-hidden", !hasShield);
+
         const cb = document.getElementById("coresBadge");
-        if (portalOpen) { cb.textContent = "PORTAL OPEN!"; cb.style.color = "#34d399"; }
-        else { cb.textContent = `◆ ${coresCol}/${coresTot}`; cb.style.color = ""; }
+        cb.classList.toggle("open", portalOpen);
+        cb.textContent = portalOpen ? "PORTAL OPEN!" : `◆ ${coresCol}/${coresTot}`;
+
         document.getElementById("movesPar").textContent = `${moves} / PAR ${parMoves}`;
         const comboEl = document.getElementById("comboBadge");
         if (combo > 1) { comboEl.textContent = `×${combo}`; comboEl.classList.remove("is-hidden"); }
         else comboEl.classList.add("is-hidden");
-        document.getElementById("seedLabel").textContent = `Seed #${(seedLo & 0xFFFFF).toString(16).toUpperCase().padStart(5, "0")}`;
 
+        const prevStatus = lastStatus;
         lastStatus = status;
         clearOverlay.classList.toggle("is-hidden", status !== 1);
         if (status === 1) {
@@ -820,10 +1228,14 @@
           document.getElementById("clearStats").textContent = `Moves: ${moves} • ${parNote}`;
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
-        if (status === 2) {
+        if (status === 2 && prevStatus !== 2) {
+          document.getElementById("overTag").textContent = isNewRecordThisRun ? "★ NEW BEST SCORE!" : "Run Ended";
+          document.getElementById("overTag").style.color = isNewRecordThisRun ? "#fbbf24" : "#fb7185";
           document.getElementById("overStats").innerHTML =
-            `<div>Stage Reached: <b>${stageNum}</b></div>` +
-            `<div>Final Score: <b>${score.toLocaleString()}</b> • Best: <b>${best.toLocaleString()}</b></div>`;
+            `<div>Stage <b>${stageNum}</b> • Score <b>${score.toLocaleString()}</b> • Best <b>${bestAllTime.toLocaleString()}</b></div>`;
+          document.getElementById("overLeaderboard").innerHTML =
+            `<div style="font-size:11px; font-weight:700; color:rgba(255,255,255,0.55); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.06em;">🏆 Top Scores</div>` +
+            `<div class="score-list" style="margin:0;">${renderScoreListHtml(loadScores(), true)}</div>`;
         }
       }
 
@@ -1021,7 +1433,7 @@
       const dt = Math.min(50, Math.max(1, Math.round(ts - lastTs)));
       lastTs = ts;
       syncBoardSize();
-      if (engine) {
+      if (engine && !scoresOpen) {
         engine.step(dt);
         const snap = engine.snapshot();
         if (snap && snap.length > 33) drawFrame(snap);
@@ -1030,12 +1442,12 @@
     }
 
     window.addEventListener("resize", syncBoardSize);
-    window.addEventListener("orientationchange", syncBoardSize);
-    window.addEventListener("themechange", syncBoardSize);
-    if (window.ResizeObserver) new ResizeObserver(syncBoardSize).observe(document.body);
+    window.addEventListener("orientationchange", () => setTimeout(syncBoardSize, 60));
+    if (window.ResizeObserver) new ResizeObserver(syncBoardSize).observe(stageArea);
 
     async function boot() {
       syncBoardSize();
+      beginNewRunId();
       const seed = randomSeed64();
       try {
         const bin = atob(WASM_RAW_B64);
@@ -1060,13 +1472,12 @@
             return n > 0 ? new Int32Array(w.memory.buffer, snapPtr, n) : null;
           }
         };
-        document.getElementById("engineBadge").textContent = "Blood v0.0.26 → WASM";
+        engineLabel = "Blood v0.0.26 → WASM";
       } catch (_wasmBlocked) {
-        // Strict mobile WebView CSP blocked WebAssembly.instantiate; seamlessly use Blood-mirror runtime
         const mirror = createJsMirrorEngine();
         mirror.init(seed);
         engine = mirror;
-        document.getElementById("engineBadge").textContent = "Blood Engine (Mobile CSP)";
+        engineLabel = "Blood Engine (Mobile CSP)";
       }
       loadOverlay.classList.add("is-hidden");
       requestAnimationFrame(loop);
