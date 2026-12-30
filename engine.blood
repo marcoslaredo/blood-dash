@@ -14,6 +14,8 @@ pub const SFX_HURT: i32 = 64
 pub const SFX_SHIELD: i32 = 128
 pub const SFX_WARP: i32 = 256
 pub const SFX_GAME_OVER: i32 = 512
+pub const SFX_TIP: i32 = 1024
+pub const SFX_BUY: i32 = 2048
 
 pub const COLOR_PLAYER: i32 = 0
 pub const COLOR_GEM: i32 = 1
@@ -23,13 +25,19 @@ pub const COLOR_HAZARD: i32 = 4
 pub const COLOR_SHIELD: i32 = 5
 pub const COLOR_WARP: i32 = 6
 
+pub const MAX_HEARTS: i32 = 5
+pub const START_TIPS: i32 = 3
+pub const MAX_TIPS: i32 = 5
+pub const TIP_COST: i32 = 150
+pub const RETRY_COST: i32 = 100
+
 const DASH_SPEED_MILLI: i32 = 25000
 const PULSE_PERIOD_MS: i32 = 3200
 const PULSE_WARN_START_MS: i32 = 1700
 const PULSE_DEADLY_START_MS: i32 = 2300
 const COMBO_WINDOW_MS: i32 = 2400
 const CLEAR_WAIT_MS: i32 = 1350
-const MAX_HEARTS: i32 = 3
+const HINT_DURATION_MS: i32 = 5500
 const MAX_PARTICLES: u64 = 48
 const MAX_TRAIL: u64 = 14
 
@@ -61,6 +69,12 @@ pub struct Game {
     pub best_score: i32
     pub hearts: i32
     pub has_shield: bool
+    pub tips: i32
+    pub hint_dir: i32
+    pub hint_tx: i32
+    pub hint_ty: i32
+    pub hint_steps_left: i32
+    pub hint_timer_ms: i32
     pub cores_collected: i32
     pub portal_open: bool
     pub combo: i32
@@ -101,6 +115,12 @@ pub fn Game.new(seed: u64) -> Game {
         best_score: 0
         hearts: MAX_HEARTS
         has_shield: false
+        tips: START_TIPS
+        hint_dir: -1
+        hint_tx: sx
+        hint_ty: sy
+        hint_steps_left: 0
+        hint_timer_ms: 0
         cores_collected: 0
         portal_open: false
         combo: 1
@@ -128,6 +148,12 @@ pub fn Game.new(seed: u64) -> Game {
     }
 }
 
+priv fn Game.clear_hint(mut g: Game) {
+    g.hint_dir = -1
+    g.hint_steps_left = 0
+    g.hint_timer_ms = 0
+}
+
 priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     let st = generate_stage(g.run_seed, stage_num)
     let sx = st.start_x
@@ -153,22 +179,40 @@ priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     g.time_ms = 0
     g.clear_timer_ms = 0
     g.trail_accum_ms = 0
+    g.clear_hint()
     g.particles.clear()
     g.trail.clear()
     g.spawn_burst(sx * 1000, sy * 1000, 12, COLOR_PLAYER)
 }
 
-pub fn Game.restart_or_retry(mut g: Game) {
+/// Paid retry/continue on the EXACT SAME stage where the player failed (or is currently playing).
+/// Costs `RETRY_COST` earned points (`100`). Restores all 5 lives when continuing from Game Over.
+/// Returns `true` if paid & continued, `false` if not enough earned points.
+pub fn Game.retry_same_stage(mut g: Game) -> bool {
+    if g.status == STATUS_STAGE_CLEAR { return false }
+    if g.score < RETRY_COST { return false }
+    g.score -= RETRY_COST
     if g.status == STATUS_GAME_OVER {
-        g.score = 0
         g.hearts = MAX_HEARTS
         g.has_shield = false
-        g.load_stage(1)
-    } else {
-        g.load_stage(g.stage_num)
     }
+    g.sfx_flags = g.sfx_flags | SFX_BUY
+    g.load_stage(g.stage_num)
+    true
 }
 
+/// Starts a completely fresh run from Stage 1 with 5 lives and 3 tips.
+pub fn Game.new_run(mut g: Game, new_seed: u64) {
+    let s = if new_seed == 0 { g.fx_rng.next_u64() } else { new_seed }
+    g.run_seed = if s == 0 { 0x1234_5678_9ABC_DEF0 } else { s }
+    g.score = 0
+    g.hearts = MAX_HEARTS
+    g.has_shield = false
+    g.tips = START_TIPS
+    g.load_stage(1)
+}
+
+/// Skips to a brand-new random stage seed at the current stage depth (or Stage 1 if Game Over).
 pub fn Game.new_random_stage(mut g: Game, new_seed: u64) {
     let s = if new_seed == 0 { g.fx_rng.next_u64() } else { new_seed }
     g.run_seed = if s == 0 { 0x1234_5678_9ABC_DEF0 } else { s }
@@ -176,10 +220,52 @@ pub fn Game.new_random_stage(mut g: Game, new_seed: u64) {
         g.score = 0
         g.hearts = MAX_HEARTS
         g.has_shield = false
+        g.tips = START_TIPS
         g.load_stage(1)
     } else {
         g.load_stage(g.stage_num)
     }
+}
+
+/// Activates the live BFS Tip Engine from the player's current cell and remaining objectives.
+/// If a tip is already visible for this standing position, refreshes its timer for free.
+/// Returns `1` on success, `0` if out of tips or currently moving / not playing.
+pub fn Game.use_tip(mut g: Game) -> bool {
+    if g.status != STATUS_PLAYING || g.is_moving { return false }
+    if g.hint_dir >= 0 && g.hint_timer_ms > 0 {
+        g.hint_timer_ms = HINT_DURATION_MS
+        g.sfx_flags = g.sfx_flags | SFX_TIP
+        return true
+    }
+    if g.tips <= 0 { return false }
+    let h = solve_next_hint(
+        g.stage.tiles,
+        g.stage.items,
+        g.cell_x,
+        g.cell_y,
+        g.stage.portal_x,
+        g.stage.portal_y,
+        g.portal_open
+    )
+    if h.dir < 0 { return false }
+    g.tips -= 1
+    g.hint_dir = h.dir
+    g.hint_tx = h.target_x
+    g.hint_ty = h.target_y
+    g.hint_steps_left = h.steps_left
+    g.hint_timer_ms = HINT_DURATION_MS
+    g.sfx_flags = g.sfx_flags | SFX_TIP
+    g.spawn_burst(h.target_x * 1000, h.target_y * 1000, 10, COLOR_PORTAL)
+    true
+}
+
+/// Spends `TIP_COST` (`150`) earned points to refill +1 Tip (up to `MAX_TIPS`).
+pub fn Game.buy_tip(mut g: Game) -> bool {
+    if g.tips >= MAX_TIPS || g.score < TIP_COST { return false }
+    g.score -= TIP_COST
+    g.tips += 1
+    g.sfx_flags = g.sfx_flags | SFX_BUY
+    true
 }
 
 pub fn Game.advance_next_stage(mut g: Game) {
@@ -247,7 +333,6 @@ priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     let ny = g.cell_y + dir_dy(dir)
     if !in_bounds(nx, ny) { return false }
     if g.stage.tiles[cell_idx(nx, ny)] == TILE_WALL {
-        // Tiny wall bump feedback when swiping directly into an adjacent wall
         g.squash_ms = 110
         g.squash_dir = dir
         g.sfx_flags = g.sfx_flags | SFX_WALL
@@ -256,6 +341,7 @@ priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     g.move_dir = dir
     g.is_moving = true
     g.moves += 1
+    g.clear_hint()
     g.sfx_flags = g.sfx_flags | SFX_DASH
     true
 }
@@ -293,6 +379,7 @@ priv fn Game.damage_player(mut g: Game) {
     g.shake_ms = 280
     g.is_moving = false
     g.queued_dir = -1
+    g.clear_hint()
     g.spawn_burst(g.player_x_milli, g.player_y_milli, 22, COLOR_HAZARD)
 
     if g.hearts <= 0 {
@@ -316,7 +403,6 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     g.cell_y = cy
     let idx = cell_idx(cx, cy)
 
-    // Collect items first
     let item = g.stage.items[idx]
     if item == ITEM_GEM {
         g.stage.items[idx] = ITEM_NONE
@@ -364,7 +450,8 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.player_y_milli = cy * 1000
         g.is_moving = false
         g.queued_dir = -1
-        let eff_bonus = if g.moves < 16 { (16 - g.moves) * 15 } else { 0 }
+        g.clear_hint()
+        let eff_bonus = if g.moves <= g.stage.par_moves { 150 } else if g.moves < 16 { (16 - g.moves) * 10 } else { 0 }
         g.add_score(250 + g.stage_num * 50 + eff_bonus)
         g.status = STATUS_STAGE_CLEAR
         g.clear_timer_ms = CLEAR_WAIT_MS
@@ -372,33 +459,29 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.spawn_burst(cx * 1000, cy * 1000, 28, COLOR_PORTAL)
         return true
     }
-    if g.warp_cooldown_ms == 0 {
-        if tile == TILE_WARP_A && g.stage.warp_b_idx >= 0 {
-            let dest = g.stage.warp_b_idx.to_u64()
-            g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
-            g.cell_x = idx_x(dest)
-            g.cell_y = idx_y(dest)
-            g.player_x_milli = g.cell_x * 1000
-            g.player_y_milli = g.cell_y * 1000
-            g.is_moving = false
-            g.warp_cooldown_ms = 360
-            g.sfx_flags = g.sfx_flags | SFX_WARP
-            g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
-            return true
-        }
-        if tile == TILE_WARP_B && g.stage.warp_a_idx >= 0 {
-            let dest = g.stage.warp_a_idx.to_u64()
-            g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
-            g.cell_x = idx_x(dest)
-            g.cell_y = idx_y(dest)
-            g.player_x_milli = g.cell_x * 1000
-            g.player_y_milli = g.cell_y * 1000
-            g.is_moving = false
-            g.warp_cooldown_ms = 360
-            g.sfx_flags = g.sfx_flags | SFX_WARP
-            g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
-            return true
-        }
+    if tile == TILE_WARP_A && g.stage.warp_b_idx >= 0 {
+        let dest = g.stage.warp_b_idx.to_u64()
+        g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
+        g.cell_x = idx_x(dest)
+        g.cell_y = idx_y(dest)
+        g.player_x_milli = g.cell_x * 1000
+        g.player_y_milli = g.cell_y * 1000
+        g.is_moving = false
+        g.sfx_flags = g.sfx_flags | SFX_WARP
+        g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
+        return true
+    }
+    if tile == TILE_WARP_B && g.stage.warp_a_idx >= 0 {
+        let dest = g.stage.warp_a_idx.to_u64()
+        g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
+        g.cell_x = idx_x(dest)
+        g.cell_y = idx_y(dest)
+        g.player_x_milli = g.cell_x * 1000
+        g.player_y_milli = g.cell_y * 1000
+        g.is_moving = false
+        g.sfx_flags = g.sfx_flags | SFX_WARP
+        g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_WARP)
+        return true
     }
     false
 }
@@ -413,7 +496,6 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
         let nx = g.cell_x + dx
         let ny = g.cell_y + dy
 
-        // Distance to center of current cell or next cell
         let target_x = if in_bounds(nx, ny) && g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL {
             nx * 1000
         } else {
@@ -502,7 +584,6 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
 }
 
 priv fn Game.step_fx(mut g: Game, dt_ms: i32) {
-    // Emit trail while dashing
     if g.is_moving {
         g.trail_accum_ms += dt_ms
         if g.trail_accum_ms >= 14 {
@@ -522,7 +603,6 @@ priv fn Game.step_fx(mut g: Game, dt_ms: i32) {
         }
     }
 
-    // Age trail
     let next_trail: Vec<TrailDot> = []
     for i in 0..g.trail.len() {
         let t = g.trail[i]
@@ -533,7 +613,6 @@ priv fn Game.step_fx(mut g: Game, dt_ms: i32) {
     }
     g.trail = move next_trail
 
-    // Age particles
     let next_parts: Vec<Particle> = []
     for i in 0..g.particles.len() {
         let p = g.particles[i]
@@ -571,6 +650,10 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     if g.invuln_ms > 0 { g.invuln_ms = if g.invuln_ms > dt { g.invuln_ms - dt } else { 0 } }
     if g.shake_ms > 0 { g.shake_ms = if g.shake_ms > dt { g.shake_ms - dt } else { 0 } }
     if g.warp_cooldown_ms > 0 { g.warp_cooldown_ms = if g.warp_cooldown_ms > dt { g.warp_cooldown_ms - dt } else { 0 } }
+    if g.hint_timer_ms > 0 {
+        g.hint_timer_ms = if g.hint_timer_ms > dt { g.hint_timer_ms - dt } else { 0 }
+        if g.hint_timer_ms == 0 { g.hint_dir = -1 }
+    }
     if g.combo_timer_ms > 0 {
         g.combo_timer_ms = if g.combo_timer_ms > dt { g.combo_timer_ms - dt } else { 0 }
         if g.combo_timer_ms == 0 { g.combo = 1 }
@@ -594,7 +677,6 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
 
     g.step_movement(dt)
 
-    // Check standing on a pulse spike when it activates
     if g.status == STATUS_PLAYING && !g.is_moving {
         let cur_tile = g.stage.tiles[cell_idx(g.cell_x, g.cell_y)]
         if cur_tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
@@ -608,10 +690,10 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
 
 /// Packs the complete game render snapshot into a flat `i32` buffer for JS Canvas rendering.
 pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
-    let min_cap: u64 = 33 + GRID_CELLS + GRID_CELLS + 16
+    let min_cap: u64 = 40 + GRID_CELLS + GRID_CELLS + 16
     if out.len() < min_cap { return 0 }
 
-    out[0] = 1
+    out[0] = 2
     out[1] = GRID_W
     out[2] = GRID_H
     out[3] = g.status
@@ -644,9 +726,16 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[30] = g.sfx_flags
     out[31] = g.clear_timer_ms
     out[32] = g.stage.par_moves
+    out[33] = g.tips
+    out[34] = TIP_COST
+    out[35] = RETRY_COST
+    out[36] = if g.hint_timer_ms > 0 { g.hint_dir } else { -1 }
+    out[37] = g.hint_tx
+    out[38] = g.hint_ty
+    out[39] = g.hint_steps_left
     g.sfx_flags = 0
 
-    let pos: u64 = 33
+    let pos: u64 = 40
     for i in 0..GRID_CELLS {
         out[pos] = g.stage.tiles[i]
         pos += 1
@@ -656,7 +745,6 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
         pos += 1
     }
 
-    // Sentinels
     let n_sent = g.stage.sentinels.len()
     out[pos] = n_sent.to_i32()
     pos += 1
@@ -672,7 +760,6 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
         pos += 4
     }
 
-    // Particles
     let n_part = g.particles.len()
     if pos + 1 + n_part * 5 <= out.len() {
         out[pos] = n_part.to_i32()
@@ -692,7 +779,6 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
         pos += 1
     }
 
-    // Trail
     let n_trail = g.trail.len()
     if pos + 1 + n_trail * 3 <= out.len() {
         out[pos] = n_trail.to_i32()

@@ -98,6 +98,14 @@ pub struct ReachInfo {
     pub start_safe_dirs: i32
 }
 
+@derive(Copy, Eq)
+pub struct HintResult {
+    pub dir: i32
+    pub target_x: i32
+    pub target_y: i32
+    pub steps_left: i32
+}
+
 priv fn find_tile(tiles: Vec<i32>, target: i32) -> i32 {
     for i in 0..GRID_CELLS {
         if tiles[i] == target { return i.to_i32() }
@@ -105,8 +113,7 @@ priv fn find_tile(tiles: Vec<i32>, target: i32) -> i32 {
     -1
 }
 
-/// Exact slide-graph BFS solver.
-/// Models sliding until wall, deadly spikes, and optional twin warp pads.
+/// Exact slide-graph BFS solver from `(sx, sy)`.
 pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
     let stop_dist: Vec<i32> = Vec.filled(GRID_CELLS, -1)
     let touch_dist: Vec<i32> = Vec.filled(GRID_CELLS, -1)
@@ -148,7 +155,6 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
             let moved = false
             let deadly = false
             let path: Vec<u64> = []
-            let landed_warp = false
 
             while true {
                 let nx = x + dx
@@ -170,7 +176,6 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
                     x = idx_x(wi)
                     y = idx_y(wi)
                     path.push(wi)
-                    landed_warp = true
                     break
                 }
                 if t == TILE_WARP_B && warp_a >= 0 {
@@ -178,12 +183,10 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
                     x = idx_x(wi)
                     y = idx_y(wi)
                     path.push(wi)
-                    landed_warp = true
                     break
                 }
             }
 
-            let _ = landed_warp
             if !deadly && moved {
                 if cur == start_i {
                     start_safe_dirs += 1
@@ -220,6 +223,246 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
     }
 }
 
+/// Checks in O(V+E) via a single reverse-graph BFS that NO reachable stopping tile is a one-way
+/// dead-end trap: every reachable stopping tile must be able to safely return to `(sx, sy)`.
+pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
+    let reach = solve_reachability(tiles, sx, sy)
+    let start_i = cell_idx(sx, sy)
+    let warp_a = find_tile(tiles, TILE_WARP_A)
+    let warp_b = find_tile(tiles, TILE_WARP_B)
+
+    // Build reverse edge lists only for reachable stopping nodes (max 4 outgoing edges per node)
+    let rev_src: Vec<u64> = []
+    let rev_dst: Vec<u64> = []
+    let out_deg: Vec<i32> = Vec.filled(GRID_CELLS, 0)
+
+    for i in 0..GRID_CELLS {
+        if reach.stop_dist[i] < 0 { continue }
+        let cx = idx_x(i)
+        let cy = idx_y(i)
+        for d in 0..4 {
+            let dir = d.to_i32()
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = cx
+            let y = cy
+            let moved = false
+            let deadly = false
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(nx, ny) { break }
+                let ni = cell_idx(nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                if t == TILE_SPIKE {
+                    deadly = true
+                    break
+                }
+                x = nx
+                y = ny
+                moved = true
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    let wi = warp_b.to_u64()
+                    x = idx_x(wi)
+                    y = idx_y(wi)
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    let wi = warp_a.to_u64()
+                    x = idx_x(wi)
+                    y = idx_y(wi)
+                    break
+                }
+            }
+            if !deadly && moved {
+                out_deg[i] += 1
+                rev_src.push(i)
+                rev_dst.push(cell_idx(x, y))
+            }
+        }
+        if out_deg[i] == 0 {
+            return true
+        }
+    }
+
+    // Reverse BFS from start_i: every reachable stopping node must be able to return to start_i
+    let can_return: Vec<bool> = Vec.filled(GRID_CELLS, false)
+    let q: Vec<u64> = []
+    can_return[start_i] = true
+    q.push(start_i)
+    let head: u64 = 0
+    while head < q.len() {
+        let cur = q[head]
+        head += 1
+        for e in 0..rev_dst.len() {
+            if rev_dst[e] == cur {
+                let pred = rev_src[e]
+                if !can_return[pred] {
+                    can_return[pred] = true
+                    q.push(pred)
+                }
+            }
+        }
+    }
+
+    for i in 0..GRID_CELLS {
+        if reach.stop_dist[i] >= 0 && !can_return[i] {
+            return true
+        }
+    }
+    false
+}
+
+/// Live BFS Tip Engine: given current position `(cx, cy)` and remaining `items` on the board,
+/// finds the exact shortest safe swipe sequence to collect all remaining Energy Cores and
+/// reach the Exit Portal. Returns the first move `(dir, target_x, target_y, steps_left)`.
+pub fn solve_next_hint(
+    tiles: Vec<i32>,
+    items: Vec<i32>,
+    cx_start: i32,
+    cy_start: i32,
+    px: i32,
+    py: i32,
+    portal_open: bool
+) -> HintResult {
+    let no_hint = HintResult { dir: -1, target_x: cx_start, target_y: cy_start, steps_left: -1 }
+    let core_bit: Vec<i32> = Vec.filled(GRID_CELLS, 0)
+    let core_count: i32 = 0
+    if !portal_open {
+        for i in 0..GRID_CELLS {
+            if items[i] == ITEM_CORE && core_count < 4 {
+                core_bit[i] = 1 << core_count
+                core_count += 1
+            }
+        }
+    }
+    let full_mask: i32 = if core_count > 0 { (1 << core_count) - 1 } else { 0 }
+    let mask_states: u64 = if core_count > 0 { (1 << core_count).to_u64() } else { 1 }
+    let total_states: u64 = GRID_CELLS * mask_states
+    let dist: Vec<i32> = Vec.filled(total_states, -1)
+    let first_dir: Vec<i32> = Vec.filled(total_states, -1)
+    let first_target: Vec<i32> = Vec.filled(total_states, -1)
+    let warp_a = find_tile(tiles, TILE_WARP_A)
+    let warp_b = find_tile(tiles, TILE_WARP_B)
+    let portal_i = cell_idx(px, py)
+
+    let start_i = cell_idx(cx_start, cy_start)
+    if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+        return no_hint
+    }
+    let start_mask = core_bit[start_i]
+    if start_i == portal_i && start_mask == full_mask {
+        return HintResult { dir: -1, target_x: px, target_y: py, steps_left: 0 }
+    }
+
+    let start_state = start_i * mask_states + start_mask.to_u64()
+    dist[start_state] = 0
+    let queue: Vec<u64> = []
+    queue.push(start_state)
+
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head]
+        head += 1
+        let d_cur = dist[state]
+        let cell = state / mask_states
+        let mask = (state % mask_states).to_i32()
+        let cx = idx_x(cell)
+        let cy = idx_y(cell)
+
+        for d in 0..4 {
+            let dir = d.to_i32()
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = cx
+            let y = cy
+            let moved = false
+            let deadly = false
+            let nmask = mask
+            let won = false
+            let stop_visual_x = cx
+            let stop_visual_y = cy
+
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(nx, ny) { break }
+                let ni = cell_idx(nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                if t == TILE_SPIKE {
+                    deadly = true
+                    break
+                }
+                x = nx
+                y = ny
+                stop_visual_x = nx
+                stop_visual_y = ny
+                moved = true
+                nmask = nmask | core_bit[ni]
+                if ni == portal_i && nmask == full_mask {
+                    won = true
+                    break
+                }
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    let wi = warp_b.to_u64()
+                    x = idx_x(wi)
+                    y = idx_y(wi)
+                    nmask = nmask | core_bit[wi]
+                    if wi == portal_i && nmask == full_mask { won = true }
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    let wi = warp_a.to_u64()
+                    x = idx_x(wi)
+                    y = idx_y(wi)
+                    nmask = nmask | core_bit[wi]
+                    if wi == portal_i && nmask == full_mask { won = true }
+                    break
+                }
+            }
+
+            if !deadly && moved {
+                let f_dir = if d_cur == 0 { dir } else { first_dir[state] }
+                let f_tgt = if d_cur == 0 { cell_idx(stop_visual_x, stop_visual_y).to_i32() } else { first_target[state] }
+                if won {
+                    let ti = f_tgt.to_u64()
+                    return HintResult {
+                        dir: f_dir
+                        target_x: idx_x(ti)
+                        target_y: idx_y(ti)
+                        steps_left: d_cur + 1
+                    }
+                }
+                let end_cell = cell_idx(x, y)
+                let next_state = end_cell * mask_states + nmask.to_u64()
+                if dist[next_state] < 0 {
+                    dist[next_state] = d_cur + 1
+                    first_dir[next_state] = f_dir
+                    first_target[next_state] = f_tgt
+                    queue.push(next_state)
+                }
+            }
+        }
+    }
+    no_hint
+}
+
+/// Exact state-space BFS proving a full non-softlocking tour exists from Start -> all Cores -> Portal.
+/// Returns optimal `par_moves` (`>= 1`), or `-1` if unsolvable.
+pub fn solve_full_stage_par(
+    tiles: Vec<i32>,
+    items: Vec<i32>,
+    sx: i32,
+    sy: i32,
+    px: i32,
+    py: i32
+) -> i32 {
+    let h = solve_next_hint(tiles, items, sx, sy, px, py, false)
+    h.steps_left
+}
+
 priv fn make_empty_bordered() -> Vec<i32> {
     let tiles: Vec<i32> = Vec.filled(GRID_CELLS, TILE_EMPTY)
     for x in 0..GRID_W.to_u64() {
@@ -236,12 +479,12 @@ priv fn make_empty_bordered() -> Vec<i32> {
 }
 
 priv fn build_style_pillars(mut tiles: Vec<i32>, mut rng: Rng) {
-    let count = rng.next_range_i32(15, 23)
+    let count = rng.next_range_i32(13, 20)
     for _ in 0..count.to_u64() {
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
         tiles[cell_idx(x, y)] = TILE_WALL
-        if rng.chance(38) {
+        if rng.chance(30) {
             let d = rng.next_range_i32(0, 4)
             let nx = x + dir_dx(d)
             let ny = y + dir_dy(d)
@@ -253,7 +496,6 @@ priv fn build_style_pillars(mut tiles: Vec<i32>, mut rng: Rng) {
 }
 
 priv fn build_style_chambers(mut tiles: Vec<i32>, mut rng: Rng) {
-    // Horizontal divider bars with 2-3 doorways
     let y1 = rng.next_range_i32(3, 6)
     let y2 = rng.next_range_i32(7, 10)
     for x in 1..(GRID_W - 1).to_u64() {
@@ -265,15 +507,7 @@ priv fn build_style_chambers(mut tiles: Vec<i32>, mut rng: Rng) {
         tiles[cell_idx(rng.next_range_i32(1, GRID_W - 1), y1)] = TILE_EMPTY
         tiles[cell_idx(rng.next_range_i32(1, GRID_W - 1), y2)] = TILE_EMPTY
     }
-    // Vertical partial divider
-    let vx = rng.next_range_i32(3, 6)
-    for y in 2..(GRID_H - 2).to_u64() {
-        if rng.chance(65) {
-            tiles[cell_idx(vx, y.to_i32())] = TILE_WALL
-        }
-    }
-    // Stopper pillars inside rooms
-    let extras = rng.next_range_i32(8, 14)
+    let extras = rng.next_range_i32(7, 12)
     for _ in 0..extras.to_u64() {
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
@@ -282,22 +516,17 @@ priv fn build_style_chambers(mut tiles: Vec<i32>, mut rng: Rng) {
 }
 
 priv fn build_style_ring(mut tiles: Vec<i32>, mut rng: Rng) {
-    // Symmetric vault with broken gates
     for x in 2..(GRID_W - 2).to_u64() {
         let xi = x.to_i32()
-        if rng.chance(70) { tiles[cell_idx(xi, 3)] = TILE_WALL }
-        if rng.chance(70) { tiles[cell_idx(xi, GRID_H - 4)] = TILE_WALL }
+        if rng.chance(65) { tiles[cell_idx(xi, 3)] = TILE_WALL }
+        if rng.chance(65) { tiles[cell_idx(xi, GRID_H - 4)] = TILE_WALL }
     }
     for y in 4..(GRID_H - 4).to_u64() {
         let yi = y.to_i32()
-        if rng.chance(65) { tiles[cell_idx(2, yi)] = TILE_WALL }
-        if rng.chance(65) { tiles[cell_idx(GRID_W - 3, yi)] = TILE_WALL }
+        if rng.chance(55) { tiles[cell_idx(2, yi)] = TILE_WALL }
+        if rng.chance(55) { tiles[cell_idx(GRID_W - 3, yi)] = TILE_WALL }
     }
-    // Center island + random stoppers
-    let cx = GRID_W / 2
-    let cy = GRID_H / 2
-    if rng.chance(70) { tiles[cell_idx(cx, cy)] = TILE_WALL }
-    let extras = rng.next_range_i32(7, 13)
+    let extras = rng.next_range_i32(6, 11)
     for _ in 0..extras.to_u64() {
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
@@ -306,7 +535,6 @@ priv fn build_style_ring(mut tiles: Vec<i32>, mut rng: Rng) {
 }
 
 priv fn build_style_cavern(mut tiles: Vec<i32>, mut rng: Rng) {
-    // Start mostly filled, carve wide random slide corridors
     for y in 1..(GRID_H - 1).to_u64() {
         for x in 1..(GRID_W - 1).to_u64() {
             tiles[cell_idx(x.to_i32(), y.to_i32())] = TILE_WALL
@@ -315,7 +543,7 @@ priv fn build_style_cavern(mut tiles: Vec<i32>, mut rng: Rng) {
     let cx = GRID_W / 2
     let cy = GRID_H - 2
     tiles[cell_idx(cx, cy)] = TILE_EMPTY
-    for _ in 0..28 {
+    for _ in 0..32 {
         let d = rng.next_range_i32(0, 4)
         let dx = dir_dx(d)
         let dy = dir_dy(d)
@@ -332,8 +560,7 @@ priv fn build_style_cavern(mut tiles: Vec<i32>, mut rng: Rng) {
             }
         }
     }
-    // Open a few cross-links so the cavern isn't dead-end heavy
-    for _ in 0..8 {
+    for _ in 0..10 {
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
         tiles[cell_idx(x, y)] = TILE_EMPTY
@@ -341,7 +568,6 @@ priv fn build_style_cavern(mut tiles: Vec<i32>, mut rng: Rng) {
 }
 
 priv fn pick_start(tiles: Vec<i32>, mut rng: Rng) -> (i32, i32) {
-    // Prefer lower third or corners so the player reads upward on mobile
     let candidates: Vec<u64> = []
     for y in 8..(GRID_H - 1).to_u64() {
         for x in 1..(GRID_W - 1).to_u64() {
@@ -364,17 +590,17 @@ priv fn pick_start(tiles: Vec<i32>, mut rng: Rng) -> (i32, i32) {
 }
 
 priv fn place_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut rng: Rng) {
-    let target_spikes = if stage_num <= 1 {
-        2
+    let target_spikes: i32 = if stage_num <= 1 {
+        1
     } else if stage_num <= 3 {
-        3
+        2
     } else if stage_num <= 6 {
-        4
+        3
     } else {
-        5
+        4
     }
     let placed: i32 = 0
-    for _ in 0..40 {
+    for _ in 0..36 {
         if placed >= target_spikes { break }
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
@@ -384,7 +610,7 @@ priv fn place_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut 
 
         tiles[idx] = TILE_SPIKE
         let reach = solve_reachability(tiles, sx, sy)
-        if reach.start_safe_dirs >= 2 && reach.touch_count >= 24 && reach.stop_count >= 9 {
+        if reach.start_safe_dirs >= 2 && reach.touch_count >= 24 && reach.stop_count >= 9 && !has_dead_end_trap(tiles, sx, sy) {
             placed += 1
         } else {
             tiles[idx] = TILE_EMPTY
@@ -393,7 +619,7 @@ priv fn place_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut 
 }
 
 priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut rng: Rng) -> (i32, i32) {
-    if stage_num < 3 || !rng.chance(70) {
+    if stage_num < 3 || !rng.chance(65) {
         return (-1, -1)
     }
     let reach = solve_reachability(tiles, sx, sy)
@@ -406,7 +632,7 @@ priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
     }
     if candidates.len() < 4 { return (-1, -1) }
 
-    for _ in 0..16 {
+    for _ in 0..14 {
         let a = candidates[rng.next_below(candidates.len())]
         let b = candidates[rng.next_below(candidates.len())]
         if a == b { continue }
@@ -415,7 +641,7 @@ priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
         tiles[a] = TILE_WARP_A
         tiles[b] = TILE_WARP_B
         let check = solve_reachability(tiles, sx, sy)
-        if check.start_safe_dirs >= 2 && check.touch_count >= 24 && check.stop_count >= 9 {
+        if check.start_safe_dirs >= 2 && check.touch_count >= 24 && check.stop_count >= 9 && !has_dead_end_trap(tiles, sx, sy) {
             return (a.to_i32(), b.to_i32())
         }
         tiles[a] = TILE_EMPTY
@@ -426,10 +652,10 @@ priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
 
 priv fn place_pulse_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i32, stage_num: i32, mut rng: Rng) {
     if stage_num < 2 { return }
-    let target = if stage_num <= 3 { 2 } else { 3 }
+    let target: i32 = if stage_num <= 3 { 1 } else { 2 }
     let reach = solve_reachability(tiles, sx, sy)
     let placed: i32 = 0
-    for _ in 0..32 {
+    for _ in 0..28 {
         if placed >= target { break }
         let x = rng.next_range_i32(1, GRID_W - 1)
         let y = rng.next_range_i32(1, GRID_H - 1)
@@ -443,36 +669,36 @@ priv fn place_pulse_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i
     }
 }
 
-priv fn spawn_sentinels(tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut rng: Rng) -> Vec<Sentinel> {
+priv fn spawn_sentinels(tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i32, stage_num: i32, mut rng: Rng) -> Vec<Sentinel> {
     let out: Vec<Sentinel> = []
     if stage_num < 2 { return out }
-    let target = if stage_num == 2 {
+    let target: i32 = if stage_num <= 3 {
         1
-    } else if stage_num <= 4 {
+    } else if stage_num <= 5 {
         2
     } else {
         3
     }
-    let speed = 2600 + (stage_num * 220)
-    let capped_speed = if speed > 4400 { 4400 } else { speed }
+    let speed = 2200 + (stage_num * 180)
+    let capped_speed = if speed > 3600 { 3600 } else { speed }
 
     for _ in 0..48 {
         if out.len().to_i32() >= target { break }
         let axis = rng.next_range_i32(0, 2)
         if axis == 0 {
             let y = rng.next_range_i32(1, GRID_H - 1)
-            if abs_i32(y - sy) <= 1 { continue }
+            if abs_i32(y - sy) <= 1 || y == py { continue }
             let start_x = rng.next_range_i32(1, GRID_W - 3)
             let left = start_x
             let right = start_x
+            if !is_sentinel_clear(tiles[cell_idx(start_x, y)]) { continue }
             while left > 1 && is_sentinel_clear(tiles[cell_idx(left - 1, y)]) {
                 left -= 1
             }
             while right < GRID_W - 2 && is_sentinel_clear(tiles[cell_idx(right + 1, y)]) {
                 right += 1
             }
-            if !is_sentinel_clear(tiles[cell_idx(start_x, y)]) { continue }
-            if right - left < 2 { continue }
+            if right - left < 3 { continue }
             if sentinel_row_taken(out, 0, y) { continue }
             let init_pos = if rng.chance(50) { left * 1000 } else { right * 1000 }
             let vel = if init_pos == left * 1000 { 1 } else { -1 }
@@ -487,18 +713,18 @@ priv fn spawn_sentinels(tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
             })
         } else {
             let x = rng.next_range_i32(1, GRID_W - 1)
-            if abs_i32(x - sx) <= 1 { continue }
+            if abs_i32(x - sx) <= 1 || x == px { continue }
             let start_y = rng.next_range_i32(1, GRID_H - 3)
             let top = start_y
             let bot = start_y
+            if !is_sentinel_clear(tiles[cell_idx(x, start_y)]) { continue }
             while top > 1 && is_sentinel_clear(tiles[cell_idx(x, top - 1)]) {
                 top -= 1
             }
             while bot < GRID_H - 2 && is_sentinel_clear(tiles[cell_idx(x, bot + 1)]) {
                 bot += 1
             }
-            if !is_sentinel_clear(tiles[cell_idx(x, start_y)]) { continue }
-            if bot - top < 2 { continue }
+            if bot - top < 3 { continue }
             if sentinel_row_taken(out, 1, x) { continue }
             let init_pos = if rng.chance(50) { top * 1000 } else { bot * 1000 }
             let vel = if init_pos == top * 1000 { 1 } else { -1 }
@@ -517,7 +743,7 @@ priv fn spawn_sentinels(tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
 }
 
 priv fn is_sentinel_clear(t: i32) -> bool {
-    t == TILE_EMPTY || t == TILE_PULSE_SPIKE || t == TILE_PORTAL
+    t == TILE_EMPTY || t == TILE_PULSE_SPIKE
 }
 
 priv fn sentinel_row_taken(sentinels: Vec<Sentinel>, axis: i32, fixed: i32) -> bool {
@@ -542,36 +768,44 @@ priv fn populate_objectives(
     let reach = solve_reachability(tiles, sx, sy)
     let start_i = cell_idx(sx, sy)
 
-    // Pick Portal at a farthest reachable tile (prefer upper half & high swipe distance)
+    // Pick Portal on a clear reachable tile (prefer 2..4 swipes away so routes stay readable)
     let best_portal: u64 = 0
     let best_score: i32 = -1
     for i in 0..GRID_CELLS {
         if i == start_i { continue }
         if tiles[i] != TILE_EMPTY { continue }
         let td = reach.touch_dist[i]
-        if td < 1 { continue }
+        if td < 1 || td > 5 { continue }
         let px = idx_x(i)
         let py = idx_y(i)
         let dist_bonus = manhattan(px, py, sx, sy)
-        let sc = td * 12 + dist_bonus * 2 + rng.next_range_i32(0, 4)
+        let sc = (6 - abs_i32(td - 3)) * 8 + dist_bonus * 2 + rng.next_range_i32(0, 5)
         if sc > best_score {
             best_score = sc
             best_portal = i
+        }
+    }
+    // Fallback if all reachable empty tiles were >5 swipes
+    if best_score < 0 {
+        for i in 0..GRID_CELLS {
+            if i != start_i && tiles[i] == TILE_EMPTY && reach.touch_dist[i] >= 1 {
+                best_portal = i
+                best_score = 1
+                break
+            }
         }
     }
     let portal_x = idx_x(best_portal)
     let portal_y = idx_y(best_portal)
     tiles[best_portal] = TILE_PORTAL
 
-    // Add pulse spikes now that portal is chosen (never overwrites start/portal/warps)
     place_pulse_spikes(mut tiles, sx, sy, portal_x, portal_y, stage_num, mut rng)
 
     let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
 
-    // Collect reachable candidate tiles for Energy Cores
-    let core_target: i32 = if stage_num <= 1 {
+    let core_target: i32 = if stage_num <= 2 {
         2
-    } else if stage_num <= 3 {
+    } else if stage_num <= 5 {
         3
     } else {
         4
@@ -582,9 +816,10 @@ priv fn populate_objectives(
         let best_c_score: i32 = -1
         for i in 0..GRID_CELLS {
             if i == start_i || i == best_portal { continue }
-            if tiles[i] != TILE_EMPTY && tiles[i] != TILE_PULSE_SPIKE { continue }
+            if tiles[i] != TILE_EMPTY { continue }
             if items[i] != ITEM_NONE { continue }
-            if reach.touch_dist[i] < 1 { continue }
+            let td = reach.touch_dist[i]
+            if td < 1 || td > 4 { continue }
             let cx = idx_x(i)
             let cy = idx_y(i)
             let min_d = manhattan(cx, cy, sx, sy)
@@ -595,7 +830,7 @@ priv fn populate_objectives(
                 let d = manhattan(cx, cy, idx_x(ci), idx_y(ci))
                 if d < min_d { min_d = d }
             }
-            let sc = min_d * 10 + reach.touch_dist[i] * 3 + rng.next_range_i32(0, 6)
+            let sc = min_d * 8 + (5 - td) * 4 + rng.next_range_i32(0, 6)
             if sc > best_c_score {
                 best_c_score = sc
                 best_c = i
@@ -640,7 +875,7 @@ priv fn populate_objectives(
         gem_cands.truncate(last)
     }
 
-    let sentinels = spawn_sentinels(tiles, sx, sy, stage_num, mut rng)
+    let sentinels = spawn_sentinels(tiles, sx, sy, portal_x, portal_y, stage_num, mut rng)
 
     StageData {
         tiles: move tiles
@@ -660,140 +895,54 @@ priv fn populate_objectives(
     }
 }
 
-/// Exact state-space BFS over `(stop_cell, collected_cores_mask)` proving a full
-/// non-softlocking swipe sequence exists from Start -> all Energy Cores -> Portal.
-/// Returns optimal `par_moves` (`>= 1`), or `-1` if unsolvable.
-pub fn solve_full_stage_par(
-    tiles: Vec<i32>,
-    items: Vec<i32>,
-    sx: i32,
-    sy: i32,
-    px: i32,
-    py: i32
-) -> i32 {
-    let core_bit: Vec<i32> = Vec.filled(GRID_CELLS, 0)
-    let core_count: i32 = 0
-    for i in 0..GRID_CELLS {
-        if items[i] == ITEM_CORE && core_count < 4 {
-            core_bit[i] = 1 << core_count
-            core_count += 1
-        }
-    }
-    if core_count == 0 { return -1 }
-    let full_mask: i32 = (1 << core_count) - 1
-    let mask_states: u64 = (1 << core_count).to_u64()
-    let total_states: u64 = GRID_CELLS * mask_states
-    let dist: Vec<i32> = Vec.filled(total_states, -1)
-    let warp_a = find_tile(tiles, TILE_WARP_A)
-    let warp_b = find_tile(tiles, TILE_WARP_B)
-    let portal_i = cell_idx(px, py)
-
-    let start_i = cell_idx(sx, sy)
-    let start_mask = core_bit[start_i]
-    let start_state = start_i * mask_states + start_mask.to_u64()
-    dist[start_state] = 0
-    let queue: Vec<u64> = []
-    queue.push(start_state)
-
-    let head: u64 = 0
-    while head < queue.len() {
-        let state = queue[head]
-        head += 1
-        let d_cur = dist[state]
-        let cell = state / mask_states
-        let mask = (state % mask_states).to_i32()
-        let cx = idx_x(cell)
-        let cy = idx_y(cell)
-
-        for d in 0..4 {
-            let dir = d.to_i32()
-            let dx = dir_dx(dir)
-            let dy = dir_dy(dir)
-            let x = cx
-            let y = cy
-            let moved = false
-            let deadly = false
-            let nmask = mask
-            let won = false
-
-            while true {
-                let nx = x + dx
-                let ny = y + dy
-                if !in_bounds(nx, ny) { break }
-                let ni = cell_idx(nx, ny)
-                let t = tiles[ni]
-                if t == TILE_WALL { break }
-                if t == TILE_SPIKE {
-                    deadly = true
-                    break
-                }
-                x = nx
-                y = ny
-                moved = true
-                nmask = nmask | core_bit[ni]
-                if ni == portal_i && nmask == full_mask {
-                    won = true
-                    break
-                }
-                if t == TILE_WARP_A && warp_b >= 0 {
-                    let wi = warp_b.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
-                    nmask = nmask | core_bit[wi]
-                    if wi == portal_i && nmask == full_mask { won = true }
-                    break
-                }
-                if t == TILE_WARP_B && warp_a >= 0 {
-                    let wi = warp_a.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
-                    nmask = nmask | core_bit[wi]
-                    if wi == portal_i && nmask == full_mask { won = true }
-                    break
-                }
-            }
-
-            if !deadly && moved {
-                if won {
-                    return d_cur + 1
-                }
-                let end_cell = cell_idx(x, y)
-                let next_state = end_cell * mask_states + nmask.to_u64()
-                if dist[next_state] < 0 {
-                    dist[next_state] = d_cur + 1
-                    queue.push(next_state)
-                }
-            }
-        }
-    }
-    -1
-}
-
+/// Hand-crafted guaranteed-solvable fallback (par = 4, zero dead-end traps).
+/// Route from (1, 11): Up -> (1, 1) [Core1], Right -> (7, 1) [Core2], Down -> (7, 11), Left -> (4, 11) [Portal].
 priv fn build_fallback_stage(seed: u64, stage_num: i32, theme: i32) -> StageData {
     let tiles = make_empty_bordered()
-    // Clean, guaranteed-solvable classic slide arena
-    tiles[cell_idx(3, 3)] = TILE_WALL
-    tiles[cell_idx(5, 3)] = TILE_WALL
-    tiles[cell_idx(2, 6)] = TILE_WALL
-    tiles[cell_idx(6, 6)] = TILE_WALL
-    tiles[cell_idx(4, 8)] = TILE_WALL
-    tiles[cell_idx(2, 10)] = TILE_WALL
-    tiles[cell_idx(6, 10)] = TILE_WALL
-    let rng = Rng.from_seed(seed)
-    let st = populate_objectives(move tiles, 4, 11, stage_num, theme, seed, -1, -1, mut rng)
-    let par = solve_full_stage_par(st.tiles, st.items, st.start_x, st.start_y, st.portal_x, st.portal_y)
-    let safe_par = if par > 0 { par } else { 6 }
-    StageData { par_moves: safe_par, ..st }
+    tiles[cell_idx(3, 4)] = TILE_WALL
+    tiles[cell_idx(5, 4)] = TILE_WALL
+    tiles[cell_idx(4, 7)] = TILE_WALL
+    tiles[cell_idx(3, 11)] = TILE_WALL
+    tiles[cell_idx(4, 11)] = TILE_PORTAL
+    let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
+    items[cell_idx(1, 5)] = ITEM_CORE
+    items[cell_idx(5, 1)] = ITEM_CORE
+    items[cell_idx(1, 8)] = ITEM_GEM
+    items[cell_idx(1, 3)] = ITEM_GEM
+    items[cell_idx(3, 1)] = ITEM_GEM
+    items[cell_idx(7, 4)] = ITEM_GEM
+    items[cell_idx(7, 8)] = ITEM_GEM
+    items[cell_idx(6, 11)] = ITEM_GEM
+    let par = solve_full_stage_par(tiles, items, 1, 11, 4, 11)
+    StageData {
+        tiles: move tiles
+        items: move items
+        start_x: 1
+        start_y: 11
+        portal_x: 4
+        portal_y: 11
+        warp_a_idx: -1
+        warp_b_idx: -1
+        cores_total: 2
+        par_moves: par
+        theme
+        stage_num
+        seed
+        sentinels: []
+    }
 }
 
-/// Generates a guaranteed-solvable procedural stage from `(run_seed, stage_num)`.
+/// Generates a guaranteed-solvable, dead-end-free, readable procedural stage from `(run_seed, stage_num)`.
 pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
     let safe_stage = if stage_num < 1 { 1 } else { stage_num }
     let stage_seed = mix_seed(run_seed, safe_stage.to_u64(), 0)
     let theme = ((safe_stage - 1) + (stage_seed % 5).to_i32()) % 5
-    let min_par: i32 = if safe_stage <= 1 { 3 } else { 4 }
 
-    for attempt in 0..64 {
+    // Readable difficulty curve: easy to grasp early, deeper puzzles later — never obscure 13-move mazes!
+    let min_par: i32 = if safe_stage <= 1 { 3 } else if safe_stage <= 3 { 4 } else { 5 }
+    let max_par: i32 = if safe_stage <= 1 { 5 } else if safe_stage <= 2 { 6 } else if safe_stage <= 4 { 7 } else { 9 }
+
+    for attempt in 0..80 {
         let s = mix_seed(run_seed, safe_stage.to_u64(), attempt + 1)
         let rng = Rng.from_seed(s)
         let tiles = make_empty_bordered()
@@ -809,14 +958,17 @@ pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
         let sx = start.0
         let sy = start.1
         let reach = solve_reachability(tiles, sx, sy)
-        if reach.start_safe_dirs < 2 || reach.touch_count < 28 || reach.stop_count < 11 {
+        if reach.start_safe_dirs < 2 || reach.touch_count < 28 || reach.stop_count < 10 {
+            continue
+        }
+        if has_dead_end_trap(tiles, sx, sy) {
             continue
         }
 
         place_spikes(mut tiles, sx, sy, safe_stage, mut rng)
         let warps = place_warps(mut tiles, sx, sy, safe_stage, mut rng)
         let final_reach = solve_reachability(tiles, sx, sy)
-        if final_reach.touch_count >= 24 && final_reach.stop_count >= 9 && final_reach.start_safe_dirs >= 2 {
+        if final_reach.touch_count >= 24 && final_reach.stop_count >= 9 && final_reach.start_safe_dirs >= 2 && !has_dead_end_trap(tiles, sx, sy) {
             let st = populate_objectives(
                 move tiles,
                 sx,
@@ -837,7 +989,7 @@ pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
                     st.portal_x,
                     st.portal_y
                 )
-                if par >= min_par {
+                if par >= min_par && par <= max_par {
                     return StageData { par_moves: par, ..st }
                 }
             }
