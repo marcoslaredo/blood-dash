@@ -3,21 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#090b12" />
+  <meta name="theme-color" content="#101216" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="data:," />
   <title>Blood Dash — Full-Screen Mobile Arcade (Blood -> WASM)</title>
   <style>
     * { box-sizing: border-box; }
+
+    :root {
+      --bg-base: #101216;
+      --fg: #f4f4f5;
+      --fg-muted: rgba(244, 244, 245, 0.66);
+      --glass: rgba(16, 18, 24, 0.72);
+      --glass-strong: rgba(18, 20, 27, 0.94);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-divider: rgba(255, 255, 255, 0.09);
+      --btn-bg: rgba(255, 255, 255, 0.08);
+      --btn-bg-active: rgba(255, 255, 255, 0.16);
+      --btn-border: rgba(255, 255, 255, 0.14);
+      --pill-bg: rgba(255, 255, 255, 0.10);
+      --board-border: rgba(255, 255, 255, 0.16);
+      --board-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      --scrim-top: rgba(10, 12, 16, 0.62);
+      --scrim-bot: rgba(10, 12, 16, 0.78);
+      --row-bg: rgba(255, 255, 255, 0.05);
+      --row-border: rgba(255, 255, 255, 0.08);
+      --gold-text: #fde68a;
+      --gold-bg: rgba(217, 159, 32, 0.18);
+      --gold-border: rgba(245, 188, 56, 0.45);
+      --input-bg: rgba(255, 255, 255, 0.08);
+      --input-border: rgba(255, 255, 255, 0.22);
+      --modal-backdrop: rgba(6, 8, 12, 0.76);
+      --tip-bg: rgba(14, 116, 144, 0.22);
+      --tip-border: rgba(56, 189, 248, 0.50);
+      --tip-fg: #e0f2fe;
+      --photo-filter: blur(5px) saturate(0.88) brightness(0.75);
+    }
+
+    html[data-theme="light"] {
+      --bg-base: #edeae2;
+      --fg: #18181b;
+      --fg-muted: rgba(24, 24, 27, 0.64);
+      --glass: rgba(250, 248, 243, 0.78);
+      --glass-strong: rgba(252, 250, 246, 0.96);
+      --glass-border: rgba(24, 24, 27, 0.13);
+      --glass-divider: rgba(24, 24, 27, 0.09);
+      --btn-bg: rgba(255, 255, 255, 0.72);
+      --btn-bg-active: rgba(24, 24, 27, 0.10);
+      --btn-border: rgba(24, 24, 27, 0.14);
+      --pill-bg: rgba(24, 24, 27, 0.08);
+      --board-border: rgba(24, 24, 27, 0.16);
+      --board-shadow: 0 16px 38px rgba(24, 24, 27, 0.18);
+      --scrim-top: rgba(244, 240, 232, 0.58);
+      --scrim-bot: rgba(237, 233, 223, 0.74);
+      --row-bg: rgba(24, 24, 27, 0.045);
+      --row-border: rgba(24, 24, 27, 0.09);
+      --gold-text: #92400e;
+      --gold-bg: rgba(217, 119, 6, 0.14);
+      --gold-border: rgba(180, 83, 9, 0.34);
+      --input-bg: rgba(255, 255, 255, 0.92);
+      --input-border: rgba(24, 24, 27, 0.22);
+      --modal-backdrop: rgba(24, 24, 27, 0.45);
+      --tip-bg: rgba(14, 116, 144, 0.12);
+      --tip-border: rgba(14, 116, 144, 0.38);
+      --tip-fg: #0c4a6e;
+      --photo-filter: blur(5px) saturate(0.90) brightness(1.06);
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #090b12;
-      color: #f8fafc;
+      background: var(--bg-base);
+      color: var(--fg);
       overscroll-behavior: none;
       touch-action: none;
       user-select: none;
@@ -47,9 +108,9 @@
         max(8px, env(safe-area-inset-right))
         max(8px, env(safe-area-inset-bottom))
         max(8px, env(safe-area-inset-left));
-      background: #090b12;
+      background: var(--bg-base);
       overflow: hidden;
-      transition: background-color 0.35s ease;
+      isolation: isolate;
     }
     .app-window.iframe-fallback {
       position: relative;
@@ -57,18 +118,44 @@
       min-height: 680px;
     }
 
+    /* Full-bleed Open-Source Background Photograph + Atmospheric Scrim */
+    .bg-photo-layer {
+      position: absolute;
+      inset: -18px;
+      z-index: -2;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: var(--photo-filter);
+      opacity: 0;
+      transition: opacity 0.65s ease, filter 0.3s ease;
+      pointer-events: none;
+    }
+    .bg-photo-layer.loaded { opacity: 1; }
+    .bg-scrim-layer {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(180deg, var(--scrim-top) 0%, var(--scrim-bot) 100%);
+      transition: background 0.3s ease;
+      pointer-events: none;
+    }
+
     /* Compact Top HUD */
     .hud-bar {
       width: 100%;
       max-width: 480px;
       flex-shrink: 0;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 13px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
       padding: 6px 10px;
       display: flex;
       flex-direction: column;
       gap: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
     }
     .hud-row {
       display: flex;
@@ -85,14 +172,14 @@
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.05em;
-      background: #f43f5e;
+      background: #c84b31;
       color: #ffffff;
       flex-shrink: 0;
     }
     .biome-label {
       font-size: 12px;
       font-weight: 600;
-      color: rgba(248, 250, 252, 0.9);
+      color: var(--fg);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -100,7 +187,7 @@
     .score-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
@@ -109,7 +196,7 @@
     .score-num {
       font-size: 14px;
       font-weight: 800;
-      color: #ffffff;
+      color: var(--fg);
     }
     .best-btn {
       display: inline-flex;
@@ -117,18 +204,34 @@
       gap: 4px;
       padding: 2px 7px;
       border-radius: 8px;
-      border: 1px solid rgba(251, 191, 36, 0.4);
-      background: rgba(251, 191, 36, 0.14);
-      color: #fde68a;
+      border: 1px solid var(--gold-border);
+      background: var(--gold-bg);
+      color: var(--gold-text);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
     .best-btn:active { transform: scale(0.95); }
+    .theme-btn {
+      width: 26px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--fg);
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .theme-btn:active { transform: scale(0.92); }
     .hud-sub {
       padding-top: 4px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--glass-divider);
       font-size: 12px;
     }
     .cores-pill {
@@ -137,14 +240,14 @@
       font-weight: 700;
       padding: 1px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.09);
-      color: #f8fafc;
+      background: var(--pill-bg);
+      color: var(--fg);
       white-space: nowrap;
     }
     .cores-pill.open {
-      background: rgba(16, 185, 129, 0.22);
-      color: #34d399;
-      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.18);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.45);
     }
     .mini-badge {
       padding: 1px 5px;
@@ -154,14 +257,14 @@
       letter-spacing: 0.03em;
     }
     .badge-shield {
-      background: rgba(34, 211, 238, 0.2);
-      color: #22d3ee;
-      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(14, 165, 233, 0.18);
+      color: #0ea5e9;
+      border: 1px solid rgba(14, 165, 233, 0.4);
     }
     .badge-combo {
-      background: rgba(251, 191, 36, 0.2);
-      color: #fbbf24;
-      border: 1px solid rgba(251, 191, 36, 0.4);
+      background: var(--gold-bg);
+      color: var(--gold-text);
+      border: 1px solid var(--gold-border);
     }
 
     /* Maximized Playfield Container */
@@ -179,11 +282,12 @@
       position: relative;
       width: 312px;
       height: 451px;
-      border-radius: 16px;
+      border-radius: 18px;
       overflow: hidden;
-      background: #090b12;
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--board-border);
+      box-shadow: var(--board-shadow);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       touch-action: none;
     }
     .board-canvas {
@@ -206,12 +310,12 @@
     .tip-pill {
       padding: 6px 13px;
       border-radius: 999px;
-      background: rgba(8, 22, 34, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.65);
-      color: #e0f2fe;
+      background: var(--glass-strong);
+      border: 1px solid var(--tip-border);
+      color: var(--tip-fg);
       font-size: 12px;
       font-weight: 700;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
       text-align: center;
     }
     .toast-banner {
@@ -228,12 +332,12 @@
     .toast-pill {
       padding: 6px 13px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      color: #fef3c7;
+      background: var(--glass-strong);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-text);
       font-size: 12px;
       font-weight: 700;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
     }
 
     /* Optional Compact D-Pad */
@@ -248,9 +352,11 @@
     .dpad-btn {
       height: 40px;
       border-radius: 11px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
+      border: 1px solid var(--btn-border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--fg);
       font-size: 16px;
       font-weight: 700;
       display: flex;
@@ -259,7 +365,7 @@
       cursor: pointer;
       touch-action: manipulation;
     }
-    .dpad-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.16); }
+    .dpad-btn:active { transform: scale(0.92); background: var(--btn-bg-active); }
 
     /* Sleek Bottom Action Bar */
     .action-bar {
@@ -273,9 +379,11 @@
     .action-btn {
       height: 40px;
       border-radius: 11px;
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      background: rgba(255, 255, 255, 0.065);
-      color: #f1f5f9;
+      border: 1px solid var(--btn-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--fg);
       font-size: 11.5px;
       font-weight: 700;
       display: flex;
@@ -287,23 +395,23 @@
       white-space: nowrap;
       padding: 0 4px;
     }
-    .action-btn:active { transform: scale(0.94); background: rgba(255, 255, 255, 0.14); }
+    .action-btn:active { transform: scale(0.94); background: var(--btn-bg-active); }
     .action-btn.active {
-      border-color: rgba(56, 189, 248, 0.55);
-      background: rgba(56, 189, 248, 0.18);
-      color: #bae6fd;
+      border-color: var(--tip-border);
+      background: var(--tip-bg);
+      color: var(--tip-fg);
     }
     .action-btn.tip-ready {
-      border-color: rgba(56, 189, 248, 0.45);
-      background: rgba(56, 189, 248, 0.14);
-      color: #e0f2fe;
+      border-color: var(--tip-border);
+      background: var(--tip-bg);
+      color: var(--tip-fg);
     }
     .action-btn.tip-buy {
-      border-color: rgba(251, 191, 36, 0.55);
-      background: rgba(251, 191, 36, 0.16);
-      color: #fde68a;
+      border-color: var(--gold-border);
+      background: var(--gold-bg);
+      color: var(--gold-text);
     }
-    .action-btn.dimmed { opacity: 0.48; }
+    .action-btn.dimmed { opacity: 0.50; }
 
     /* Overlays & Modals */
     .overlay-box {
@@ -318,9 +426,9 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 6, 12, 0.80);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      background: var(--modal-backdrop);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -334,11 +442,11 @@
       overflow-y: auto;
       touch-action: pan-y;
       border-radius: 18px;
-      background: #121524;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
       padding: 14px;
-      color: #f8fafc;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      color: var(--fg);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     }
 
     /* Scoreboard Rows */
@@ -355,21 +463,21 @@
       gap: 6px;
       padding: 6px 9px;
       border-radius: 9px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
       font-size: 12px;
     }
     .score-row.highlight {
-      background: rgba(251, 191, 36, 0.14);
-      border-color: rgba(251, 191, 36, 0.48);
+      background: var(--gold-bg);
+      border-color: var(--gold-border);
     }
     .score-place {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-weight: 800;
-      color: rgba(248, 250, 252, 0.72);
+      color: var(--fg-muted);
       font-size: 11.5px;
     }
-    .score-row.highlight .score-place { color: #fde68a; }
+    .score-row.highlight .score-place { color: var(--gold-text); }
     .score-icon {
       text-align: center;
       font-size: 14px;
@@ -377,7 +485,7 @@
     }
     .score-nick {
       font-weight: 600;
-      color: #f8fafc;
+      color: var(--fg);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -386,7 +494,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
       font-weight: 800;
-      color: #ffffff;
+      color: var(--fg);
       font-size: 12.5px;
     }
     .score-sep {
@@ -401,7 +509,8 @@
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: rgba(251, 191, 36, 0.75);
+      background: var(--gold-text);
+      opacity: 0.75;
       display: block;
     }
 
@@ -417,31 +526,57 @@
       height: 36px;
       padding: 0 10px;
       border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(255, 255, 255, 0.08);
-      color: #ffffff;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--fg);
       font-size: 13px;
       font-weight: 600;
       outline: none;
     }
-    .nick-input:focus {
-      border-color: #fbbf24;
-      background: rgba(255, 255, 255, 0.12);
-    }
-    .nick-input::placeholder { color: rgba(255, 255, 255, 0.42); }
+    .nick-input:focus { border-color: #d97706; }
+    .nick-input::placeholder { color: var(--fg-muted); }
     .nick-save-btn {
       flex-shrink: 0;
       height: 36px;
       padding: 0 12px;
       border-radius: 10px;
       border: 0;
-      background: #fbbf24;
-      color: #1c1917;
+      background: #d97706;
+      color: #ffffff;
       font-size: 12px;
       font-weight: 800;
       cursor: pointer;
     }
     .nick-save-btn:active { transform: scale(0.95); }
+
+    /* Continue Button — clean single-line split pill layout (never wraps weirdly!) */
+    .continue-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 12px;
+      background: #10b981;
+      color: #052e16;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .continue-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .continue-btn:active:not(:disabled) { transform: scale(0.98); }
+    .continue-cost-pill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(5, 46, 22, 0.16);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
 
     .primary-btn {
       width: 100%;
@@ -451,36 +586,43 @@
       font-weight: 800;
       font-size: 13px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .secondary-btn {
       width: 100%;
-      padding: 9px 14px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 9px 12px;
+      border: 1px solid var(--btn-border);
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
+      background: var(--btn-bg);
+      color: var(--fg);
       font-weight: 600;
       font-size: 12px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .is-hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="appWindow" class="app-window">
+    <!-- Random Open-Source Free Photo Backdrop (Lorem Picsum / Unsplash open catalog) -->
+    <div id="bgPhoto" class="bg-photo-layer"></div>
+    <div class="bg-scrim-layer"></div>
+
     <!-- Compact Top HUD -->
     <div class="hud-bar">
       <div class="hud-row">
         <div style="display:flex; align-items:center; gap:6px; min-width:0;">
           <span id="stageBadge" class="stage-pill">STAGE 1</span>
-          <span id="biomeName" class="biome-label">Crimson Core</span>
+          <span id="biomeName" class="biome-label">Obsidian &amp; Clay</span>
         </div>
         <div class="score-group">
-          <span><span style="color:rgba(255,255,255,0.55); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
+          <span><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
           <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Top 8 Scoreboard">
             <span>👑</span><span id="bestVal">0</span>
           </button>
+          <button id="btnTheme" type="button" class="theme-btn" aria-label="Toggle Dark or Light Theme" title="Toggle Dark / Light Theme">☀</button>
         </div>
       </div>
 
@@ -490,7 +632,7 @@
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
         <div id="coresBadge" class="cores-pill">◆ 0/2</div>
-        <div style="display:flex; align-items:center; gap:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:rgba(255,255,255,0.68);">
+        <div style="display:flex; align-items:center; gap:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:var(--fg-muted);">
           <span id="movesPar">0 / PAR 4</span>
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
@@ -509,7 +651,7 @@
 
         <!-- First-play subtle hint -->
         <div id="swipeHint" style="pointer-events:none; position:absolute; left:10px; right:10px; bottom:12px; display:flex; justify-content:center; transition:opacity 0.3s ease;">
-          <div style="padding:6px 13px; border-radius:999px; background:rgba(0,0,0,0.74); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.94); font-size:12px; font-weight:600; text-align:center;">
+          <div style="padding:6px 13px; border-radius:999px; background:var(--glass-strong); border:1px solid var(--glass-border); color:var(--fg); font-size:12px; font-weight:600; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.2);">
             Swipe anywhere • Stuck? Tap 💡 Tip
           </div>
         </div>
@@ -520,39 +662,40 @@
         </div>
 
         <!-- Stage Clear Overlay -->
-        <div id="clearOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.58);">
-          <div style="width:100%; max-width:255px; border-radius:16px; background:rgba(17,21,36,0.96); border:1px solid rgba(52,211,153,0.45); padding:16px; text-align:center; color:#fff;">
-            <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#34d399; margin-bottom:4px;">Portal Reached</div>
+        <div id="clearOverlay" class="overlay-box is-hidden" style="background:var(--modal-backdrop);">
+          <div style="width:100%; max-width:255px; border-radius:16px; background:var(--glass-strong); border:1px solid rgba(16,185,129,0.5); padding:16px; text-align:center; color:var(--fg); box-shadow:0 16px 36px rgba(0,0,0,0.3);">
+            <div style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#10b981; margin-bottom:4px;">Portal Reached</div>
             <div id="clearTitle" style="font-size:20px; font-weight:800; margin-bottom:4px;">Stage 1 Clear!</div>
-            <div id="clearStats" style="font-size:12px; color:rgba(255,255,255,0.78); font-family:monospace; margin-bottom:12px;">Moves: 4 • Par: 4</div>
+            <div id="clearStats" style="font-size:12px; color:var(--fg-muted); font-family:monospace; margin-bottom:12px;">Moves: 4 • Par: 4</div>
             <button id="btnNextStage" type="button" class="primary-btn" style="background:#10b981; color:#052e16;">
               Next Stage →
             </button>
           </div>
         </div>
 
-        <!-- Game Over Overlay (Nickname Save + Paid Same-Stage Continue + Leaderboard) -->
-        <div id="gameOverOverlay" class="overlay-box is-hidden" style="background:rgba(0,0,0,0.80);">
-          <div style="width:100%; max-width:300px; max-height:94%; overflow-y:auto; touch-action:pan-y; border-radius:16px; background:rgba(18,19,31,0.98); border:1px solid rgba(244,63,94,0.45); padding:14px; text-align:center; color:#fff;">
-            <div id="overTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#fb7185; margin-bottom:2px;">Out of Lives</div>
+        <!-- Game Over Overlay -->
+        <div id="gameOverOverlay" class="overlay-box is-hidden" style="background:var(--modal-backdrop);">
+          <div style="width:100%; max-width:296px; max-height:94%; overflow-y:auto; touch-action:pan-y; border-radius:16px; background:var(--glass-strong); border:1px solid var(--glass-border); padding:14px; text-align:center; color:var(--fg); box-shadow:0 18px 42px rgba(0,0,0,0.38);">
+            <div id="overTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#e11d48; margin-bottom:2px;">Out of Lives</div>
             <div style="font-size:20px; font-weight:800; margin-bottom:4px;">Game Over</div>
-            <div id="overStats" style="font-size:12px; color:rgba(255,255,255,0.85); font-family:monospace; margin-bottom:10px; line-height:1.4;">
+            <div id="overStats" style="font-size:12px; color:var(--fg-muted); font-family:monospace; margin-bottom:10px; line-height:1.4;">
               <div>Stage 1 • Score 0</div>
             </div>
 
-            <!-- Save Score with Nickname Box (shown when score > 0) -->
-            <div id="overNickBox" style="text-align:left; margin-bottom:10px; padding:9px; border-radius:11px; background:rgba(251,191,36,0.09); border:1px solid rgba(251,191,36,0.32);">
-              <div id="overNickLabel" style="font-size:11px; font-weight:700; color:#fde68a; margin-bottom:6px;">👑 Save your score to the board</div>
+            <!-- Save Score with Nickname Box -->
+            <div id="overNickBox" style="text-align:left; margin-bottom:10px; padding:9px; border-radius:11px; background:var(--gold-bg); border:1px solid var(--gold-border);">
+              <div style="font-size:11px; font-weight:700; color:var(--gold-text); margin-bottom:6px;">👑 Save your score to the board</div>
               <div class="nick-row">
                 <input id="overNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Enter nickname…" class="nick-input" />
                 <button id="btnOverSaveNick" type="button" class="nick-save-btn">Save</button>
               </div>
-              <div id="overNickSaved" class="is-hidden" style="margin-top:5px; font-size:11px; color:#34d399; font-weight:700;"></div>
+              <div id="overNickSaved" class="is-hidden" style="margin-top:5px; font-size:11px; color:#10b981; font-weight:700;"></div>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:7px;">
-              <button id="btnContinuePaid" type="button" class="primary-btn" style="background:#10b981; color:#052e16;">
-                ↺ Continue Stage 1 (-100 pts • 5 ♥)
+              <button id="btnContinuePaid" type="button" class="continue-btn">
+                <span id="continueMainText">↺ Continue Stage 1</span>
+                <span id="continueCostPill" class="continue-cost-pill">-100 pts</span>
               </button>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                 <button id="btnOverViewBoard" type="button" class="secondary-btn">👑 Top 8</button>
@@ -563,9 +706,9 @@
         </div>
 
         <!-- Loading / Error Overlay -->
-        <div id="loadOverlay" class="overlay-box" style="background:#090b12; flex-direction:column; color:#fff; text-align:center;">
+        <div id="loadOverlay" class="overlay-box" style="background:var(--bg-base); flex-direction:column; color:var(--fg); text-align:center;">
           <div style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
-          <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#fb7185; font-family:monospace; word-break:break-word;"></div>
+          <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#e11d48; font-family:monospace; word-break:break-word;"></div>
         </div>
       </div>
     </div>
@@ -590,24 +733,24 @@
     </div>
   </div>
 
-  <!-- Top 8 Scoreboard & Tip Refill Modal (keeps Top 500) -->
+  <!-- Top 8 Scoreboard Modal (keeps Top 500; add-only, no Clear button) -->
   <div id="scoreModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Top 8 Scoreboard">
     <div class="modal-card">
       <div class="hud-row" style="margin-bottom:6px;">
         <div style="display:flex; align-items:center; gap:7px;">
           <span style="font-size:20px; line-height:1;">👑</span>
           <div>
-            <div style="font-size:16px; font-weight:800; line-height:1.1; color:#fde68a;">Top 8 Scores</div>
-            <div id="scoreMeta" style="font-size:11px; color:rgba(255,255,255,0.55); font-family:monospace;">Top 500 saved • Blood WASM</div>
+            <div style="font-size:16px; font-weight:800; line-height:1.1; color:var(--gold-text);">Top 8 Scores</div>
+            <div id="scoreMeta" style="font-size:11px; color:var(--fg-muted); font-family:monospace;">Top 500 saved • Blood WASM</div>
           </div>
         </div>
-        <button id="btnCloseScoresX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.06); color:#fff; font-size:15px; cursor:pointer;">✕</button>
+        <button id="btnCloseScoresX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
       </div>
 
       <!-- Tip Refill Bar -->
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:10px; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.28); margin-bottom:6px; font-size:12px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:10px; background:var(--tip-bg); border:1px solid var(--tip-border); margin-bottom:6px; font-size:12px;">
         <span>💡 Tips: <strong id="modalTipsVal">3/5</strong></span>
-        <button id="btnModalBuyTip" type="button" style="padding:5px 10px; border-radius:8px; border:1px solid rgba(251,191,36,0.45); background:rgba(251,191,36,0.18); color:#fde68a; font-weight:700; font-size:11px; cursor:pointer;">
+        <button id="btnModalBuyTip" type="button" style="padding:5px 10px; border-radius:8px; border:1px solid var(--gold-border); background:var(--gold-bg); color:var(--gold-text); font-weight:700; font-size:11px; cursor:pointer;">
           +1 Tip (-150 pts)
         </button>
       </div>
@@ -615,11 +758,10 @@
       <!-- Scoreboard Table (Top 8 + optional 9th OR vertical dots + user rank) -->
       <div id="scoreList" class="score-list"></div>
 
-      <div style="display:flex; gap:6px; margin-bottom:8px;">
-        <button id="btnModalNewRun" type="button" class="secondary-btn">🎲 Restart (Stage 1)</button>
-        <button id="btnClearScores" type="button" class="secondary-btn" style="flex:0 0 auto; width:auto; padding:9px 12px; color:#fda4af; border-color:rgba(244,63,94,0.35);">Clear</button>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:4px;">
+        <button id="btnModalNewRun" type="button" class="secondary-btn">🎲 Restart (Stg 1)</button>
+        <button id="btnCloseScores" type="button" class="primary-btn" style="background:#0ea5e9; color:#ffffff;">Back to Game</button>
       </div>
-      <button id="btnCloseScores" type="button" class="primary-btn" style="background:#38bdf8; color:#082f49;">Back to Game</button>
     </div>
   </div>
 
@@ -629,18 +771,18 @@
       <div style="display:flex; align-items:center; gap:7px; margin-bottom:6px;">
         <span style="font-size:20px;">👑</span>
         <div>
-          <div style="font-size:16px; font-weight:800; color:#fde68a;">Save Your Score?</div>
-          <div id="nickModalSub" style="font-size:12px; color:rgba(255,255,255,0.72); font-family:monospace;">Score: 0 pts • Stage 1</div>
+          <div style="font-size:16px; font-weight:800; color:var(--gold-text);">Save Your Score?</div>
+          <div id="nickModalSub" style="font-size:12px; color:var(--fg-muted); font-family:monospace;">Score: 0 pts • Stage 1</div>
         </div>
       </div>
-      <p style="font-size:12px; color:rgba(255,255,255,0.68); margin:4px 0 10px; line-height:1.4;">
-        Add your nickname to lock your points into the Top 500 scoreboard before restarting.
+      <p style="font-size:12px; color:var(--fg-muted); margin:4px 0 10px; line-height:1.4;">
+        Add your nickname to save your points to the Top 500 scoreboard before restarting.
       </p>
       <div class="nick-row" style="margin-bottom:10px;">
         <input id="restartNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Enter nickname…" class="nick-input" />
       </div>
       <div style="display:flex; flex-direction:column; gap:7px;">
-        <button id="btnNickSaveAndRestart" type="button" class="primary-btn" style="background:#fbbf24; color:#1c1917;">
+        <button id="btnNickSaveAndRestart" type="button" class="primary-btn" style="background:#d97706; color:#ffffff;">
           Save Score &amp; Restart
         </button>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
@@ -655,17 +797,136 @@
     const WASM_RAW_B64 = "__WASM_RAW_B64__";
     const STORAGE_KEY = "blood_dash_scoreboard_v1";
     const NICK_STORAGE_KEY = "blood_dash_last_nick_v1";
+    const THEME_STORAGE_KEY = "blood_dash_theme_v1";
     const MAX_STORED_SCORES = 500;
     const TOP_DISPLAY_COUNT = 8;
     const DIR_LABELS = ["UP ↑", "RIGHT →", "DOWN ↓", "LEFT ←"];
 
+    // Five curated architectural biomes — ZERO cheap AI purple/magenta!
+    // Each biome defines tailored palettes for BOTH Dark mode and Light mode.
     const BIOMES = [
-      { name: "Crimson Core", accent: "#f43f5e", bg: "#0b0912", grid: "rgba(255, 82, 119, 0.09)", wallFill: "#241326", wallTop: "#ff3b6b", wallInner: "#3b1b36", player: "#fff0f5", playerGlow: "#ff477e", gem: "#ffd166", core: "#ff9f1c", portal: "#2ec4b6", hazard: "#ff2a55", warp: "#b565ff" },
-      { name: "Cobalt Vault", accent: "#0284c7", bg: "#080d18", grid: "rgba(56, 189, 248, 0.09)", wallFill: "#13213c", wallTop: "#38bdf8", wallInner: "#1d355e", player: "#f0f9ff", playerGlow: "#38bdf8", gem: "#fde047", core: "#fb923c", portal: "#34d399", hazard: "#fb7185", warp: "#c084fc" },
-      { name: "Emerald Crypt", accent: "#059669", bg: "#081210", grid: "rgba(52, 211, 153, 0.09)", wallFill: "#122b25", wallTop: "#34d399", wallInner: "#1a4037", player: "#ecfdf5", playerGlow: "#10b981", gem: "#fcd34d", core: "#fb7185", portal: "#38bdf8", hazard: "#f43f5e", warp: "#a78bfa" },
-      { name: "Amber Forge", accent: "#ea580c", bg: "#130d08", grid: "rgba(251, 146, 60, 0.09)", wallFill: "#2d1d11", wallTop: "#fb923c", wallInner: "#452c19", player: "#fff7ed", playerGlow: "#f97316", gem: "#fef08a", core: "#38bdf8", portal: "#4ade80", hazard: "#ef4444", warp: "#e879f9" },
-      { name: "Violet Abyss", accent: "#9333ea", bg: "#0e0817", grid: "rgba(192, 132, 252, 0.10)", wallFill: "#24143b", wallTop: "#c084fc", wallInner: "#371e59", player: "#faf5ff", playerGlow: "#d946ef", gem: "#fde047", core: "#22d3ee", portal: "#4ade80", hazard: "#fb7185", warp: "#60a5fa" }
+      {
+        name: "Obsidian & Clay",
+        accent: "#c84b31",
+        dark: {
+          boardBg: "rgba(17, 18, 22, 0.86)", grid: "rgba(255, 255, 255, 0.055)",
+          wallFill: "#252122", wallStroke: "#c84b31", wallInner: "#332a29",
+          player: "#fafaf9", playerEye: "#111216", playerGlow: "#e06d53",
+          gem: "#eab308", core: "#f97316", portal: "#14b8a6", hazard: "#ef4444", warp: "#38bdf8"
+        },
+        light: {
+          boardBg: "rgba(247, 243, 236, 0.90)", grid: "rgba(24, 24, 27, 0.065)",
+          wallFill: "#ddd4c8", wallStroke: "#b8432b", wallInner: "#e8e1d7",
+          player: "#1c1917", playerEye: "#fafaf9", playerGlow: "#c84b31",
+          gem: "#ca8a04", core: "#ea580c", portal: "#0d9488", hazard: "#dc2626", warp: "#0284c7"
+        }
+      },
+      {
+        name: "Nordic Slate",
+        accent: "#256d85",
+        dark: {
+          boardBg: "rgba(14, 19, 25, 0.86)", grid: "rgba(255, 255, 255, 0.055)",
+          wallFill: "#1c2834", wallStroke: "#3b8ea5", wallInner: "#263645",
+          player: "#f8fafc", playerEye: "#0f172a", playerGlow: "#38bdf8",
+          gem: "#f59e0b", core: "#fb923c", portal: "#10b981", hazard: "#f43f5e", warp: "#eab308"
+        },
+        light: {
+          boardBg: "rgba(242, 246, 249, 0.90)", grid: "rgba(15, 23, 42, 0.065)",
+          wallFill: "#cfdce6", wallStroke: "#256d85", wallInner: "#dde7ef",
+          player: "#0f172a", playerEye: "#f8fafc", playerGlow: "#256d85",
+          gem: "#d97706", core: "#ea580c", portal: "#059669", hazard: "#e11d48", warp: "#b45309"
+        }
+      },
+      {
+        name: "Moss & Brass",
+        accent: "#1f7a5c",
+        dark: {
+          boardBg: "rgba(13, 21, 18, 0.86)", grid: "rgba(255, 255, 255, 0.055)",
+          wallFill: "#1a2b25", wallStroke: "#2fa37c", wallInner: "#233a32",
+          player: "#f7fee7", playerEye: "#0f1f18", playerGlow: "#34d399",
+          gem: "#eab308", core: "#f46e52", portal: "#38bdf8", hazard: "#f43f5e", warp: "#f59e0b"
+        },
+        light: {
+          boardBg: "rgba(243, 247, 244, 0.90)", grid: "rgba(20, 40, 32, 0.065)",
+          wallFill: "#cfe0d8", wallStroke: "#1f7a5c", wallInner: "#ddeae3",
+          player: "#14261e", playerEye: "#f7fee7", playerGlow: "#1f7a5c",
+          gem: "#ca8a04", core: "#dc2626", portal: "#0284c7", hazard: "#e11d48", warp: "#b45309"
+        }
+      },
+      {
+        name: "Basalt & Ochre",
+        accent: "#b85d19",
+        dark: {
+          boardBg: "rgba(20, 17, 14, 0.86)", grid: "rgba(255, 255, 255, 0.055)",
+          wallFill: "#2c241e", wallStroke: "#d98236", wallInner: "#3a2f27",
+          player: "#fffbeb", playerEye: "#1c1917", playerGlow: "#f59e0b",
+          gem: "#facc15", core: "#38bdf8", portal: "#22c55e", hazard: "#ef4444", warp: "#14b8a6"
+        },
+        light: {
+          boardBg: "rgba(249, 245, 238, 0.90)", grid: "rgba(41, 37, 36, 0.065)",
+          wallFill: "#e2d6c5", wallStroke: "#b85d19", wallInner: "#ece3d6",
+          player: "#1c1917", playerEye: "#fffbeb", playerGlow: "#b85d19",
+          gem: "#ca8a04", core: "#0284c7", portal: "#15803d", hazard: "#dc2626", warp: "#0d9488"
+        }
+      },
+      {
+        name: "Graphite & Copper",
+        accent: "#a85d3b",
+        dark: {
+          boardBg: "rgba(18, 19, 21, 0.86)", grid: "rgba(255, 255, 255, 0.055)",
+          wallFill: "#28292c", wallStroke: "#c97b53", wallInner: "#35363a",
+          player: "#fafafa", playerEye: "#18181b", playerGlow: "#d98a63",
+          gem: "#eab308", core: "#2dd4bf", portal: "#10b981", hazard: "#ef4444", warp: "#38bdf8"
+        },
+        light: {
+          boardBg: "rgba(245, 244, 241, 0.90)", grid: "rgba(24, 24, 27, 0.065)",
+          wallFill: "#dad8d4", wallStroke: "#a85d3b", wallInner: "#e6e4e0",
+          player: "#18181b", playerEye: "#fafafa", playerGlow: "#a85d3b",
+          gem: "#b45309", core: "#0d9488", portal: "#059669", hazard: "#dc2626", warp: "#0284c7"
+        }
+      }
     ];
+
+    // Dark / Light Theme Management
+    let currentTheme = "dark";
+    function detectInitialTheme() {
+      try {
+        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === "light" || saved === "dark") return saved;
+      } catch (_) {}
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+        return "light";
+      }
+      return "dark";
+    }
+    function applyTheme(theme) {
+      currentTheme = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", currentTheme);
+      const btn = document.getElementById("btnTheme");
+      if (btn) btn.textContent = currentTheme === "dark" ? "☀" : "🌙";
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", currentTheme === "dark" ? "#101216" : "#edeae2");
+      try { window.localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch (_) {}
+    }
+    applyTheme(detectInitialTheme());
+
+    // Random Open-Source Free Background Photo per stage (Lorem Picsum -> Unsplash open catalog)
+    const bgPhotoEl = document.getElementById("bgPhoto");
+    let loadedPhotoKey = "";
+    function loadStagePhoto(stageNum, seedHex) {
+      const key = `${stageNum}-${seedHex}`;
+      if (key === loadedPhotoKey) return;
+      loadedPhotoKey = key;
+      const url = `https://picsum.photos/seed/bdash-${encodeURIComponent(key)}/900/1400`;
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (loadedPhotoKey !== key) return;
+        bgPhotoEl.style.backgroundImage = `url("${url}")`;
+        bgPhotoEl.classList.add("loaded");
+      };
+      img.src = url;
+    }
 
     function escapeHtml(str) {
       return String(str || "Player")
@@ -680,7 +941,7 @@
       return trimmed || "Player";
     }
 
-    // Persistent Top-500 Scoreboard
+    // Persistent Top-500 Scoreboard (add-only, no clear)
     let memScores = [];
     let lastUsedNickname = "";
     try { lastUsedNickname = window.localStorage.getItem(NICK_STORAGE_KEY) || ""; } catch (_) {}
@@ -773,7 +1034,6 @@
       return list.length > 0 ? list[0].score : 0;
     }
 
-    // Builds the combined view list (Top 500 + live current run preview if unsaved) and computes user rank
     function buildBoardDisplayModel() {
       const stored = loadScores();
       const list = stored.map(e => ({ ...e }));
@@ -817,7 +1077,7 @@
     function renderScoreboardHtml() {
       const { list, userIdx, userRank } = buildBoardDisplayModel();
       if (!list.length) {
-        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:rgba(255,255,255,0.58);">No scores yet — dash through gems &amp; cores to claim #1!</div>`;
+        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">No scores yet — dash through gems &amp; cores to claim #1!</div>`;
       }
 
       const topCount = Math.min(TOP_DISPLAY_COUNT, list.length);
@@ -826,9 +1086,6 @@
         html += renderSingleScoreRow(list[i], i + 1, i === userIdx);
       }
 
-      // If user's score is outside the Top 8:
-      // - Place 9: show directly beneath #8 with NO separator
-      // - Place 10+: show vertical three-dots separator, then user's score with its exact place number
       if (userRank > TOP_DISPLAY_COUNT && userIdx >= 0) {
         if (userRank > TOP_DISPLAY_COUNT + 1) {
           html += `<div class="score-sep" aria-hidden="true"><span></span><span></span><span></span></div>`;
@@ -1343,6 +1600,8 @@
     const btnRetry = document.getElementById("btnRetry");
     const retryBtnLabel = document.getElementById("retryBtnLabel");
     const btnContinuePaid = document.getElementById("btnContinuePaid");
+    const continueMainText = document.getElementById("continueMainText");
+    const continueCostPill = document.getElementById("continueCostPill");
 
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
@@ -1458,7 +1717,7 @@
       }
     }
 
-    // Window close / unload handling: prompt on unsaved score & auto-persist so score is never lost
+    // Window close / unload handling: warn on unsaved score & auto-persist on pagehide
     window.addEventListener("beforeunload", (e) => {
       if (hasUnsavedScore()) {
         e.preventDefault();
@@ -1537,7 +1796,13 @@
       });
     });
 
-    // Tip button: uses a tip if > 0; refills +1 tip with earned points if 0
+    // Theme toggle
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      applyTheme(currentTheme === "dark" ? "light" : "dark");
+      lastHudKey = "";
+    });
+
+    // Tip button
     btnTip.addEventListener("click", () => {
       if (!engine || isAnyModalOpen()) return;
       ensureAudio();
@@ -1556,11 +1821,8 @@
       if (!engine) return;
       ensureAudio();
       const ok = engine.retryPaid();
-      if (ok) {
-        showToast(`Retrying Stage ${latestState.stage} (-${latestState.retryCost} pts)`);
-      } else {
-        showToast(`Need ${latestState.retryCost} pts to retry Stage ${latestState.stage}`);
-      }
+      if (ok) showToast(`Retrying Stage ${latestState.stage} (-${latestState.retryCost} pts)`);
+      else showToast(`Need ${latestState.retryCost} pts to retry Stage ${latestState.stage}`);
     }
 
     btnRetry.addEventListener("click", doPaidRetry);
@@ -1624,12 +1886,6 @@
     document.getElementById("btnCloseScores").addEventListener("click", closeScoresModal);
     document.getElementById("btnCloseScoresX").addEventListener("click", closeScoresModal);
     scoreModal.addEventListener("click", (e) => { if (e.target === scoreModal) closeScoresModal(); });
-    document.getElementById("btnClearScores").addEventListener("click", () => {
-      saveScores([]);
-      currentRunSavedScore = 0;
-      lastHudKey = "";
-      refreshScoresModal();
-    });
 
     document.getElementById("btnNextStage").addEventListener("click", () => {
       if (engine) { ensureAudio(); engine.nextStage(); }
@@ -1677,7 +1933,9 @@
 
     function drawFrame(snap) {
       const gw = snap[1], gh = snap[2], status = snap[3], stageNum = snap[4];
-      const themeIdx = snap[5] % BIOMES.length, biome = BIOMES[themeIdx];
+      const themeIdx = snap[5] % BIOMES.length, biomeDef = BIOMES[themeIdx];
+      const pal = currentTheme === "light" ? biomeDef.light : biomeDef.dark;
+      const isLight = currentTheme === "light";
       const score = snap[6], sessionBest = snap[7], hearts = snap[8], maxHearts = snap[9];
       const hasShield = snap[10] === 1, coresCol = snap[11], coresTot = snap[12];
       const portalOpen = snap[13] === 1, combo = snap[14], moves = snap[16];
@@ -1692,21 +1950,20 @@
       playSfx(sfxFlags, combo);
 
       lastSeedHex = (seedLo & 0xFFFFF).toString(16).toUpperCase().padStart(5, "0");
+      loadStagePhoto(stageNum, lastSeedHex);
       const bestAllTime = Math.max(score, sessionBest, getAllTimeBest());
 
-      const hudKey = `${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${hintDir}|${hintSteps}|${currentRunSavedScore}`;
+      const hudKey = `${currentTheme}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${hintDir}|${hintSteps}|${currentRunSavedScore}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
-        appWindow.style.backgroundColor = biome.bg;
-        document.body.style.backgroundColor = biome.bg;
         const badge = document.getElementById("stageBadge");
         badge.textContent = `STAGE ${stageNum}`;
-        badge.style.backgroundColor = biome.accent;
-        document.getElementById("biomeName").textContent = biome.name;
+        badge.style.backgroundColor = biomeDef.accent;
+        document.getElementById("biomeName").textContent = biomeDef.name;
         document.getElementById("scoreVal").textContent = score.toLocaleString();
         document.getElementById("bestVal").textContent = bestAllTime.toLocaleString();
         document.getElementById("heartsRow").innerHTML =
-          `<span style="color:#f43f5e">${"♥".repeat(hearts)}</span><span style="opacity:0.25">${"♥".repeat(Math.max(0, maxHearts - hearts))}</span>`;
+          `<span style="color:#e11d48">${"♥".repeat(hearts)}</span><span style="opacity:0.24">${"♥".repeat(Math.max(0, maxHearts - hearts))}</span>`;
         document.getElementById("shieldBadge").classList.toggle("is-hidden", !hasShield);
 
         const cb = document.getElementById("coresBadge");
@@ -1749,14 +2006,13 @@
         if (status === 2) {
           const canContinue = score >= retryCost;
           btnContinuePaid.disabled = !canContinue;
-          btnContinuePaid.textContent = canContinue
-            ? `↺ Continue Stage ${stageNum} (-${retryCost} pts • 5 ♥)`
-            : `Continue Stage ${stageNum} (Need ${retryCost} pts)`;
+          continueMainText.textContent = `↺ Continue Stage ${stageNum}`;
+          continueCostPill.textContent = canContinue ? `-${retryCost} pts` : `Need ${retryCost}p`;
           if (prevStatus !== 2) {
             const { userRank } = buildBoardDisplayModel();
             const isTop = score > 0 && score >= getAllTimeBest();
             document.getElementById("overTag").textContent = isTop ? "👑 NEW #1 RECORD!" : "Out of Lives";
-            document.getElementById("overTag").style.color = isTop ? "#fbbf24" : "#fb7185";
+            document.getElementById("overTag").style.color = isTop ? "#d97706" : "#e11d48";
             document.getElementById("overStats").innerHTML =
               `<div>Stage <b>${stageNum}</b> • Score <b>${score.toLocaleString()}</b>${userRank > 0 ? ` • Rank <b>#${userRank}</b>` : ""}</div>`;
             overNickBox.classList.toggle("is-hidden", score <= 0);
@@ -1768,7 +2024,8 @@
 
       const W = canvas.width, H = canvas.height, cellW = W / gw, cellH = H / gh, tSec = timeMs / 1000;
       ctx.save();
-      ctx.fillStyle = biome.bg;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = pal.boardBg;
       ctx.fillRect(0, 0, W, H);
 
       if (shakeMs > 0) {
@@ -1777,13 +2034,13 @@
       }
 
       const pCx = (px + 0.5) * cellW, pCy = (py + 0.5) * cellH;
-      const glow = ctx.createRadialGradient(pCx, pCy, cellW * 0.2, pCx, pCy, cellW * 3.4);
-      glow.addColorStop(0, biome.playerGlow + "30");
+      const glow = ctx.createRadialGradient(pCx, pCy, cellW * 0.2, pCx, pCy, cellW * 3.0);
+      glow.addColorStop(0, pal.playerGlow + (isLight ? "24" : "2c"));
       glow.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = biome.grid;
+      ctx.strokeStyle = pal.grid;
       ctx.lineWidth = Math.max(1, W * 0.0022);
       for (let x = 1; x < gw; x++) { ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, H); ctx.stroke(); }
       for (let y = 1; y < gh; y++) { ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(W, y * cellH); ctx.stroke(); }
@@ -1795,61 +2052,67 @@
           const i = y * gw + x, tile = snap[tilesBase + i];
           const tx = x * cellW, ty = y * cellH, cx = tx + cellW * 0.5, cy = ty + cellH * 0.5;
           if (tile === 1) {
-            const pad = cellW * 0.05;
+            const pad = cellW * 0.055;
+            if (isLight) {
+              // Subtle tactile stone shadow in Light Mode
+              roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.04, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
+              ctx.fillStyle = "rgba(24, 24, 27, 0.10)";
+              ctx.fill();
+            }
             roundRectPath(ctx, tx + pad, ty + pad, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
-            ctx.fillStyle = biome.wallFill; ctx.fill();
-            ctx.lineWidth = Math.max(1.2, cellW * 0.045); ctx.strokeStyle = biome.wallTop + "88"; ctx.stroke();
-            const ip = cellW * 0.19;
+            ctx.fillStyle = pal.wallFill; ctx.fill();
+            ctx.lineWidth = Math.max(1.2, cellW * 0.042); ctx.strokeStyle = pal.wallStroke + (isLight ? "99" : "7a"); ctx.stroke();
+            const ip = cellW * 0.20;
             roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
-            ctx.fillStyle = biome.wallInner; ctx.fill();
+            ctx.fillStyle = pal.wallInner; ctx.fill();
           } else if (tile === 2) {
             const r = cellW * 0.36, pulse = 0.92 + Math.sin(tSec * 6 + i) * 0.08;
             ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-            ctx.fillStyle = biome.hazard + "33"; ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = biome.hazard; ctx.beginPath();
+            ctx.fillStyle = pal.hazard + "2b"; ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pal.hazard; ctx.beginPath();
             for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, rd = k % 2 === 0 ? r : r * 0.42; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
             ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = isLight ? "#fff7ed" : "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (tile === 4) {
             const r = cellW * 0.36;
             ctx.save(); ctx.translate(cx, cy);
             roundRectPath(ctx, -r, -r, r * 2, r * 2, cellW * 0.14);
-            ctx.fillStyle = pulsePhase === 2 ? "rgba(255,42,85,0.28)" : "rgba(255,255,255,0.05)"; ctx.fill();
-            ctx.strokeStyle = pulsePhase === 1 ? "#fbbf24" : (pulsePhase === 2 ? biome.hazard : "rgba(255,255,255,0.16)");
+            ctx.fillStyle = pulsePhase === 2 ? "rgba(239,68,68,0.24)" : (isLight ? "rgba(24,24,27,0.06)" : "rgba(255,255,255,0.05)"); ctx.fill();
+            ctx.strokeStyle = pulsePhase === 1 ? "#d97706" : (pulsePhase === 2 ? pal.hazard : (isLight ? "rgba(24,24,27,0.22)" : "rgba(255,255,255,0.18)"));
             ctx.lineWidth = Math.max(1.5, cellW * 0.045); ctx.stroke();
             if (pulsePhase === 1) {
               ctx.beginPath(); ctx.arc(0, 0, r * 0.72, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pulseProg);
-              ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = Math.max(2, cellW * 0.07); ctx.stroke();
+              ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = Math.max(2, cellW * 0.07); ctx.stroke();
             } else if (pulsePhase === 2) {
-              ctx.fillStyle = biome.hazard;
+              ctx.fillStyle = pal.hazard;
               for (const [ox, oy] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) {
                 ctx.beginPath(); ctx.moveTo(ox * r, oy * r - r * 0.32); ctx.lineTo(ox * r + r * 0.24, oy * r + r * 0.24); ctx.lineTo(ox * r - r * 0.24, oy * r + r * 0.24); ctx.closePath(); ctx.fill();
               }
             } else {
-              ctx.fillStyle = "rgba(255,255,255,0.22)";
+              ctx.fillStyle = isLight ? "rgba(24,24,27,0.28)" : "rgba(255,255,255,0.22)";
               for (const [ox, oy] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) { ctx.beginPath(); ctx.arc(ox * r, oy * r, cellW * 0.045, 0, Math.PI * 2); ctx.fill(); }
             }
             ctx.restore();
           } else if (tile === 5 || tile === 6) {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(tSec * (tile === 5 ? 2.4 : -2.4));
             const r = cellW * 0.35;
-            ctx.strokeStyle = biome.warp; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.setLineDash([r * 0.7, r * 0.45]);
+            ctx.strokeStyle = pal.warp; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.setLineDash([r * 0.7, r * 0.45]);
             ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-            ctx.fillStyle = biome.warp + "44"; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pal.warp + "3a"; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (tile === 3) {
             ctx.save(); ctx.translate(cx, cy); const r = cellW * 0.40;
             if (portalOpen) {
-              const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.4);
-              g.addColorStop(0, "#fff"); g.addColorStop(0.35, biome.portal); g.addColorStop(1, "rgba(0,0,0,0)");
+              const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.35);
+              g.addColorStop(0, "#fff"); g.addColorStop(0.38, pal.portal); g.addColorStop(1, "rgba(0,0,0,0)");
               ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2); ctx.fill();
-              ctx.rotate(tSec * 3.5); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, cellW * 0.06);
+              ctx.rotate(tSec * 3.5); ctx.strokeStyle = isLight ? pal.portal : "#fff"; ctx.lineWidth = Math.max(2, cellW * 0.06);
               ctx.setLineDash([r * 0.65, r * 0.35]); ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
             } else {
-              ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = Math.max(1.8, cellW * 0.055);
+              ctx.strokeStyle = isLight ? "rgba(24,24,27,0.32)" : "rgba(255,255,255,0.28)"; ctx.lineWidth = Math.max(1.8, cellW * 0.055);
               ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = isLight ? "rgba(24,24,27,0.12)" : "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
           }
@@ -1860,10 +2123,11 @@
       if (hintDir >= 0 && status === 0) {
         const tx = (hintTx + 0.5) * cellW;
         const ty = (hintTy + 0.5) * cellH;
+        const guideCol = isLight ? "#0284c7" : "#38bdf8";
         ctx.save();
-        ctx.strokeStyle = "#38bdf8";
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = cellW * 0.35;
+        ctx.strokeStyle = guideCol;
+        ctx.shadowColor = guideCol;
+        ctx.shadowBlur = cellW * (isLight ? 0.18 : 0.35);
         ctx.lineWidth = Math.max(3, cellW * 0.11);
         ctx.setLineDash([cellW * 0.25, cellW * 0.2]);
         ctx.lineDashOffset = -(tSec * cellW * 2.2);
@@ -1874,7 +2138,7 @@
         ctx.setLineDash([]);
 
         const pulseR = cellW * (0.34 + 0.08 * Math.sin(tSec * 8));
-        ctx.strokeStyle = "#7dd3fc";
+        ctx.strokeStyle = guideCol;
         ctx.lineWidth = Math.max(2.5, cellW * 0.07);
         ctx.beginPath();
         ctx.arc(tx, ty, pulseR, 0, Math.PI * 2);
@@ -1884,7 +2148,7 @@
         const mx = (pCx + tx) * 0.5, my = (pCy + ty) * 0.5;
         ctx.translate(mx, my);
         ctx.rotate(ang);
-        ctx.fillStyle = "#e0f2fe";
+        ctx.fillStyle = isLight ? "#0c4a6e" : "#e0f2fe";
         const as = cellW * 0.22;
         ctx.beginPath();
         ctx.moveTo(as, 0);
@@ -1903,21 +2167,21 @@
           const cx = (x + 0.5) * cellW, cy = (y + 0.5) * cellH + Math.sin(tSec * 4.5 + i) * cellH * 0.05;
           if (item === 1) {
             const r = cellW * 0.14;
-            ctx.fillStyle = biome.gem; ctx.beginPath();
+            ctx.fillStyle = pal.gem; ctx.beginPath();
             ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.fill();
           } else if (item === 2) {
             const r = cellW * 0.28, pulse = 1 + Math.sin(tSec * 6 + i) * 0.1;
             ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-            const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.6);
-            cg.addColorStop(0, biome.core + "bb"); cg.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.fill();
-            ctx.rotate(tSec * 1.6); ctx.fillStyle = biome.core; ctx.beginPath();
+            const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.55);
+            cg.addColorStop(0, pal.core + (isLight ? "66" : "aa")); cg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
+            ctx.rotate(tSec * 1.6); ctx.fillStyle = pal.core; ctx.beginPath();
             ctx.moveTo(0, -r); ctx.lineTo(r * 0.85, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.85, 0); ctx.closePath(); ctx.fill();
             ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (item === 3) {
             const r = cellW * 0.25;
-            ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = "#22d3ee"; ctx.fillStyle = "rgba(34,211,238,0.22)";
+            ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = "#0ea5e9"; ctx.fillStyle = "rgba(14,165,233,0.22)";
             ctx.lineWidth = Math.max(2, cellW * 0.055); ctx.beginPath();
             for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 6; k === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
             ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -1931,13 +2195,13 @@
         const sx = (snap[pos] / 1000 + 0.5) * cellW, sy = (snap[pos + 1] / 1000 + 0.5) * cellH; pos += 4;
         const r = cellW * 0.30;
         ctx.save(); ctx.translate(sx, sy);
-        const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.6);
-        sg.addColorStop(0, "rgba(255,59,92,0.65)"); sg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.fill();
-        ctx.rotate(tSec * 7); ctx.fillStyle = "#ff3b5c"; ctx.beginPath();
+        const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
+        sg.addColorStop(0, "rgba(225,29,72,0.50)"); sg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.rotate(tSec * 7); ctx.fillStyle = pal.hazard; ctx.beginPath();
         for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, rd = k % 2 === 0 ? r : r * 0.62; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
         ctx.closePath(); ctx.fill();
-        ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = isLight ? "#fff" : "#111"; ctx.beginPath(); ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
 
@@ -1947,7 +2211,7 @@
         const tx = (snap[pos] / 1000 + 0.5) * cellW, ty = (snap[pos + 1] / 1000 + 0.5) * cellH;
         const alpha = Math.max(0, Math.min(1, snap[pos + 2] / 1000)); pos += 3;
         const r = cellW * (0.16 + 0.16 * alpha);
-        ctx.fillStyle = biome.playerGlow; ctx.globalAlpha = alpha * 0.55;
+        ctx.fillStyle = pal.playerGlow; ctx.globalAlpha = alpha * (isLight ? 0.38 : 0.52);
         roundRectPath(ctx, tx - r, ty - r, r * 2, r * 2, r * 0.45); ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -1962,17 +2226,17 @@
         }
         const pr = cellW * 0.35;
         ctx.save(); ctx.translate(pCx, pCy); ctx.scale(sxScale, syScale);
-        if (hasShield) { ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.beginPath(); ctx.arc(0, 0, pr * 1.38, 0, Math.PI * 2); ctx.stroke(); }
-        ctx.shadowColor = biome.playerGlow; ctx.shadowBlur = cellW * 0.45;
-        ctx.fillStyle = biome.player; roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42); ctx.fill(); ctx.shadowBlur = 0;
+        if (hasShield) { ctx.strokeStyle = "#0ea5e9"; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.beginPath(); ctx.arc(0, 0, pr * 1.38, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.shadowColor = pal.playerGlow; ctx.shadowBlur = cellW * (isLight ? 0.22 : 0.42);
+        ctx.fillStyle = pal.player; roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42); ctx.fill(); ctx.shadowBlur = 0;
         let ex = 0, ey = 0;
         if (moveDir === 0) ey = -pr * 0.22; else if (moveDir === 1) ex = pr * 0.22; else if (moveDir === 2) ey = pr * 0.22; else if (moveDir === 3) ex = -pr * 0.22;
-        ctx.fillStyle = "#0b0912"; const eyeR = pr * 0.16;
+        ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.16;
         ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.05, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.05, eyeR, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
 
-      const pColors = [biome.playerGlow, biome.gem, biome.core, biome.portal, biome.hazard, "#22d3ee", biome.warp];
+      const pColors = [pal.playerGlow, pal.gem, pal.core, pal.portal, pal.hazard, "#0ea5e9", pal.warp];
       for (let k = 0; k < nPart; k++) {
         const b = partStart + k * 5;
         const x = (snap[b] / 1000 + 0.5) * cellW, y = (snap[b + 1] / 1000 + 0.5) * cellH;
@@ -1985,7 +2249,9 @@
       if (swipeFlash.alpha > 0.02) {
         ctx.save(); ctx.translate(swipeFlash.x * W, swipeFlash.y * H);
         ctx.rotate([-Math.PI / 2, 0, Math.PI / 2, Math.PI][swipeFlash.dir] || 0);
-        ctx.strokeStyle = `rgba(255,255,255,${swipeFlash.alpha.toFixed(2)})`;
+        ctx.strokeStyle = isLight
+          ? `rgba(24,24,27,${swipeFlash.alpha.toFixed(2)})`
+          : `rgba(255,255,255,${swipeFlash.alpha.toFixed(2)})`;
         ctx.lineWidth = Math.max(2.5, W * 0.009); ctx.lineCap = "round"; ctx.lineJoin = "round";
         const s = cellW * 0.32; ctx.beginPath(); ctx.moveTo(-s * 0.5, -s * 0.6); ctx.lineTo(s * 0.5, 0); ctx.lineTo(-s * 0.5, s * 0.6); ctx.stroke();
         ctx.restore(); swipeFlash.alpha *= 0.86;
