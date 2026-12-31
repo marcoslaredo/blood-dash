@@ -442,8 +442,9 @@
     .modal-card {
       width: 100%;
       max-width: 348px;
-      max-height: 92vh;
+      max-height: 86dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
       border-radius: 18px;
       background: var(--glass-strong);
@@ -933,11 +934,11 @@
       .splash-rune { animation: none; }
       .reverse-btn.shattering { animation: none; opacity: 0; }
     }
-    /* Dedicated Mid-Dash Reverse ("Regret") Button with Shatter-Exit Animation */
+    /* Dedicated Mid-Dash Reverse ("Regret") Button with Long-Press Drag & Shatter-Exit */
     .reverse-btn {
       position: absolute;
       bottom: 42px;
-      inset-inline-end: 10px;
+      inset-inline-start: 10px;
       z-index: 18;
       display: inline-flex;
       align-items: center;
@@ -951,12 +952,21 @@
       font-weight: 800;
       letter-spacing: 0.02em;
       cursor: pointer;
+      touch-action: none;
       box-shadow: 0 6px 18px rgba(14, 165, 233, 0.32);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
-      transition: transform 0.14s ease, opacity 0.18s ease;
+      transition: transform 0.14s ease, opacity 0.18s ease, border-color 0.15s ease;
     }
     .reverse-btn:active { transform: scale(0.93); }
+    .reverse-btn.dragging {
+      transform: scale(1.08);
+      border-color: #fde047;
+      box-shadow: 0 10px 26px rgba(251, 191, 36, 0.45);
+      cursor: grabbing;
+      opacity: 1 !important;
+      transition: none;
+    }
     .reverse-btn.dimmed { opacity: 0.42; border-color: rgba(148, 163, 184, 0.4); background: rgba(30, 41, 59, 0.72); }
     .reverse-btn .rev-cost { font-size: 10.5px; opacity: 0.88; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .reverse-btn.shattering {
@@ -968,6 +978,24 @@
       28% { transform: scale(1.18) rotate(-5deg); opacity: 0.95; clip-path: polygon(0 0, 48% 12%, 100% 0, 92% 52%, 100% 100%, 52% 84%, 0 100%, 8% 48%); }
       100% { transform: scale(0.45) translateY(28px) rotate(16deg); opacity: 0; filter: blur(2px); }
     }
+    .save-toast {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.94);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+    .save-toast.fading { opacity: 0; }
 
     .score-diff {
       font-size: 9px;
@@ -1015,15 +1043,12 @@
     <!-- Compact Top HUD -->
     <div class="hud-bar">
       <div class="hud-row">
-        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-          <span id="stageBadge" class="stage-pill">STAGE 1</span>
-          <span id="biomeName" class="biome-label">Obsidian &amp; Clay</span>
+        <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+          <span id="biomeName" class="biome-label" style="max-width:none;">Obsidian &amp; Clay</span>
         </div>
         <div class="score-group">
           <span dir="ltr"><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
-          <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Global Top 8 Scoreboard">
-            <span>👑</span><span id="bestVal">0</span>
-          </button>
+          <button id="btnRetryTop" type="button" class="theme-btn" aria-label="Retry Stage" title="Retry Stage">↺</button>
           <button id="btnMuteTop" type="button" class="theme-btn" aria-label="Mute or Unmute Audio" title="Mute / Unmute">🔊</button>
           <button id="btnPause" type="button" class="theme-btn" aria-label="Pause Game" title="Pause">⏸</button>
           <button id="btnSettings" type="button" class="theme-btn" aria-label="Settings and About" title="Settings">⚙</button>
@@ -1031,7 +1056,8 @@
       </div>
 
       <div class="hud-row hud-sub">
-        <div style="display:flex; align-items:center; gap:4px;">
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span id="stageBadge" class="stage-pill">STAGE 1</span>
           <span id="heartsRow" style="letter-spacing:1px; font-size:13px; line-height:1;" aria-label="Lives"></span>
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
@@ -1324,10 +1350,23 @@
           </div>
         </div>
       </div>
-
-      <button id="btnCloseSettings" type="button" class="primary-btn" style="background:#0ea5e9; color:#ffffff;">Done</button>
     </div>
   </div>
+
+  <!-- One-Time Soft-Lock Warning Modal (shown on first wall crack) -->
+  <div id="wallWarnModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Breakable Wall Warning">
+    <div class="modal-card" style="max-width:316px; text-align:center;">
+      <div style="font-size:28px; margin-bottom:4px;">🧱⚠️</div>
+      <div id="wallWarnTitle" style="font-size:15px; font-weight:800; color:var(--gold-text); margin-bottom:6px;">Watch Your Stops!</div>
+      <div id="wallWarnBody" style="font-size:12.5px; color:var(--fg); line-height:1.45; margin-bottom:14px;">
+        Careful! Breaking walls changes stopping points and can make a stage impossible to clear. If you get stuck, use the Retry button (↺).
+      </div>
+      <button id="btnWallWarnOk" type="button" class="primary-btn" style="background:#0ea5e9; color:#ffffff;">Got it</button>
+    </div>
+  </div>
+
+  <!-- Discreet Auto-Save Toast -->
+  <div id="saveToast" class="save-toast is-hidden" aria-live="polite">✓ Saved</div>
 
   <!-- Nickname Save Prompt Modal (triggered on full Restart or Difficulty switch when player has unsaved points) -->
   <div id="nickModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Save Score Nickname">
@@ -1517,7 +1556,11 @@
         splashTip3: "⚠ Desvie dos inimigos rubros e encadeie combos",
         splashPlay: "▶ Jogar",
         revBtn: "↩ Reverso", bossTag: "👑 BOSS", riskPop: "⚡ RISCO!",
-        revNeed: (c) => `Precisa de ${c} pts durante o dash para Reverso`
+        revNeed: (c) => `Precisa de ${c} pts durante o dash para Reverso`,
+        wallWarnTitle: "Cuidado com os batentes!",
+        wallWarnBody: "Cuidado! Quebrar paredes pode mudar os pontos de parada e tornar a fase impossível de concluir. Se travar, use o botão Reiniciar (↺).",
+        wallWarnOk: "Entendi",
+        savedToast: "✓ Alterações salvas"
       },
       en: {
         stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
@@ -1574,7 +1617,11 @@
         splashTip3: "⚠ Avoid crimson hazards & chain combos",
         splashPlay: "▶ Play",
         revBtn: "↩ Reverse", bossTag: "👑 BOSS", riskPop: "⚡ RISK!",
-        revNeed: (c) => `Need ${c} pts mid-dash to Reverse`
+        revNeed: (c) => `Need ${c} pts mid-dash to Reverse`,
+        wallWarnTitle: "Watch your stops!",
+        wallWarnBody: "Careful! Breaking walls changes stopping points and can make a stage impossible to clear. If you get stuck, use the Retry button (↺).",
+        wallWarnOk: "Got it",
+        savedToast: "✓ Saved"
       },
       es: {
         stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
@@ -1631,7 +1678,11 @@
         splashTip3: "⚠ Esquiva enemigos carmesí y encadena combos",
         splashPlay: "▶ Jugar",
         revBtn: "↩ Reverso", bossTag: "👑 JEFE", riskPop: "⚡ ¡RIESGO!",
-        revNeed: (c) => `Necesitas ${c} pts en el dash para Reverso`
+        revNeed: (c) => `Necesitas ${c} pts en el dash para Reverso`,
+        wallWarnTitle: "¡Cuidado con los topes!",
+        wallWarnBody: "¡Cuidado! Romper muros puede cambiar los puntos de parada y hacer la fase imposible. Si te atascas, usa el botón Reintentar (↺).",
+        wallWarnOk: "Entendido",
+        savedToast: "✓ Guardado"
       },
       he: {
         stage: "שלב", dailyStage: "יומי", dailyBtn: "📅 יומי",
@@ -1688,7 +1739,11 @@
         splashTip3: "⚠ הימנע מאויבים אדומים וצבור קומבו",
         splashPlay: "▶ שחק",
         revBtn: "↩ אחורה", bossTag: "👑 בוס", riskPop: "⚡ סיכון!",
-        revNeed: (c) => `נדרשות ${c} נק׳ בזמן תנועה לאחורה`
+        revNeed: (c) => `נדרשות ${c} נק׳ בזמן תנועה לאחורה`,
+        wallWarnTitle: "זהירות עם נקודות העצירה!",
+        wallWarnBody: "זהירות! שבירת קירות משנה את נקודות העצירה ועלולה להפוך את השלב לבלתי פתיר. אם נתקעת, השתמש בכפתור נסה שוב (↺).",
+        wallWarnOk: "הבנתי",
+        savedToast: "✓ נשמר"
       }
     };
 
@@ -3350,12 +3405,49 @@
     syncDiffButtons(latestState.difficulty);
 
     let splashOpen = true;
+    let wallWarnOpen = false;
+    const WALL_WARN_KEY = "blood_dash_wall_warn_v1";
     const splashScreenEl = document.getElementById("splashScreen");
     const btnStartSplash = document.getElementById("btnStartSplash");
+    const wallWarnModal = document.getElementById("wallWarnModal");
+    const btnWallWarnOk = document.getElementById("btnWallWarnOk");
+    const saveToastEl = document.getElementById("saveToast");
+    let saveToastTimer = null;
+    let saveToastHideTimer = null;
 
     function isAnyModalOpen() {
-      return splashOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || wallWarnOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
     }
+
+    function showSavedToast() {
+      if (!saveToastEl) return;
+      saveToastEl.textContent = T().savedToast;
+      saveToastEl.classList.remove("is-hidden", "fading");
+      if (saveToastTimer) clearTimeout(saveToastTimer);
+      if (saveToastHideTimer) clearTimeout(saveToastHideTimer);
+      saveToastTimer = setTimeout(() => {
+        saveToastEl.classList.add("fading");
+        saveToastHideTimer = setTimeout(() => { saveToastEl.classList.add("is-hidden"); }, 260);
+      }, 1150);
+    }
+
+    function maybeShowWallWarn() {
+      try { if (window.localStorage.getItem(WALL_WARN_KEY) === "1") return; } catch (_) {}
+      try { window.localStorage.setItem(WALL_WARN_KEY, "1"); } catch (_) {}
+      if (!wallWarnModal) return;
+      wallWarnOpen = true;
+      wallWarnModal.classList.remove("is-hidden");
+      updateAudioDucking();
+    }
+    function closeWallWarn() {
+      if (!wallWarnOpen) return;
+      wallWarnOpen = false;
+      if (wallWarnModal) wallWarnModal.classList.add("is-hidden");
+      updateAudioDucking();
+      playUiClick(620);
+    }
+    if (btnWallWarnOk) btnWallWarnOk.addEventListener("click", closeWallWarn);
+    if (wallWarnModal) wallWarnModal.addEventListener("click", (e) => { if (e.target === wallWarnModal) closeWallWarn(); });
 
     function dismissSplash() {
       if (!splashOpen || !splashScreenEl) return;
@@ -3472,7 +3564,9 @@
       setTxt("abValAudio", tr.abAudioVal);
       setTxt("abLblCloud", tr.abCloud);
       setTxt("aboutCredits", tr.aboutCredits);
-      setTxt("btnCloseSettings", tr.done);
+      setTxt("wallWarnTitle", tr.wallWarnTitle);
+      setTxt("wallWarnBody", tr.wallWarnBody);
+      setTxt("btnWallWarnOk", tr.wallWarnOk);
       setTxt("nickModalTitle", tr.saveBoardTitle);
       setTxt("btnNickCancel", tr.cancel);
       if (overNickInput) overNickInput.placeholder = tr.nickPh;
@@ -3804,7 +3898,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #wallWarnModal, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -3892,10 +3986,9 @@
     document.getElementById("btnPauseSettings").addEventListener("click", () => openSettingsModal("settings"));
     document.getElementById("btnPauseNewRun").addEventListener("click", requestFreshRestart);
 
-    // Settings & About Modal bindings
+    // Settings & About Modal bindings (auto-saves on the fly with discreet toast)
     document.getElementById("tabBtnSettings").addEventListener("click", () => openSettingsModal("settings"));
     document.getElementById("tabBtnAbout").addEventListener("click", () => openSettingsModal("about"));
-    document.getElementById("btnCloseSettings").addEventListener("click", closeSettingsModal);
     document.getElementById("btnCloseSettingsX").addEventListener("click", closeSettingsModal);
     settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) closeSettingsModal(); });
 
@@ -3916,6 +4009,7 @@
         ensureAudio();
         if (previewBus === "sfx") busTone(sfxGain, 587.33, 783.99, 0.09, "sine", 0.10);
         else if (previewBus === "ui") playUiClick(680);
+        showSavedToast();
       });
     };
     bindVolSlider("volMaster", "valVolMaster", "masterVol", "ui");
@@ -3923,30 +4017,37 @@
     bindVolSlider("volSfx", "valVolSfx", "sfxVol", "sfx");
     bindVolSlider("volUi", "valVolUi", "uiVol", "ui");
 
-    document.getElementById("togMuteAll").addEventListener("click", toggleMuteAll);
+    document.getElementById("togMuteAll").addEventListener("click", () => {
+      toggleMuteAll();
+      showSavedToast();
+    });
     document.getElementById("togHaptics").addEventListener("click", () => {
       userSettings.haptics = !userSettings.haptics;
       saveUserSettings();
       applyControlsVisibility();
       if (userSettings.haptics) vibrateDevice(15);
       playUiClick(620);
+      showSavedToast();
     });
     document.getElementById("togShowDpad").addEventListener("click", () => {
       userSettings.showDpad = !userSettings.showDpad;
       saveUserSettings();
       applyControlsVisibility();
       playUiClick(620);
+      showSavedToast();
     });
     document.getElementById("togShowActionBar").addEventListener("click", () => {
       userSettings.showActionBar = !userSettings.showActionBar;
       saveUserSettings();
       applyControlsVisibility();
       playUiClick(620);
+      showSavedToast();
     });
     document.getElementById("togThemeMode").addEventListener("click", () => {
       applyTheme(currentTheme === "dark" ? "light" : "dark");
       lastHudKey = "";
       playUiClick(660);
+      showSavedToast();
     });
     for (const btn of langButtons) {
       btn.addEventListener("click", () => {
@@ -3956,6 +4057,7 @@
         saveUserSettings();
         applyLanguageUi();
         playUiClick(700);
+        showSavedToast();
       });
     }
 
@@ -4071,8 +4173,9 @@
       }
     });
 
+    const btnRetryTop = document.getElementById("btnRetryTop");
     document.getElementById("btnScores").addEventListener("click", openScoresModal);
-    document.getElementById("btnBestHud").addEventListener("click", openScoresModal);
+    if (btnRetryTop) btnRetryTop.addEventListener("click", doPaidRetry);
     document.getElementById("btnCloseScores").addEventListener("click", closeScoresModal);
     document.getElementById("btnCloseScoresX").addEventListener("click", closeScoresModal);
     scoreModal.addEventListener("click", (e) => { if (e.target === scoreModal) closeScoresModal(); });
@@ -4087,10 +4190,37 @@
       playUiClick(600);
     });
 
+    const REVERSE_POS_KEY = "reverseBtnPos";
     const btnReverse = document.getElementById("btnReverse");
     const revBtnText = document.getElementById("revBtnText");
     const revCostText = document.getElementById("revCostText");
     let reverseShatterTimer = null;
+
+    function loadReverseBtnPos() {
+      try {
+        const raw = window.localStorage.getItem(REVERSE_POS_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (typeof p.rx === "number" && typeof p.ry === "number" && Number.isFinite(p.rx) && Number.isFinite(p.ry)) {
+          return { rx: Math.max(0, Math.min(1, p.rx)), ry: Math.max(0, Math.min(1, p.ry)) };
+        }
+      } catch (_) {}
+      return null;
+    }
+    function applyReverseBtnPos(pos = loadReverseBtnPos()) {
+      if (!btnReverse || !pos || !boardWrap) return;
+      const bw = boardWrap.clientWidth || 320, bh = boardWrap.clientHeight || 420;
+      const rw = btnReverse.offsetWidth || 104, rh = btnReverse.offsetHeight || 34;
+      const pad = 8;
+      const maxX = Math.max(pad, bw - rw - pad);
+      const maxY = Math.max(pad, bh - rh - pad);
+      const x = Math.round(pad + pos.rx * (maxX - pad));
+      const y = Math.round(pad + pos.ry * (maxY - pad));
+      btnReverse.style.insetInlineStart = "auto";
+      btnReverse.style.bottom = "auto";
+      btnReverse.style.left = `${x}px`;
+      btnReverse.style.top = `${y}px`;
+    }
 
     function triggerReverseDash() {
       if (!engine || isAnyModalOpen() || lastStatus !== 0) return;
@@ -4110,13 +4240,75 @@
       }
     }
     if (btnReverse) {
-      btnReverse.addEventListener("pointerdown", (e) => { e.stopPropagation(); triggerReverseDash(); });
+      let revPressTimer = null, revDragging = false, revPid = null, revOffX = 0, revOffY = 0;
+      btnReverse.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (e.button && e.button !== 0) return;
+        revDragging = false;
+        revPid = e.pointerId;
+        const rect = btnReverse.getBoundingClientRect();
+        revOffX = e.clientX - rect.left;
+        revOffY = e.clientY - rect.top;
+        if (revPressTimer) clearTimeout(revPressTimer);
+        revPressTimer = setTimeout(() => {
+          revDragging = true;
+          btnReverse.classList.add("dragging");
+          try { btnReverse.setPointerCapture(revPid); } catch (_) {}
+          vibrateDevice(12);
+        }, 300);
+      });
+      btnReverse.addEventListener("pointermove", (e) => {
+        if (!revDragging || e.pointerId !== revPid || !boardWrap) return;
+        e.stopPropagation();
+        const wr = boardWrap.getBoundingClientRect();
+        const rw = btnReverse.offsetWidth || 104, rh = btnReverse.offsetHeight || 34;
+        const pad = 8;
+        const maxX = Math.max(pad, wr.width - rw - pad);
+        const maxY = Math.max(pad, wr.height - rh - pad);
+        const nx = Math.max(pad, Math.min(maxX, e.clientX - wr.left - revOffX));
+        const ny = Math.max(pad, Math.min(maxY, e.clientY - wr.top - revOffY));
+        btnReverse.style.insetInlineStart = "auto";
+        btnReverse.style.bottom = "auto";
+        btnReverse.style.left = `${Math.round(nx)}px`;
+        btnReverse.style.top = `${Math.round(ny)}px`;
+      });
+      const finishRevPointer = (e, cancelled) => {
+        if (revPressTimer) { clearTimeout(revPressTimer); revPressTimer = null; }
+        if (e.pointerId !== revPid) return;
+        e.stopPropagation();
+        if (revDragging) {
+          revDragging = false;
+          btnReverse.classList.remove("dragging");
+          try { btnReverse.releasePointerCapture(revPid); } catch (_) {}
+          if (boardWrap) {
+            const bw = boardWrap.clientWidth || 320, bh = boardWrap.clientHeight || 420;
+            const rw = btnReverse.offsetWidth || 104, rh = btnReverse.offsetHeight || 34;
+            const pad = 8;
+            const spanX = Math.max(1, bw - rw - pad * 2);
+            const spanY = Math.max(1, bh - rh - pad * 2);
+            const lx = parseFloat(btnReverse.style.left) || pad;
+            const ly = parseFloat(btnReverse.style.top) || pad;
+            const pos = {
+              rx: Math.max(0, Math.min(1, (lx - pad) / spanX)),
+              ry: Math.max(0, Math.min(1, (ly - pad) / spanY))
+            };
+            try { window.localStorage.setItem(REVERSE_POS_KEY, JSON.stringify(pos)); } catch (_) {}
+            showSavedToast();
+          }
+        } else if (!cancelled) {
+          triggerReverseDash();
+        }
+        revPid = null;
+      };
+      btnReverse.addEventListener("pointerup", (e) => finishRevPointer(e, false));
+      btnReverse.addEventListener("pointercancel", (e) => finishRevPointer(e, true));
       btnReverse.addEventListener("click", (e) => { e.stopPropagation(); });
     }
 
     window.addEventListener("keydown", (e) => {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (wallWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeWallWarn(); } return; }
       if (nickModalOpen) { if (e.key === "Escape") closeNickRestartModal(); return; }
       if (settingsOpen) { if (e.key === "Escape") closeSettingsModal(); return; }
       if (scoresOpen) { if (e.key === "Escape") closeScoresModal(); return; }
@@ -4219,6 +4411,7 @@
 
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost, reverseLeft, reverseCost, isBoss };
       playSfx(sfxFlags, combo);
+      if (sfxFlags & 4096) maybeShowWallWarn();
 
       // Update Reverse button visibility (stays hidden while shattering; reappears on next stage / retry)
       if (btnReverse && !btnReverse.classList.contains("shattering")) {
@@ -4264,7 +4457,8 @@
         badge.style.backgroundColor = isBoss ? "#e11d48" : (isDailyMode ? "#d97706" : biomeDef.accent);
         document.getElementById("biomeName").textContent = biomeDef.name;
         document.getElementById("scoreVal").textContent = score.toLocaleString();
-        document.getElementById("bestVal").textContent = bestAllTime.toLocaleString();
+        const bestEl = document.getElementById("bestVal");
+        if (bestEl) bestEl.textContent = bestAllTime.toLocaleString();
         document.getElementById("heartsRow").innerHTML =
           `<span style="color:#e11d48">${"♥".repeat(hearts)}</span><span style="opacity:0.24">${"♥".repeat(Math.max(0, maxHearts - hearts))}</span>`;
         document.getElementById("shieldBadge").classList.toggle("is-hidden", !hasShield);
@@ -4291,7 +4485,12 @@
         }
 
         retryBtnLabel.textContent = `${formatCompactPts(retryCost)}p`;
-        btnRetry.classList.toggle("dimmed", score < retryCost || status === 1);
+        const retryDim = score < retryCost || status === 1;
+        btnRetry.classList.toggle("dimmed", retryDim);
+        if (btnRetryTop) {
+          btnRetryTop.style.opacity = retryDim ? "0.38" : "1";
+          btnRetryTop.title = `${tr.retry} (-${formatCompactPts(retryCost)}p)`;
+        }
 
         if (hintDir >= 0 && status === 0) {
           const mv = hintSteps === 1 ? tr.oneMove : tr.movesLeft(hintSteps);
@@ -5039,13 +5238,14 @@
       requestAnimationFrame(loop);
     }
 
-    window.addEventListener("resize", syncBoardSize);
-    window.addEventListener("orientationchange", () => setTimeout(syncBoardSize, 60));
-    if (window.ResizeObserver) new ResizeObserver(syncBoardSize).observe(stageArea);
+    window.addEventListener("resize", () => { syncBoardSize(); applyReverseBtnPos(); });
+    window.addEventListener("orientationchange", () => setTimeout(() => { syncBoardSize(); applyReverseBtnPos(); }, 60));
+    if (window.ResizeObserver) new ResizeObserver(() => { syncBoardSize(); applyReverseBtnPos(); }).observe(stageArea);
 
     async function boot() {
       applyLanguageUi();
       syncBoardSize();
+      applyReverseBtnPos();
       beginNewRunId();
       initFirebaseBoard();
       const seed = randomSeed64();
