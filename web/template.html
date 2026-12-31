@@ -463,7 +463,7 @@
     }
     .board-tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 4px;
       padding: 3px;
       border-radius: 10px;
@@ -1263,17 +1263,21 @@
         <button id="btnCloseScoresX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
       </div>
 
-      <!-- 4 Per-Difficulty Scoreboard Tabs (all in the same window!) -->
+      <!-- 4 Per-Difficulty + Daily Scoreboard Tabs -->
       <div id="boardTabs" class="board-tabs" role="tablist" aria-label="Scoreboard Difficulty Tabs">
         <button type="button" class="diff-btn" data-board-diff="0" data-diff="0" role="tab">Baby</button>
         <button type="button" class="diff-btn active" data-board-diff="1" data-diff="1" role="tab">Easy</button>
         <button type="button" class="diff-btn" data-board-diff="2" data-diff="2" role="tab">Hard</button>
         <button type="button" class="diff-btn" data-board-diff="3" data-diff="3" role="tab">Hell</button>
+        <button id="tabBoardDaily" type="button" class="diff-btn daily-btn" data-board-diff="daily" role="tab">📅</button>
       </div>
 
-      <!-- Tip Refill Bar -->
+      <!-- Tip Refill Bar (passive 15-min countdown + point buy) -->
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:10px; background:var(--tip-bg); border:1px solid var(--tip-border); margin-bottom:6px; font-size:12px;">
-        <span>💡 <span id="modalTipsPrefix">Tips</span>: <strong id="modalTipsVal">3/5</strong></span>
+        <div style="display:flex; flex-direction:column; gap:1px;">
+          <span>💡 <span id="modalTipsPrefix">Tips</span>: <strong id="modalTipsVal">3/5</strong></span>
+          <span id="modalTipTimer" style="font-size:10.5px; color:var(--fg-muted); font-family:ui-monospace, SFMono-Regular, Menlo, monospace;"></span>
+        </div>
         <button id="btnModalBuyTip" type="button" style="padding:5px 10px; border-radius:8px; border:1px solid var(--gold-border); background:var(--gold-bg); color:var(--gold-text); font-weight:700; font-size:11px; cursor:pointer;">
           +1 Tip (-250 pts)
         </button>
@@ -1377,7 +1381,7 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.1.0</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.2.0</span></div>
           <div class="about-kv"><span id="abLblCreators" class="about-k">Creators</span><span class="about-v">Marcos Laredo &amp; Antigravity AI</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">WASM</span></div>
@@ -1444,6 +1448,7 @@
     const WASM_RAW_B64 = "__WASM_RAW_B64__";
     const API_BASE_URL = "https://blood-dash-api-627778801869.europe-west2.run.app";
     const SCORE_API_URL = `${API_BASE_URL}/api/scores`;
+    const DAILY_API_URL = `${API_BASE_URL}/api/daily-scores`;
     const CONFIG_API_URL = `${API_BASE_URL}/api/config`;
     const STORAGE_KEY = "blood_dash_scoreboard_v2";
     const NICK_STORAGE_KEY = "blood_dash_last_nick_v1";
@@ -1541,7 +1546,11 @@
 
     const SETTINGS_STORAGE_KEY = "blood_dash_settings_v1";
     const DAILY_STORAGE_KEY = "blood_dash_daily_v1";
-    const APP_VERSION = "v2.1.0";
+    const TIPS_STORAGE_KEY = "blood_dash_tips_v1";
+    const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
+    const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
+    const TIP_RECHARGE_MS = 15 * 60 * 1000;
+    const APP_VERSION = "v2.2.0";
 
     const I18N = {
       pt: {
@@ -1603,7 +1612,11 @@
         wallWarnTitle: "Cuidado com os batentes!",
         wallWarnBody: "Cuidado! Quebrar paredes pode mudar os pontos de parada e tornar a fase impossível de concluir. Se travar, use o botão Reiniciar (↺).",
         wallWarnOk: "Entendi",
-        savedToast: "✓ Alterações salvas"
+        savedToast: "✓ Alterações salvas",
+        tipIn: (mmss) => `+1 em ${mmss}`,
+        dailyBoardTitle: (dt) => `Top 8 • Diário ${dt}`,
+        toastSeedLoaded: "🎯 Fase de desafio carregada!",
+        rewardTipToast: "🎁 +1 Dica recebida!"
       },
       en: {
         stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
@@ -1664,7 +1677,11 @@
         wallWarnTitle: "Watch your stops!",
         wallWarnBody: "Careful! Breaking walls changes stopping points and can make a stage impossible to clear. If you get stuck, use the Retry button (↺).",
         wallWarnOk: "Got it",
-        savedToast: "✓ Saved"
+        savedToast: "✓ Saved",
+        tipIn: (mmss) => `+1 in ${mmss}`,
+        dailyBoardTitle: (dt) => `Top 8 • Daily ${dt}`,
+        toastSeedLoaded: "🎯 Challenge stage loaded!",
+        rewardTipToast: "🎁 +1 Tip granted!"
       },
       es: {
         stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
@@ -1725,7 +1742,11 @@
         wallWarnTitle: "¡Cuidado con los topes!",
         wallWarnBody: "¡Cuidado! Romper muros puede cambiar los puntos de parada y hacer la fase imposible. Si te atascas, usa el botón Reintentar (↺).",
         wallWarnOk: "Entendido",
-        savedToast: "✓ Guardado"
+        savedToast: "✓ Guardado",
+        tipIn: (mmss) => `+1 en ${mmss}`,
+        dailyBoardTitle: (dt) => `Top 8 • Diario ${dt}`,
+        toastSeedLoaded: "🎯 ¡Fase de desafío cargada!",
+        rewardTipToast: "🎁 ¡+1 Pista recibida!"
       },
       he: {
         stage: "שלב", dailyStage: "יומי", dailyBtn: "📅 יומי",
@@ -1786,7 +1807,11 @@
         wallWarnTitle: "זהירות עם נקודות העצירה!",
         wallWarnBody: "זהירות! שבירת קירות משנה את נקודות העצירה ועלולה להפוך את השלב לבלתי פתיר. אם נתקעת, השתמש בכפתור נסה שוב (↺).",
         wallWarnOk: "הבנתי",
-        savedToast: "✓ נשמר"
+        savedToast: "✓ נשמר",
+        tipIn: (mmss) => `+1 בעוד ${mmss}`,
+        dailyBoardTitle: (dt) => `טופ 8 • יומי ${dt}`,
+        toastSeedLoaded: "🎯 שלב אתגר נטען!",
+        rewardTipToast: "🎁 התקבל +1 רמז!"
       }
     };
 
@@ -1880,6 +1905,155 @@
         }
       } catch (_) {}
     }
+
+    // Daily Streak (consecutive days completing at least one Daily Run stage)
+    function getYesterdayDateKey(dateKey) {
+      const parts = String(dateKey || "").split("-").map(Number);
+      if (parts.length !== 3) return "";
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function loadDailyStreakRaw() {
+      try {
+        const raw = window.localStorage.getItem(STREAK_STORAGE_KEY);
+        if (!raw) return { count: 0, lastDate: "" };
+        const p = JSON.parse(raw);
+        return { count: Math.max(0, Number(p.count) | 0), lastDate: typeof p.lastDate === "string" ? p.lastDate : "" };
+      } catch (_) { return { count: 0, lastDate: "" }; }
+    }
+    function getActiveDailyStreak() {
+      const st = loadDailyStreakRaw();
+      const today = getTodayDateKey();
+      const yest = getYesterdayDateKey(today);
+      if (st.lastDate === today || st.lastDate === yest) return st.count;
+      return 0;
+    }
+    function recordDailyStreak(todayKey) {
+      const dt = todayKey || getTodayDateKey();
+      const st = loadDailyStreakRaw();
+      if (st.lastDate === dt) return st.count;
+      const yest = getYesterdayDateKey(dt);
+      const nextCount = st.lastDate === yest ? st.count + 1 : 1;
+      try {
+        window.localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify({ count: nextCount, lastDate: dt }));
+      } catch (_) {}
+      return nextCount;
+    }
+
+    // Passive Tip Recharge (1 tip every 15 minutes, cap 5, persisted in localStorage)
+    let tipRechargeState = null;
+    function loadTipState() {
+      if (tipRechargeState) return tipRechargeState;
+      const fallback = { tips: 3, nextTipAt: Date.now() + TIP_RECHARGE_MS };
+      try {
+        const raw = window.localStorage.getItem(TIPS_STORAGE_KEY);
+        if (!raw) { tipRechargeState = fallback; return tipRechargeState; }
+        const p = JSON.parse(raw);
+        const tips = Math.max(0, Math.min(5, Number.isFinite(p.tips) ? (p.tips | 0) : 3));
+        let nextTipAt = Number.isFinite(p.nextTipAt) ? Number(p.nextTipAt) : 0;
+        if (tips >= 5) nextTipAt = 0;
+        else if (nextTipAt <= 0) nextTipAt = Date.now() + TIP_RECHARGE_MS;
+        tipRechargeState = { tips, nextTipAt };
+        return tipRechargeState;
+      } catch (_) {
+        tipRechargeState = fallback;
+        return tipRechargeState;
+      }
+    }
+    function saveTipState(st) {
+      tipRechargeState = st;
+      try { window.localStorage.setItem(TIPS_STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
+    }
+    function formatCountdownMs(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    function noteTipCountChanged(newTips) {
+      const st = loadTipState();
+      const clamped = Math.max(0, Math.min(5, newTips | 0));
+      st.tips = clamped;
+      if (clamped >= 5) st.nextTipAt = 0;
+      else if (st.nextTipAt <= 0 || st.nextTipAt <= Date.now()) st.nextTipAt = Date.now() + TIP_RECHARGE_MS;
+      saveTipState(st);
+      renderTipCountdownUi();
+    }
+    function applySavedTipsToEngine() {
+      const st = syncPassiveTips(false);
+      if (engine && engine.setTips) {
+        engine.setTips(st.tips);
+        latestState.tips = st.tips;
+      }
+      renderTipCountdownUi();
+    }
+    function renderTipCountdownUi() {
+      const st = loadTipState();
+      const timerEl = document.getElementById("modalTipTimer");
+      const tipBtnEl = document.getElementById("btnTip");
+      if (st.tips >= 5 || st.nextTipAt <= 0) {
+        if (timerEl) timerEl.textContent = "";
+        if (tipBtnEl) tipBtnEl.title = `${T().tipsLabel} (${st.tips}/5)`;
+        return;
+      }
+      const rem = Math.max(0, st.nextTipAt - Date.now());
+      const txt = T().tipIn(formatCountdownMs(rem));
+      if (timerEl) timerEl.textContent = txt;
+      if (tipBtnEl) tipBtnEl.title = `${T().tipsLabel} (${st.tips}/5) • ${txt}`;
+    }
+    function syncPassiveTips(pushToEngine = true) {
+      const st = loadTipState();
+      const now = Date.now();
+      let changed = false;
+      if (st.tips < 5 && st.nextTipAt > 0 && now >= st.nextTipAt) {
+        const gained = Math.min(5 - st.tips, 1 + Math.floor((now - st.nextTipAt) / TIP_RECHARGE_MS));
+        st.tips = Math.min(5, st.tips + gained);
+        st.nextTipAt = st.tips >= 5 ? 0 : (st.nextTipAt + gained * TIP_RECHARGE_MS);
+        changed = true;
+      } else if (st.tips < 5 && st.nextTipAt <= 0) {
+        st.nextTipAt = now + TIP_RECHARGE_MS;
+        changed = true;
+      } else if (st.tips >= 5 && st.nextTipAt !== 0) {
+        st.nextTipAt = 0;
+        changed = true;
+      }
+      if (changed) {
+        saveTipState(st);
+        if (pushToEngine && engine && engine.setTips) {
+          engine.setTips(st.tips);
+          latestState.tips = st.tips;
+          lastHudKey = "";
+          if (scoresOpen) refreshScoresModal();
+        }
+      }
+      renderTipCountdownUi();
+      return st;
+    }
+    setInterval(() => syncPassiveTips(true), 1000);
+
+    // Rewarded-ad / future Firebase economy hook
+    window.RuneDashRewards = {
+      getTipState: () => ({ ...loadTipState() }),
+      grantTip: (_source = "reward") => {
+        const st = syncPassiveTips(false);
+        if (st.tips >= 5) return false;
+        const next = Math.min(5, st.tips + 1);
+        noteTipCountChanged(next);
+        if (engine && engine.setTips) {
+          engine.setTips(next);
+          latestState.tips = next;
+          lastHudKey = "";
+          if (scoresOpen) refreshScoresModal();
+        }
+        showToast(T().rewardTipToast);
+        return true;
+      },
+      grantRevive: (_source = "reward") => {
+        if (!engine || latestState.status !== 2) return false;
+        return Boolean(engine.retryPaid && engine.retryPaid());
+      }
+    };
 
     // Dark / Light Theme Management
     let currentTheme = "dark";
@@ -2044,7 +2218,35 @@
       return top;
     }
 
+    let dailyBoardScores = null;
+    function loadDailyBoardCache(dateKey) {
+      const dt = dateKey || getTodayDateKey();
+      try {
+        const raw = window.localStorage.getItem(DAILY_BOARD_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === dt && Array.isArray(parsed.scores)) {
+          return normalizeScoreList(parsed.scores, 1);
+        }
+      } catch (_) {}
+      return [];
+    }
+    function saveDailyBoardCache(dateKey, list) {
+      const dt = dateKey || getTodayDateKey();
+      const top = normalizeScoreList(list, 1);
+      try {
+        window.localStorage.setItem(DAILY_BOARD_STORAGE_KEY, JSON.stringify({ date: dt, scores: top }));
+      } catch (_) {}
+      return top;
+    }
+    function getDailyBoardScores(dateKey) {
+      const dt = dateKey || getTodayDateKey();
+      if (dailyBoardScores !== null) return dailyBoardScores;
+      return loadDailyBoardCache(dt);
+    }
+
     function getBoardScores(diff) {
+      if (diff === "daily") return getDailyBoardScores(getTodayDateKey());
       const d = clampDiff(diff);
       if (globalBoards[d] !== null) return globalBoards[d];
       return loadAllLocalCaches()[d];
@@ -2071,6 +2273,22 @@
       return errInfo;
     }
 
+    async function fetchDailyBoardFromApi(dateKey) {
+      const dt = dateKey || getTodayDateKey();
+      try {
+        const r = await fetch(`${DAILY_API_URL}?date=${encodeURIComponent(dt)}`, { method: "GET" });
+        if (!r.ok) return false;
+        const data = await r.json();
+        if (data && Array.isArray(data.scores)) {
+          dailyBoardScores = normalizeScoreList(data.scores, 1);
+          saveDailyBoardCache(dt, dailyBoardScores);
+          if (scoresOpen && selectedBoardDiff === "daily") refreshScoresModal();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
     async function fetchBoardsFromApi() {
       try {
         const r = await fetch(SCORE_API_URL, { method: "GET" });
@@ -2092,8 +2310,8 @@
     }
 
     async function initFirebaseBoard() {
-      // 1. Immediately hydrate all 4 scoreboards from the keyless Cloud Run read endpoint
-      await fetchBoardsFromApi();
+      // 1. Immediately hydrate all 4 scoreboards + today's daily board from Cloud Run
+      await Promise.all([fetchBoardsFromApi(), fetchDailyBoardFromApi(getTodayDateKey())]);
 
       // 2. Fetch runtime public Firebase Web config from Cloud Run (keeps GitHub 100% key-free)
       let fbConfig = null;
@@ -2162,6 +2380,35 @@
             }
           );
         }
+
+        // Subscribe live to today's separate Daily Global Leaderboard (gracefully ignores if rules not yet deployed)
+        const todayKey = getTodayDateKey();
+        const dq = fsMod.query(
+          fsMod.collection(fbDb, "daily_leaderboards", todayKey, "scores"),
+          fsMod.orderBy("score", "desc"),
+          fsMod.limit(MAX_STORED_SCORES)
+        );
+        fsMod.onSnapshot(
+          dq,
+          (snap) => {
+            const rows = [];
+            snap.forEach((docSnap) => {
+              const d = docSnap.data();
+              rows.push({
+                id: docSnap.id,
+                name: d.name,
+                score: d.score,
+                stage: d.stage,
+                difficulty: 1,
+                ts: d.createdAt && typeof d.createdAt.toMillis === "function" ? d.createdAt.toMillis() : 0
+              });
+            });
+            dailyBoardScores = normalizeScoreList(rows, 1);
+            saveDailyBoardCache(todayKey, dailyBoardScores);
+            if (scoresOpen && selectedBoardDiff === "daily") refreshScoresModal();
+          },
+          () => {}
+        );
       } catch (_offlineOrBlocked) {
         if (cloudStatus !== "live") cloudStatus = "offline";
         if (scoresOpen) refreshScoresModal();
@@ -2198,6 +2445,24 @@
       if (score <= 0) return { saved: false, rank: -1, cloud: false };
       const nick = cleanNickname(nickname);
       setLastNickname(nick);
+      if (isDailyMode) {
+        const dt = getTodayDateKey();
+        const list = getDailyBoardScores(dt).slice();
+        const existing = list.find(e => e.id === currentRunId);
+        if (existing) {
+          existing.name = nick;
+          existing.score = Math.max(existing.score, score);
+          existing.stage = Math.max(existing.stage || 1, latestState.stage);
+        } else {
+          list.push({ id: currentRunId, name: nick, score, stage: latestState.stage, difficulty: 1, ts: Date.now() });
+        }
+        const updated = saveDailyBoardCache(dt, list);
+        dailyBoardScores = updated;
+        currentRunSavedScore = score;
+        currentRunSavedNick = nick;
+        const idx = updated.findIndex(e => e.id === currentRunId);
+        return { saved: idx >= 0, rank: idx >= 0 ? idx + 1 : -1, nick, cloud: false };
+      }
       const list = loadAllLocalCaches()[diff].slice();
       const existing = list.find(e => e.id === currentRunId);
       if (existing) {
@@ -2224,13 +2489,15 @@
     async function commitRunScore(nickname, fallbackLinkContainer) {
       const score = Math.floor(latestState.score);
       const diff = clampDiff(latestState.difficulty);
+      const daily = isDailyMode;
+      const todayKey = getTodayDateKey();
       if (score <= 0) return { saved: false, rank: -1, cloud: false };
       const nick = cleanNickname(nickname).replace(/[\x00-\x1F\x7F]+/g, " ").trim() || "Player";
       setLastNickname(nick);
       if (fallbackLinkContainer) fallbackLinkContainer.classList.add("is-hidden");
 
-      // Fast client-side Top-500 entry cutoff for THIS difficulty (server also prunes rank 501+)
-      const liveBoard = getBoardScores(diff);
+      // Fast client-side Top-500 entry cutoff for THIS board (server also prunes rank 501+)
+      const liveBoard = getBoardScores(daily ? "daily" : diff);
       if (liveBoard.length >= MAX_STORED_SCORES && score <= liveBoard[MAX_STORED_SCORES - 1].score) {
         const cutoff = liveBoard[MAX_STORED_SCORES - 1].score;
         return { saved: false, rank: -1, nick, cloud: false, belowCutoff: true, cutoff };
@@ -2260,18 +2527,27 @@
           user = cred.user;
         }
         const idToken = await user.getIdToken();
-        const resp = await fetch(SCORE_API_URL, {
+        const endpoint = daily ? DAILY_API_URL : SCORE_API_URL;
+        const payload = daily
+          ? {
+              name: nick,
+              score: Math.min(5000000, Math.max(1, score)),
+              stage: Math.min(500, Math.max(1, Math.floor(latestState.stage || 1))),
+              date: todayKey
+            }
+          : {
+              name: nick,
+              score: Math.min(5000000, Math.max(1, score)),
+              stage: Math.min(500, Math.max(1, Math.floor(latestState.stage || 1))),
+              difficulty: diff
+            };
+        const resp = await fetch(endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${idToken}`
           },
-          body: JSON.stringify({
-            name: nick,
-            score: Math.min(5000000, Math.max(1, score)),
-            stage: Math.min(500, Math.max(1, Math.floor(latestState.stage || 1))),
-            difficulty: diff
-          })
+          body: JSON.stringify(payload)
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
@@ -2284,6 +2560,16 @@
         currentRunSavedDocId = docId;
         currentRunSavedScore = score;
         currentRunSavedNick = nick;
+
+        if (daily) {
+          const merged = getDailyBoardScores(todayKey).slice();
+          if (!merged.some(e => e.id === docId)) {
+            merged.push({ id: docId, name: nick, score, stage: latestState.stage || 1, difficulty: 1, ts: Date.now() });
+          }
+          dailyBoardScores = saveDailyBoardCache(todayKey, merged);
+          const rank = Number(data.rank) > 0 ? Number(data.rank) : (dailyBoardScores.findIndex(e => e.id === docId) + 1);
+          return { saved: true, rank, nick, cloud: true };
+        }
 
         const merged = getBoardScores(diff).slice();
         if (!merged.some(e => e.id === docId)) {
@@ -2311,7 +2597,7 @@
           renderAuthFallbackLink(fallbackLinkContainer);
           return { saved: false, rank: -1, nick, cloud: false, authCanceled: true };
         }
-        handleFirestoreError(err, "create", `leaderboards/${diff}/scores`);
+        handleFirestoreError(err, "create", daily ? `daily_leaderboards/${todayKey}/scores` : `leaderboards/${diff}/scores`);
         return commitLocalFallback(nick);
       }
     }
@@ -2322,13 +2608,14 @@
     }
 
     function buildBoardDisplayModel(diff) {
-      const d = clampDiff(diff === undefined ? latestState.difficulty : diff);
+      const isDailyTab = diff === "daily" || (diff === undefined && isDailyMode);
+      const d = isDailyTab ? "daily" : clampDiff(diff === undefined ? latestState.difficulty : diff);
       const stored = getBoardScores(d);
       const list = stored.map(e => ({ ...e }));
       const activeId = currentRunSavedDocId || currentRunId;
-      const isCurrentDiff = d === clampDiff(latestState.difficulty);
+      const isCurrentBoard = isDailyTab ? isDailyMode : (!isDailyMode && d === clampDiff(latestState.difficulty));
 
-      if (isCurrentDiff && latestState.score > 0) {
+      if (isCurrentBoard && latestState.score > 0) {
         const existing = list.find(e => e.id === activeId);
         if (existing) {
           existing.score = Math.max(existing.score, latestState.score);
@@ -2336,10 +2623,10 @@
         } else {
           list.push({
             id: activeId,
-            name: currentRunSavedNick || lastUsedNickname || "You",
+            name: currentRunSavedNick || lastUsedNickname || T().you,
             score: latestState.score,
             stage: latestState.stage,
-            difficulty: d,
+            difficulty: isDailyTab ? 1 : d,
             ts: Date.now(),
             isLivePreview: true
           });
@@ -2347,7 +2634,7 @@
         sortScores(list);
       }
 
-      const userIdx = isCurrentDiff && latestState.score > 0 ? list.findIndex(e => e.id === activeId) : -1;
+      const userIdx = isCurrentBoard && latestState.score > 0 ? list.findIndex(e => e.id === activeId) : -1;
       const userRank = userIdx >= 0 ? userIdx + 1 : -1;
       return { list, userIdx, userRank, storedCount: stored.length, diff: d };
     }
@@ -2367,7 +2654,8 @@
     function renderScoreboardHtml(diff) {
       const { list, userIdx, userRank, diff: d } = buildBoardDisplayModel(diff);
       if (!list.length) {
-        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">${escapeHtml(T().noScores(diffLabel(d)))}</div>`;
+        const emptyLbl = d === "daily" ? `${T().dailyStage} ${getTodayDateKey()}` : diffLabel(d);
+        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">${escapeHtml(T().noScores(emptyLbl))}</div>`;
       }
 
       const topCount = Math.min(TOP_DISPLAY_COUNT, list.length);
@@ -3252,6 +3540,7 @@
           if (g.tips >= MAX_TIPS || g.score < cost) return 0;
           g.score -= cost; g.tips++; g.sfx |= 2048; return 1;
         },
+        setTips(n) { g.tips = Math.max(0, Math.min(MAX_TIPS, n | 0)); return g.tips; },
         nextStage() { if (g.status === 1) { const nx = g.stageNum + 1; if (nx % 3 === 1 && g.hearts < MAX_HEARTS) g.hearts++; loadStage(nx); } },
         step(dt) {
           dt = Math.min(50, Math.max(0, dt)); if (!dt) return;
@@ -3742,24 +4031,28 @@
       }
     }
 
+    let currentRunSeedStr = "";
+
     function updateRivalStrip(score, diff) {
       const tr = T();
       const rivalEl = document.getElementById("rivalText");
       if (!rivalEl) return;
+      const streak = getActiveDailyStreak();
+      const streakTxt = streak > 0 ? ` • 🔥 ${streak}` : "";
       if (isDailyMode) {
         const dt = getTodayDateKey();
         if (score > 0) saveDailyBest(dt, score);
         const bestD = Math.max(score, getDailyBest(dt));
-        rivalEl.innerHTML = tr.rivalDaily(dt, `<strong>${bestD.toLocaleString()}</strong>`);
+        rivalEl.innerHTML = `${tr.rivalDaily(dt, `<strong>${bestD.toLocaleString()}</strong>`)}${streakTxt}`;
         return;
       }
       const list = getBoardScores(diff);
       if (!list || !list.length) {
-        rivalEl.textContent = `👑 ${diffLabel(diff)} • Top 500`;
+        rivalEl.textContent = `👑 ${diffLabel(diff)} • Top 500${streakTxt}`;
         return;
       }
       if (score >= list[0].score && score > 0) {
-        rivalEl.innerHTML = `<strong>${tr.rivalLeader}</strong>`;
+        rivalEl.innerHTML = `<strong>${tr.rivalLeader}</strong>${streakTxt}`;
         return;
       }
       // Find the next rival strictly above current score
@@ -3769,33 +4062,39 @@
       }
       const target = list[targetIdx];
       const delta = Math.max(1, target.score - score);
-      rivalEl.innerHTML = tr.rivalNext(`<strong>${delta.toLocaleString()}</strong>`, escapeHtml(target.name), targetIdx + 1);
+      rivalEl.innerHTML = `${tr.rivalNext(`<strong>${delta.toLocaleString()}</strong>`, escapeHtml(target.name), targetIdx + 1)}${streakTxt}`;
     }
 
     function refreshScoresModal() {
       const tr = T();
-      const tabDiff = clampDiff(selectedBoardDiff);
+      const isDailyTab = selectedBoardDiff === "daily";
+      const tabKey = isDailyTab ? "daily" : clampDiff(selectedBoardDiff);
       for (const btn of boardTabButtons) {
-        const isAct = Number(btn.dataset.boardDiff) === tabDiff;
+        const isAct = isDailyTab
+          ? btn.dataset.boardDiff === "daily"
+          : (btn.dataset.boardDiff !== "daily" && Number(btn.dataset.boardDiff) === tabKey);
         btn.classList.toggle("active", isAct);
         btn.setAttribute("aria-selected", isAct ? "true" : "false");
       }
-      const { storedCount } = buildBoardDisplayModel(tabDiff);
+      const { storedCount } = buildBoardDisplayModel(tabKey);
       const statusTxt = cloudStatus === "live"
         ? tr.live
         : (cloudStatus === "connecting" ? tr.syncing : tr.localCache);
-      document.getElementById("scoreBoardTitle").textContent = tr.boardTitle(diffLabel(tabDiff));
+      document.getElementById("scoreBoardTitle").textContent = isDailyTab
+        ? tr.dailyBoardTitle(getTodayDateKey())
+        : tr.boardTitle(diffLabel(tabKey));
       document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} • ${statusTxt}`;
       document.getElementById("modalTipsVal").textContent = `${latestState.tips}/5`;
+      renderTipCountdownUi();
       const mb = document.getElementById("btnModalBuyTip");
       mb.textContent = latestState.tips >= 5 ? tr.tipsFull : tr.buyTip(latestState.tipCost);
       mb.disabled = latestState.tips >= 5 || latestState.score < latestState.tipCost;
       mb.style.opacity = mb.disabled ? "0.45" : "1";
-      scoreList.innerHTML = renderScoreboardHtml(tabDiff);
+      scoreList.innerHTML = renderScoreboardHtml(tabKey);
     }
 
     function openScoresModal() {
-      selectedBoardDiff = clampDiff(latestState.difficulty);
+      selectedBoardDiff = isDailyMode ? "daily" : clampDiff(latestState.difficulty);
       scoresOpen = true;
       refreshScoresModal();
       scoreModal.classList.remove("is-hidden");
@@ -3858,25 +4157,34 @@
       beginNewRunId();
       if (action.type === "daily") {
         const dt = getTodayDateKey();
+        const s = getDailySeed64(dt);
+        currentRunSeedStr = s.toString();
         isDailyMode = true;
-        engine.setDifficulty(1, getDailySeed64(dt));
+        engine.setDifficulty(1, s);
         syncDiffButtons(1);
         showToast(tr.toastDaily(dt));
       } else if (action.type === "diff") {
+        const s = randomSeed64();
+        currentRunSeedStr = s.toString();
         isDailyMode = false;
         saveDifficultyPref(action.diff);
-        engine.setDifficulty(action.diff, randomSeed64());
+        engine.setDifficulty(action.diff, s);
         syncDiffButtons(action.diff);
         showToast(tr.toastDiff(diffLabel(action.diff)));
       } else {
         if (isDailyMode) {
           const dt = getTodayDateKey();
-          engine.setDifficulty(1, getDailySeed64(dt));
+          const s = getDailySeed64(dt);
+          currentRunSeedStr = s.toString();
+          engine.setDifficulty(1, s);
           showToast(tr.toastDaily(dt));
         } else {
-          engine.newRun(randomSeed64());
+          const s = randomSeed64();
+          currentRunSeedStr = s.toString();
+          engine.newRun(s);
         }
       }
+      applySavedTipsToEngine();
       lastHudKey = "";
     }
 
@@ -3904,10 +4212,16 @@
     async function shareCurrentResult() {
       const tr = T();
       const modeName = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : diffLabel(latestState.difficulty);
-      const text = `❖ Rune Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}\nhttps://marcoslaredo.github.io/blood-dash/`;
+      const streak = getActiveDailyStreak();
+      const streakPart = streak > 0 ? ` • 🔥 ${streak}` : "";
+      const baseUrl = "https://marcoslaredo.github.io/blood-dash/";
+      const shareUrl = (!isDailyMode && currentRunSeedStr)
+        ? `${baseUrl}?seed=${encodeURIComponent(currentRunSeedStr)}&diff=${clampDiff(latestState.difficulty)}`
+        : baseUrl;
+      const text = `❖ Rune Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}${streakPart}\n${shareUrl}`;
       try {
         if (navigator.share) {
-          await navigator.share({ title: "Rune Dash", text });
+          await navigator.share({ title: "Rune Dash", text, url: shareUrl });
           return;
         }
       } catch (_) {}
@@ -4026,7 +4340,7 @@
     for (const btn of boardTabButtons) {
       btn.addEventListener("click", () => {
         playUiClick(580);
-        selectedBoardDiff = clampDiff(btn.dataset.boardDiff);
+        selectedBoardDiff = btn.dataset.boardDiff === "daily" ? "daily" : clampDiff(btn.dataset.boardDiff);
         refreshScoresModal();
       });
     }
@@ -4124,12 +4438,19 @@
       const tr = T();
       ensureAudio();
       if (latestState.tips > 0) {
+        const prevTips = latestState.tips;
         const ok = engine.useTip();
         if (!ok) showToast(tr.toastWaitTip);
+        else {
+          const snap = engine.snapshot ? engine.snapshot() : null;
+          noteTipCountChanged(snap && snap.length > 26 ? snap[26] : Math.max(0, prevTips - 1));
+        }
       } else {
         const bought = engine.buyTip();
-        if (bought) showToast(tr.toastTipBought(latestState.tipCost));
-        else showToast(tr.toastTipNeed(latestState.tipCost));
+        if (bought) {
+          noteTipCountChanged(latestState.tips + 1);
+          showToast(tr.toastTipBought(latestState.tipCost));
+        } else showToast(tr.toastTipNeed(latestState.tipCost));
       }
     });
 
@@ -4223,6 +4544,7 @@
       if (engine.buyTip()) {
         latestState.tips += 1;
         latestState.score -= latestState.tipCost;
+        noteTipCountChanged(latestState.tips);
         refreshScoresModal();
         showToast(tr.toastTipBought(latestState.tipCost));
       } else {
@@ -4598,12 +4920,18 @@
         lastStatus = status;
         clearOverlay.classList.toggle("is-hidden", status !== 1);
         if (status === 1) {
+          if (prevStatus !== 1 && isDailyMode) {
+            recordDailyStreak(getTodayDateKey());
+            updateRivalStrip(score, difficulty);
+          }
           document.getElementById("clearTitle").textContent = tr.clearTitle(stageNum);
           const parNote = moves <= parMoves ? "★ PAR!" : `Par ${parMoves}`;
           const secTxt = lastClearMs > 0 ? `${(lastClearMs / 1000).toFixed(1)}s` : "";
           const spdTxt = lastSpeedBonus > 0 ? tr.speedLbl(lastSpeedBonus) : "";
+          const streak = getActiveDailyStreak();
+          const streakNote = isDailyMode && streak > 0 ? `🔥 ${streak}` : "";
           const modeLabel = isDailyMode ? tr.dailyStage : diffLabel(difficulty);
-          const parts = [modeLabel, secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
+          const parts = [modeLabel, streakNote, secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
           document.getElementById("clearStats").textContent = parts.join(" • ");
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
@@ -4614,14 +4942,16 @@
           continueCostPill.textContent = canContinue ? `-${formatCompactPts(retryCost)} pts` : tr.needPts(formatCompactPts(retryCost));
           if (prevStatus !== 2) {
             if (isDailyMode) saveDailyBest(getTodayDateKey(), score);
-            const { userRank } = buildBoardDisplayModel();
+            const { userRank } = buildBoardDisplayModel(isDailyMode ? "daily" : difficulty);
             const isTop = score > 0 && score >= bestAllTime;
             document.getElementById("overTag").textContent = isTop ? tr.newRecord : tr.outOfLives;
             document.getElementById("overTag").style.color = isTop ? "#d97706" : "#e11d48";
+            const streak = getActiveDailyStreak();
+            const streakHtml = streak > 0 ? ` • <b>🔥 ${streak}</b>` : "";
             const modeLabel = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : diffLabel(difficulty);
             document.getElementById("overStats").innerHTML =
-              `<div>${modeLabel} • ${tr.stage} <b>${stageNum}</b> • <b>${score.toLocaleString()}</b> pts${!isDailyMode && userRank > 0 ? ` • <b>#${userRank}</b>` : ""}</div>`;
-            overNickBox.classList.toggle("is-hidden", isDailyMode || score <= 0);
+              `<div>${modeLabel} • ${tr.stage} <b>${stageNum}</b> • <b>${score.toLocaleString()}</b> pts${userRank > 0 ? ` • <b>#${userRank}</b>` : ""}${streakHtml}</div>`;
+            overNickBox.classList.toggle("is-hidden", score <= 0);
             overNickInput.value = currentRunSavedNick || lastUsedNickname || "";
             overNickSaved.classList.add("is-hidden");
             overAuthFallback.classList.add("is-hidden");
@@ -5342,8 +5672,25 @@
       applyReverseBtnPos();
       beginNewRunId();
       initFirebaseBoard();
-      const seed = randomSeed64();
-      const initialDiff = loadSavedDifficulty();
+      let seed = randomSeed64();
+      let initialDiff = loadSavedDifficulty();
+      let urlChallengeLoaded = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const seedParam = (params.get("seed") || "").trim();
+        const diffParam = (params.get("diff") || "").trim();
+        if (/^\d{1,20}$/.test(seedParam)) {
+          const parsed = BigInt(seedParam) & 0xffffffffffffffffn;
+          if (parsed !== 0n) {
+            seed = parsed;
+            urlChallengeLoaded = true;
+          }
+        }
+        if (/^[0-3]$/.test(diffParam)) {
+          initialDiff = Number(diffParam);
+        }
+      } catch (_) {}
+      currentRunSeedStr = seed.toString();
       try {
         const bin = atob(WASM_RAW_B64);
         const wasmBytes = new Uint8Array(bin.length);
@@ -5367,6 +5714,7 @@
           setDifficulty: (d, s) => w.game_set_difficulty(handle, d, s),
           useTip: () => w.game_use_tip(handle),
           buyTip: () => w.game_buy_tip(handle),
+          setTips: (n) => (w.game_set_tips ? w.game_set_tips(handle, n) : n),
           reverse: () => (w.game_reverse ? w.game_reverse(handle) : 0),
           nextStage: () => w.game_next_stage(handle),
           snapshot: () => {
@@ -5381,12 +5729,14 @@
         engine = mirror;
         engineLabel = "Blood Engine (Mobile CSP)";
       }
+      applySavedTipsToEngine();
       document.getElementById("aboutEngineVal").textContent = engineLabel;
       syncDiffButtons(initialDiff);
       applyControlsVisibility();
       loadOverlay.classList.add("is-hidden");
       const firstSnap = engine.snapshot();
       if (firstSnap && firstSnap.length > 40) drawFrame(firstSnap);
+      if (urlChallengeLoaded) showToast(T().toastSeedLoaded);
       requestAnimationFrame(loop);
     }
 

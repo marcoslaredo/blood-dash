@@ -217,6 +217,86 @@ async function handlePostScore(req, res) {
   });
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function dailyScoresColFor(dateKey) {
+  return db.collection("daily_leaderboards").doc(dateKey).collection("scores");
+}
+function todayUtcKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function handleGetDailyScores(req, res, url) {
+  const dateKey = url.searchParams.get("date") || todayUtcKey();
+  if (!DATE_RE.test(dateKey)) {
+    sendJson(req, res, 400, { error: "Invalid date (expected YYYY-MM-DD)" });
+    return;
+  }
+  const snap = await dailyScoresColFor(dateKey).orderBy("score", "desc").limit(MAX_SCORES).get();
+  const scores = sortEntries(snap.docs.map((d) => docToEntry(d, 1))).map(({ ref, ...rest }) => rest);
+  sendJson(req, res, 200, { date: dateKey, scores });
+}
+
+async function handlePostDailyScore(req, res) {
+  const authHeader = req.headers.authorization || "";
+  if (!authHeader.startsWith("Bearer ")) {
+    sendJson(req, res, 401, { error: "Missing Firebase ID token" });
+    return;
+  }
+  let decoded;
+  try {
+    decoded = await auth.verifyIdToken(authHeader.slice(7).trim());
+  } catch (_) {
+    sendJson(req, res, 401, { error: "Invalid or expired Firebase ID token" });
+    return;
+  }
+  const now = Date.now();
+  if (now - (lastWriteByUid.get(decoded.uid) || 0) < 3000) {
+    sendJson(req, res, 429, { error: "Please wait a moment before submitting another score" });
+    return;
+  }
+  let body;
+  try { body = await readJsonBody(req); } catch (err) {
+    sendJson(req, res, 400, { error: err.message });
+    return;
+  }
+  const dateKey = String(body.date || todayUtcKey()).trim();
+  const name = String(body.name || "").replace(/[\x00-\x1F\x7F]+/g, " ").trim().slice(0, 16);
+  const score = Math.floor(Number(body.score));
+  const stage = Math.floor(Number(body.stage));
+  if (
+    !DATE_RE.test(dateKey) || !name ||
+    !Number.isFinite(score) || score < 1 || score > 5000000 ||
+    !Number.isFinite(stage) || stage < 1 || stage > 500
+  ) {
+    sendJson(req, res, 400, { error: "Invalid daily score payload" });
+    return;
+  }
+  lastWriteByUid.set(decoded.uid, now);
+  const col = dailyScoresColFor(dateKey);
+  const beforeSnap = await col.orderBy("score", "desc").get();
+  const existing = sortEntries(beforeSnap.docs.map((d) => docToEntry(d, 1)));
+  if (existing.length >= MAX_SCORES && score <= existing[MAX_SCORES - 1].score) {
+    sendJson(req, res, 200, { saved: false, belowCutoff: true, date: dateKey, cutoff: existing[MAX_SCORES - 1].score });
+    return;
+  }
+  const docRef = await col.add({ name, score, stage, date: dateKey, createdAt: FieldValue.serverTimestamp() });
+  const afterSnap = await col.orderBy("score", "desc").get();
+  const sorted = sortEntries(afterSnap.docs.map((d) => docToEntry(d, 1)));
+  const toDelete = sorted.slice(MAX_SCORES);
+  for (let i = 0; i < toDelete.length; i += 400) {
+    const batch = db.batch();
+    for (const item of toDelete.slice(i, i + 400)) batch.delete(item.ref);
+    await batch.commit();
+  }
+  const kept = sorted.slice(0, MAX_SCORES);
+  const idx = kept.findIndex((e) => e.id === docRef.id);
+  if (idx < 0) {
+    sendJson(req, res, 200, { saved: false, belowCutoff: true, date: dateKey, cutoff: kept.length >= MAX_SCORES ? kept[MAX_SCORES - 1].score : 0 });
+    return;
+  }
+  sendJson(req, res, 201, { saved: true, id: docRef.id, date: dateKey, rank: idx + 1, pruned: toDelete.length });
+}
+
 const FIREBASE_WEB_CONFIG = process.env.FB_API_KEY && process.env.FB_APP_ID
   ? {
       apiKey: process.env.FB_API_KEY,
@@ -254,6 +334,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/scores" && req.method === "POST") {
       await handlePostScore(req, res);
+      return;
+    }
+    if (url.pathname === "/api/daily-scores" && req.method === "GET") {
+      await handleGetDailyScores(req, res, url);
+      return;
+    }
+    if (url.pathname === "/api/daily-scores" && req.method === "POST") {
+      await handlePostDailyScore(req, res);
       return;
     }
     sendJson(req, res, 404, { error: "Not found" });

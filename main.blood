@@ -77,6 +77,15 @@ pub fn game_buy_tip(handle: u64) -> i32 {
     } ?? 0
 }
 
+/// Sets the player's tip count (`0..5`) from persisted passive recharge or rewarded-ad hook.
+@export("game_set_tips")
+pub fn game_set_tips(handle: u64, tips: i32) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.set_tips(tips)
+        g.tips
+    } ?? 0
+}
+
 /// Jumps to a brand-new randomly generated stage using `new_seed`.
 @export("game_random_stage")
 pub fn game_random_stage(handle: u64, new_seed: u64) -> i32 {

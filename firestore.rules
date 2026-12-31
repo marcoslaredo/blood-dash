@@ -26,6 +26,14 @@ service cloud.firestore {
       allow get, create, update, delete: if false;
     }
 
+    match /daily_leaderboards/{dateKey}/scores/{scoreId} {
+      allow list: if dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.query.limit is int
+        && request.query.limit > 0
+        && request.query.limit <= 500;
+      allow get, create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

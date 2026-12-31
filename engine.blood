@@ -375,6 +375,12 @@ pub fn Game.buy_tip(mut g: Game) -> bool {
     true
 }
 
+/// Syncs persisted passive-recharge or rewarded-ad tip count (`0..MAX_TIPS`) into the engine.
+pub fn Game.set_tips(mut g: Game, n: i32) {
+    let clamped = if n < 0 { 0 } else if n > MAX_TIPS { MAX_TIPS } else { n }
+    g.tips = clamped
+}
+
 pub fn Game.advance_next_stage(mut g: Game) {
     if g.status == STATUS_STAGE_CLEAR {
         let next = g.stage_num + 1
