@@ -1079,6 +1079,7 @@
         </div>
         <div class="score-group">
           <span dir="ltr"><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
+          <button id="btnScoresTop" type="button" class="theme-btn" aria-label="Leaderboard" title="Top 8">🏆</button>
           <button id="btnRetryTop" type="button" class="theme-btn" aria-label="Retry Stage" title="Retry Stage">↺</button>
           <button id="btnMuteTop" type="button" class="theme-btn" aria-label="Mute or Unmute Audio" title="Mute / Unmute">🔊</button>
           <button id="btnPause" type="button" class="theme-btn" aria-label="Pause Game" title="Pause">⏸</button>
@@ -4553,7 +4554,9 @@
     });
 
     const btnRetryTop = document.getElementById("btnRetryTop");
+    const btnScoresTop = document.getElementById("btnScoresTop");
     document.getElementById("btnScores").addEventListener("click", openScoresModal);
+    if (btnScoresTop) btnScoresTop.addEventListener("click", openScoresModal);
     if (btnRetryTop) btnRetryTop.addEventListener("click", doPaidRetry);
     document.getElementById("btnCloseScores").addEventListener("click", closeScoresModal);
     document.getElementById("btnCloseScoresX").addEventListener("click", closeScoresModal);
