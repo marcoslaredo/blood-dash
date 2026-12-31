@@ -85,7 +85,11 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    button, input {
+      font-family: inherit;
     }
 
     input {
@@ -765,11 +769,11 @@
     }
     .slider-val {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
       color: var(--fg-muted);
-      min-width: 34px;
-      text-align: right;
+      min-width: 36px;
+      text-align: end;
     }
     .vol-slider {
       grid-column: 1 / -1;
@@ -784,23 +788,23 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 5px 0;
+      padding: 6px 0;
       border-bottom: 1px solid var(--glass-divider);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
     }
     .toggle-row:last-child { border-bottom: 0; padding-bottom: 0; }
     .toggle-pill {
-      min-width: 46px;
-      height: 24px;
+      min-width: 64px;
+      height: 28px;
       border-radius: 999px;
       border: 1px solid var(--btn-border);
       background: var(--pill-bg);
       color: var(--fg-muted);
-      font-size: 10.5px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
-      padding: 0 8px;
+      padding: 0 11px;
       flex-shrink: 0;
     }
     .toggle-pill.on {
@@ -814,12 +818,12 @@
       gap: 6px;
     }
     .lang-btn {
-      padding: 6px 4px;
+      padding: 8px 6px;
       border-radius: 8px;
       border: 1px solid var(--btn-border);
       background: var(--btn-bg);
       color: var(--fg-muted);
-      font-size: 11px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -835,14 +839,14 @@
       gap: 10px;
       padding: 5px 0;
       border-bottom: 1px solid var(--glass-divider);
-      font-size: 12px;
+      font-size: 12.5px;
     }
     .about-kv:last-child { border-bottom: 0; }
     .about-k { color: var(--fg-muted); font-weight: 600; flex-shrink: 0; }
     .about-v { color: var(--fg); font-weight: 700; text-align: right; }
     html[dir="rtl"] .about-v { text-align: left; }
-    /* Keep physical gameplay layout and numeric strips LTR even in RTL languages */
-    #boardWrap, #dpad, .score-group, .slider-row input, #diffBar { direction: ltr; }
+    /* Keep physical gameplay grid and D-pad LTR even in RTL languages */
+    #boardWrap, #dpad { direction: ltr; }
 
     /* Atmospheric Opening Splash Screen */
     .splash-screen {
@@ -980,7 +984,7 @@
           <span id="biomeName" class="biome-label">Obsidian &amp; Clay</span>
         </div>
         <div class="score-group">
-          <span><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
+          <span dir="ltr"><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
           <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Global Top 8 Scoreboard">
             <span>👑</span><span id="bestVal">0</span>
           </button>
@@ -995,9 +999,9 @@
           <span id="heartsRow" style="letter-spacing:1px; font-size:13px; line-height:1;" aria-label="Lives"></span>
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
-        <div id="coresBadge" class="cores-pill">❖ 0/3</div>
+        <div id="coresBadge" class="cores-pill" dir="ltr">❖ 0/3</div>
         <div style="display:flex; align-items:center; gap:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:var(--fg-muted);">
-          <span id="movesPar">0 / PAR 4</span>
+          <span id="movesPar" dir="ltr">0 / PAR 4</span>
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
       </div>
@@ -1447,7 +1451,8 @@
         volSfx: "⚡ Efeitos do Jogo (SFX)", volUi: "🔔 Alertas & Altar (UI)",
         muteAll: "🔇 Mudo Geral", haptics: "📳 Vibração (Háptica)",
         secControls: "Controles & Visual", showDpad: "✚ Mostrar D-Pad na Tela",
-        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "☀ Tema Visual",
+        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "🎨 Tema Visual",
+        diffs: ["Bebê", "Fácil", "Difícil", "Inferno"],
         dark: "Escuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Exibição",
         aboutTagline: "Arcade Arcano de Dash & Precisão", abVersion: "Versão", abCreators: "Criadores",
         abLang: "Linguagem Base", abEngine: "Motor Ativo", abAudio: "Áudio", abAudioVal: "Web Audio Procedural (3 camadas)",
@@ -1501,7 +1506,8 @@
         volSfx: "⚡ Gameplay SFX", volUi: "🔔 UI & Altar Alerts",
         muteAll: "🔇 Mute All Audio", haptics: "📳 Vibration / Haptics",
         secControls: "Controls & Display", showDpad: "✚ Show On-Screen D-Pad",
-        showActionBar: "▬ Show Bottom Action Bar", themeLbl: "☀ Theme",
+        showActionBar: "▬ Show Bottom Action Bar", themeLbl: "🎨 Theme",
+        diffs: ["Baby", "Easy", "Hard", "Hell"],
         dark: "Dark", light: "Light", on: "ON", off: "OFF", secLang: "Display Language",
         aboutTagline: "Arcane Swipe-Dash Arcade", abVersion: "Version", abCreators: "Creators",
         abLang: "Core Language", abEngine: "Active Runtime", abAudio: "Audio", abAudioVal: "Procedural Web Audio (3 layers)",
@@ -1555,7 +1561,8 @@
         volSfx: "⚡ Efectos de Juego (SFX)", volUi: "🔔 Alertas y Altar (UI)",
         muteAll: "🔇 Silenciar Todo", haptics: "📳 Vibración (Háptica)",
         secControls: "Controles y Pantalla", showDpad: "✚ Mostrar D-Pad en Pantalla",
-        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "☀ Tema Visual",
+        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "🎨 Tema Visual",
+        diffs: ["Bebé", "Fácil", "Difícil", "Infierno"],
         dark: "Oscuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Pantalla",
         aboutTagline: "Arcade Arcano de Dash y Precisión", abVersion: "Versión", abCreators: "Creadores",
         abLang: "Lenguaje Base", abEngine: "Motor Activo", abAudio: "Audio", abAudioVal: "Web Audio Procedural (3 capas)",
@@ -1609,7 +1616,8 @@
         volSfx: "⚡ אפקטי משחק (SFX)", volUi: "🔔 התראות ומזבח (UI)",
         muteAll: "🔇 השתק הכל", haptics: "📳 רטט (הפטיקה)",
         secControls: "בקרים ותצוגה", showDpad: "✚ הצג חצים על המסך",
-        showActionBar: "▬ הצג סרגל תחתון", themeLbl: "☀ ערכת נושא",
+        showActionBar: "▬ הצג סרגל תחתון", themeLbl: "🎨 ערכת נושא",
+        diffs: ["תינוק", "קל", "קשה", "גיהנום"],
         dark: "כהה", light: "בהיר", on: "פעיל", off: "כבוי", secLang: "שפת תצוגה",
         aboutTagline: "ארקייד רונות, תנופה ודיוק", abVersion: "גרסה", abCreators: "יוצרים",
         abLang: "שפת ליבה", abEngine: "מנוע פעיל", abAudio: "שמע", abAudioVal: "Web Audio פרוצדורלי (3 שכבות)",
@@ -1681,6 +1689,10 @@
     function T() {
       return I18N[userSettings.lang] || I18N.en;
     }
+    function diffLabel(d) {
+      const tr = T();
+      return (tr.diffs && tr.diffs[d]) || DIFF_NAMES[d] || "Easy";
+    }
 
     // Daily Run deterministic seed (same stages worldwide for today's date!)
     let isDailyMode = false;
@@ -1739,7 +1751,7 @@
       const tog = document.getElementById("togThemeMode");
       if (tog) {
         const tr = T();
-        tog.textContent = currentTheme === "dark" ? tr.dark : tr.light;
+        tog.textContent = currentTheme === "dark" ? `🌙 ${tr.dark}` : `☀ ${tr.light}`;
         tog.classList.toggle("on", currentTheme === "dark");
       }
       const meta = document.querySelector('meta[name="theme-color"]');
@@ -2207,7 +2219,7 @@
     function renderScoreboardHtml(diff) {
       const { list, userIdx, userRank, diff: d } = buildBoardDisplayModel(diff);
       if (!list.length) {
-        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">${escapeHtml(T().noScores(DIFF_NAMES[d]))}</div>`;
+        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">${escapeHtml(T().noScores(diffLabel(d)))}</div>`;
       }
 
       const topCount = Math.min(TOP_DISPLAY_COUNT, list.length);
@@ -3277,6 +3289,9 @@
       setTxt("splashTip3", tr.splashTip3);
       setTxt("btnStartSplash", tr.splashPlay);
       setTxt("btnDaily", tr.dailyBtn);
+      document.querySelectorAll("button[data-diff]").forEach((btn) => {
+        btn.textContent = diffLabel(Number(btn.dataset.diff));
+      });
       setTxt("swipeHintText", tr.swipeHint);
       setTxt("pauseTag", tr.pausedTag);
       setTxt("pauseTitle", tr.pausedTitle);
@@ -3382,7 +3397,7 @@
 
     function refreshPauseOverlay() {
       const tr = T();
-      const modeLbl = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : (DIFF_NAMES[latestState.difficulty] || "Easy");
+      const modeLbl = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : diffLabel(latestState.difficulty);
       document.getElementById("pauseStats").textContent =
         `${modeLbl} • ${tr.stage} ${latestState.stage} • ${latestState.score.toLocaleString()} pts`;
       const prBtn = document.getElementById("btnPauseRetry");
@@ -3453,7 +3468,7 @@
       }
       const list = getBoardScores(diff);
       if (!list || !list.length) {
-        rivalEl.textContent = `👑 ${DIFF_NAMES[diff]} • Top 500`;
+        rivalEl.textContent = `👑 ${diffLabel(diff)} • Top 500`;
         return;
       }
       if (score >= list[0].score && score > 0) {
@@ -3482,8 +3497,8 @@
       const statusTxt = cloudStatus === "live"
         ? tr.live
         : (cloudStatus === "connecting" ? tr.syncing : tr.localCache);
-      document.getElementById("scoreBoardTitle").textContent = tr.boardTitle(DIFF_NAMES[tabDiff]);
-      document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} • ${statusTxt} • ${engineLabel}`;
+      document.getElementById("scoreBoardTitle").textContent = tr.boardTitle(diffLabel(tabDiff));
+      document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} • ${statusTxt}`;
       document.getElementById("modalTipsVal").textContent = `${latestState.tips}/5`;
       const mb = document.getElementById("btnModalBuyTip");
       mb.textContent = latestState.tips >= 5 ? tr.tipsFull : tr.buyTip(latestState.tipCost);
@@ -3512,12 +3527,12 @@
       closeScoresModal();
       setPaused(false);
       nickModalOpen = true;
-      const diffName = DIFF_NAMES[latestState.difficulty] || "Easy";
+      const diffName = diffLabel(latestState.difficulty);
       document.getElementById("nickModalSub").textContent =
         `${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage} (${diffName})`;
       if (action.type === "diff") {
-        document.getElementById("nickModalDesc").textContent = tr.saveSwitchDesc(DIFF_NAMES[action.diff]);
-        document.getElementById("btnNickSaveAndRestart").textContent = tr.saveAndSwitch(DIFF_NAMES[action.diff]);
+        document.getElementById("nickModalDesc").textContent = tr.saveSwitchDesc(diffLabel(action.diff));
+        document.getElementById("btnNickSaveAndRestart").textContent = tr.saveAndSwitch(diffLabel(action.diff));
         document.getElementById("btnNickSkipRestart").textContent = tr.skipSwitch;
       } else if (action.type === "daily") {
         document.getElementById("nickModalDesc").textContent = tr.saveDailyDesc;
@@ -3565,7 +3580,7 @@
         saveDifficultyPref(action.diff);
         engine.setDifficulty(action.diff, randomSeed64());
         syncDiffButtons(action.diff);
-        showToast(tr.toastDiff(DIFF_NAMES[action.diff]));
+        showToast(tr.toastDiff(diffLabel(action.diff)));
       } else {
         if (isDailyMode) {
           const dt = getTodayDateKey();
@@ -3601,7 +3616,7 @@
 
     async function shareCurrentResult() {
       const tr = T();
-      const modeName = isDailyMode ? `Daily ${getTodayDateKey()}` : DIFF_NAMES[latestState.difficulty];
+      const modeName = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : diffLabel(latestState.difficulty);
       const text = `❖ Rune Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}\nhttps://marcoslaredo.github.io/blood-dash/`;
       try {
         if (navigator.share) {
@@ -4104,7 +4119,7 @@
           const parNote = moves <= parMoves ? "★ PAR!" : `Par ${parMoves}`;
           const secTxt = lastClearMs > 0 ? `${(lastClearMs / 1000).toFixed(1)}s` : "";
           const spdTxt = lastSpeedBonus > 0 ? tr.speedLbl(lastSpeedBonus) : "";
-          const modeLabel = isDailyMode ? tr.dailyStage : DIFF_NAMES[difficulty];
+          const modeLabel = isDailyMode ? tr.dailyStage : diffLabel(difficulty);
           const parts = [modeLabel, secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
           document.getElementById("clearStats").textContent = parts.join(" • ");
         }
@@ -4120,7 +4135,7 @@
             const isTop = score > 0 && score >= bestAllTime;
             document.getElementById("overTag").textContent = isTop ? tr.newRecord : tr.outOfLives;
             document.getElementById("overTag").style.color = isTop ? "#d97706" : "#e11d48";
-            const modeLabel = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : DIFF_NAMES[difficulty];
+            const modeLabel = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : diffLabel(difficulty);
             document.getElementById("overStats").innerHTML =
               `<div>${modeLabel} • ${tr.stage} <b>${stageNum}</b> • <b>${score.toLocaleString()}</b> pts${!isDailyMode && userRank > 0 ? ` • <b>#${userRank}</b>` : ""}</div>`;
             overNickBox.classList.toggle("is-hidden", isDailyMode || score <= 0);
