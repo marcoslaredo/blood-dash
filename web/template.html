@@ -2929,8 +2929,9 @@
         const st = generateStage(g.runSeed, n, g.diff);
         g.stageNum = n; g.stage = st; g.status = 0; g.coresCol = 0; g.portalOpen = false;
         g.combo = 1; g.comboMs = 0; g.moves = 0; g.cx = st.sx; g.cy = st.sy;
-        g.px = st.sx * 1000; g.py = st.sy * 1000; g.moveDir = -1; g.qDir = -1; g.moving = false;
-        g.squashMs = 0; g.invulnMs = 550; g.timeMs = 0; g.clearMs = 0; g.lastSpeedBonus = 0; g.lastClearMs = 0; g.trailAcc = 0;
+        g.px = st.sx * 1000; g.py = st.sy * 1000; g.moveDir = -1; g.qDir = -1; g.qTtl = 0; g.moving = false;
+        g.squashMs = 0; g.invulnMs = 550; g.hitStopMs = 0; g.dyingMs = 0; g.dyingFatal = false; g.kx = st.sx * 1000; g.ky = st.sy * 1000;
+        g.timeMs = 0; g.clearMs = 0; g.lastSpeedBonus = 0; g.lastClearMs = 0; g.trailAcc = 0;
         clearHint(); g.particles = []; g.trail = [];
         burst(g.px, g.py, 12, 0);
       };
@@ -2956,22 +2957,25 @@
         return ((((10 + ((tgt - t) * 100) / (tgt - fast)) | 0) / 5) | 0) * 5;
       };
       const dashSpeed = () => g.diff === 0 ? 25000 : (g.diff === 1 ? 28500 : (g.diff === 2 ? 32500 : 36500));
-      const hurt = () => {
+      const finishDeath = () => {
+        g.dyingMs = 0;
+        if (g.dyingFatal) { g.hearts = 0; g.status = 2; return; }
+        g.status = 0; g.invulnMs = 1100; g.cx = g.stage.sx; g.cy = g.stage.sy; g.px = g.cx * 1000; g.py = g.cy * 1000; g.trail = [];
+        for (const s of g.stage.sentinels) if (s.kind === 3 && manh((s.x / 1000) | 0, (s.y / 1000) | 0, g.cx, g.cy) <= 4) { s.x = s.fixed * 1000; s.y = s.min * 1000; s.max = s.fixed; s.aux = s.min; }
+        burst(g.px, g.py, 10, 0);
+      };
+      const hurt = (kx = g.px, ky = g.py) => {
         if (g.invulnMs > 0 || g.status !== 0) return;
-        if (g.hasShield) { g.hasShield = false; g.invulnMs = 950; g.shakeMs = 200; g.sfx |= 128; burst(g.px, g.py, 18, 5); return; }
-        g.hearts--; g.combo = 1; g.comboMs = 0; g.shakeMs = 280; g.moving = false; g.qDir = -1; clearHint();
-        burst(g.px, g.py, 22, 4);
-        if (g.hearts <= 0) { g.hearts = 0; g.status = 2; g.sfx |= 512; }
-        else {
-          g.sfx |= 64; g.invulnMs = 1100; g.cx = g.stage.sx; g.cy = g.stage.sy; g.px = g.cx * 1000; g.py = g.cy * 1000; g.trail = [];
-          for (const s of g.stage.sentinels) if (s.kind === 3 && manh((s.x / 1000) | 0, (s.y / 1000) | 0, g.cx, g.cy) <= 4) { s.x = s.fixed * 1000; s.y = s.min * 1000; s.max = s.fixed; s.aux = s.min; }
-          burst(g.px, g.py, 10, 0);
-        }
+        if (g.hasShield) { g.hasShield = false; g.invulnMs = 950; g.shakeMs = 220; g.hitStopMs = 40; g.sfx |= 128; burst(g.px, g.py, 18, 5); return; }
+        g.hearts--; g.combo = 1; g.comboMs = 0; g.shakeMs = 360; g.moving = false; g.qDir = -1; g.qTtl = 0; clearHint();
+        g.kx = kx; g.ky = ky; g.dyingMs = 650; g.dyingFatal = g.hearts <= 0; g.status = 3;
+        burst(g.px, g.py, 24, 4); burst(kx, ky, 10, 4);
+        if (g.dyingFatal) { g.hearts = 0; g.sfx |= 512; } else g.sfx |= 64;
       };
       const tryStart = (d) => {
         const gw = g.stage.gw, gh = g.stage.gh, nx = g.cx + DX[d], ny = g.cy + DY[d];
         if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) { g.squashMs = 110; g.squashDir = d; g.sfx |= 2; return false; }
-        g.moveDir = d; g.moving = true; g.moves++; clearHint(); g.sfx |= 1; return true;
+        g.moveDir = d; g.moving = true; g.squashMs = 90; g.squashDir = d + 4; g.moves++; clearHint(); g.sfx |= 1; return true;
       };
       const enter = (cx, cy) => {
         const gw = g.stage.gw; g.cx = cx; g.cy = cy; const i = cy * gw + cx, it = g.stage.items[i];
@@ -2982,13 +2986,13 @@
           const cp = baseCore + (g.stageNum - 1) * 2;
           const fm = feverMult();
           addScoreDirect(fm === 3 ? cp * 2 : (fm === 2 ? ((cp * 3) / 2) | 0 : cp));
-          if (g.combo < 8) g.combo++; g.comboMs = 2600; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
+          if (g.combo < 8) g.combo++; g.comboMs = 2600; g.hitStopMs = 32; if (g.shakeMs < 105) g.shakeMs = 105; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
           if (g.coresCol >= g.stage.coresTotal && !g.portalOpen) { g.portalOpen = true; g.sfx |= 16; burst(g.stage.px * 1000, g.stage.py * 1000, 20, 3); }
         } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(20); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
         const t = g.stage.tiles[i];
-        if (t === 2 || (t === 4 && pulsePhase() === 2)) { g.px = cx * 1000; g.py = cy * 1000; hurt(); return true; }
+        if (t === 2 || (t === 4 && pulsePhase() === 2)) { g.px = cx * 1000; g.py = cy * 1000; hurt(cx * 1000, cy * 1000); return true; }
         if (t === 3 && g.portalOpen) {
-          g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; clearHint();
+          g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; g.qTtl = 0; clearHint();
           const cap = g.stage.par + 6;
           const rawSpd = calcSpeedBonus();
           addScore(65 + g.stageNum * 12 + (g.moves <= g.stage.par ? 55 : (g.moves < cap ? (cap - g.moves) * 7 : 0)));
@@ -3006,10 +3010,10 @@
       };
       return {
         init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, lastSpeedBonus: 0, lastClearMs: 0, fxRng: makeRng(seed) }; loadStage(1); },
-        swipe(d) { if (g.status === 1) { this.nextStage(); return; } if (g.status === 2) return; if (g.moving) g.qDir = d; else tryStart(d); },
+        swipe(d) { if (g.status === 1) { this.nextStage(); return; } if (g.status !== 0) return; if (g.moving) { g.qDir = d; g.qTtl = 140; } else tryStart(d); },
         retryPaid() {
           const cost = curRetryCost();
-          if (g.status === 1 || g.score < cost) return 0;
+          if (g.status === 1 || g.status === 3 || g.score < cost) return 0;
           g.score -= cost;
           if (g.status === 2) { g.hearts = MAX_HEARTS; g.hasShield = false; }
           g.sfx |= 2048;
@@ -3036,17 +3040,29 @@
         nextStage() { if (g.status === 1) { const nx = g.stageNum + 1; if (nx % 3 === 1 && g.hearts < MAX_HEARTS) g.hearts++; loadStage(nx); } },
         step(dt) {
           dt = Math.min(50, Math.max(0, dt)); if (!dt) return;
-          g.timeMs += dt;
-          if (g.squashMs > 0) g.squashMs = Math.max(0, g.squashMs - dt);
-          if (g.invulnMs > 0) g.invulnMs = Math.max(0, g.invulnMs - dt);
           if (g.shakeMs > 0) g.shakeMs = Math.max(0, g.shakeMs - dt);
-          if (g.hintMs > 0) { g.hintMs = Math.max(0, g.hintMs - dt); if (!g.hintMs) g.hintDir = -1; }
-          if (g.comboMs > 0) { g.comboMs = Math.max(0, g.comboMs - dt); if (!g.comboMs) g.combo = 1; }
-          const stepFx = () => {
-            if (g.moving) { g.trailAcc += dt; if (g.trailAcc >= 14) { g.trailAcc = 0; if (g.trail.length >= 14) g.trail.shift(); g.trail.push({ x: g.px, y: g.py, life: 210 }); } }
-            g.trail = g.trail.map(t => ({ ...t, life: t.life - dt })).filter(t => t.life > 0);
-            g.particles = g.particles.map(p => ({ ...p, x: p.x + ((p.vx * dt) / 1000) | 0, y: p.y + ((p.vy * dt) / 1000) | 0, vx: ((p.vx * 94) / 100) | 0, vy: ((p.vy * 94) / 100) | 0, life: p.life - dt })).filter(p => p.life > 0);
+          if (g.squashMs > 0) g.squashMs = Math.max(0, g.squashMs - dt);
+          const stepFx = (fdt = dt) => {
+            if (g.moving) { g.trailAcc += fdt; if (g.trailAcc >= 14) { g.trailAcc = 0; if (g.trail.length >= 14) g.trail.shift(); g.trail.push({ x: g.px, y: g.py, life: 210 }); } }
+            g.trail = g.trail.map(t => ({ ...t, life: t.life - fdt })).filter(t => t.life > 0);
+            g.particles = g.particles.map(p => ({ ...p, x: p.x + ((p.vx * fdt) / 1000) | 0, y: p.y + ((p.vy * fdt) / 1000) | 0, vx: ((p.vx * 94) / 100) | 0, vy: ((p.vy * 94) / 100) | 0, life: p.life - fdt })).filter(p => p.life > 0);
           };
+          if (g.status === 3) {
+            if (g.dyingMs > dt) {
+              g.dyingMs -= dt;
+              if (g.dyingMs <= 500) stepFx(Math.max(1, (dt / 4) | 0));
+            } else finishDeath();
+            return;
+          }
+          if (g.hitStopMs > 0) { g.hitStopMs = Math.max(0, g.hitStopMs - dt); return; }
+          g.timeMs += dt;
+          if (g.invulnMs > 0) g.invulnMs = Math.max(0, g.invulnMs - dt);
+          if (g.qTtl > 0) { g.qTtl = Math.max(0, g.qTtl - dt); if (!g.qTtl) g.qDir = -1; }
+          if (g.hintMs > 0) { g.hintMs = Math.max(0, g.hintMs - dt); if (!g.hintMs) g.hintDir = -1; }
+          if (g.comboMs > 0) {
+            g.comboMs = Math.max(0, g.comboMs - dt);
+            if (!g.comboMs) { if (g.combo >= 4) { g.hitStopMs = 24; if (g.shakeMs < 80) g.shakeMs = 80; } g.combo = 1; }
+          }
           if (g.status === 1) { stepFx(); g.clearMs -= dt; if (g.clearMs <= 0) this.nextStage(); return; }
           if (g.status === 2) { stepFx(); return; }
           const gw = g.stage.gw, gh = g.stage.gh;
@@ -3055,9 +3071,9 @@
             while (rem > 0 && g.moving && g.status === 0) {
               const dx = DX[g.moveDir], dy = DY[g.moveDir], nx = g.cx + dx, ny = g.cy + dy;
               if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) {
-                g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.squashMs = 160; g.squashDir = g.moveDir;
-                if (g.shakeMs < 75) g.shakeMs = 75; g.sfx |= 2; burst(g.px + dx * 350, g.py + dy * 350, 6, 0);
-                if (g.qDir >= 0) { const q = g.qDir; g.qDir = -1; tryStart(q); }
+                g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.squashMs = 175; g.squashDir = g.moveDir;
+                if (g.shakeMs < 90) g.shakeMs = 90; g.sfx |= 2; burst(g.px + dx * 350, g.py + dy * 350, 6, 0);
+                if (g.qDir >= 0) { const q = g.qDir; g.qDir = -1; g.qTtl = 0; tryStart(q); }
                 break;
               }
               const tx = nx * 1000, ty = ny * 1000, dist = dx ? Math.abs(tx - g.px) : Math.abs(ty - g.py);
@@ -3065,7 +3081,7 @@
               else { g.px += dx * rem; g.py += dy * rem; rem = 0; }
             }
           }
-          if (g.status === 0 && !g.moving && g.stage.tiles[g.cy * gw + g.cx] === 4 && pulsePhase() === 2) hurt();
+          if (g.status === 0 && !g.moving && g.stage.tiles[g.cy * gw + g.cx] === 4 && pulsePhase() === 2) hurt(g.cx * 1000, g.cy * 1000);
           for (const s of g.stage.sentinels) {
             if (s.kind === 0) {
               const d = ((s.spd * dt) / 1000) | 0;
@@ -3108,14 +3124,14 @@
               }
             }
             if (g.status === 0 && g.invulnMs === 0) {
-              const dx = g.px - s.x, dy = g.py - s.y; if (dx * dx + dy * dy < 510 * 510) hurt();
+              const dx = g.px - s.x, dy = g.py - s.y; if (dx * dx + dy * dy < 510 * 510) hurt(s.x, s.y);
             }
           }
           stepFx();
         },
         snapshot() {
           const o = snapBuf, gw = g.stage.gw, gh = g.stage.gh, cells = gw * gh;
-          o[0] = 5; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
+          o[0] = 6; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
           o[6] = g.score; o[7] = g.best; o[8] = g.hearts; o[9] = MAX_HEARTS; o[10] = g.hasShield ? 1 : 0;
           o[11] = g.coresCol; o[12] = g.stage.coresTotal; o[13] = g.portalOpen ? 1 : 0; o[14] = g.combo;
           o[15] = g.comboMs; o[16] = g.moves; o[17] = g.px; o[18] = g.py; o[19] = g.moveDir; o[20] = g.moving ? 1 : 0;
@@ -3125,8 +3141,9 @@
           o[33] = g.tips; o[34] = curTipCost(); o[35] = curRetryCost();
           o[36] = g.hintMs > 0 ? g.hintDir : -1; o[37] = g.hintTx; o[38] = g.hintTy; o[39] = g.hintSteps;
           o[40] = g.diff; o[41] = g.lastSpeedBonus; o[42] = g.lastClearMs;
+          o[43] = g.dyingMs; o[44] = g.kx; o[45] = g.ky;
           g.sfx = 0;
-          let p = 43;
+          let p = 46;
           for (let i = 0; i < cells; i++) o[p++] = g.stage.tiles[i];
           for (let i = 0; i < cells; i++) o[p++] = g.stage.items[i];
           o[p++] = g.stage.sentinels.length;
@@ -4019,6 +4036,9 @@
       const difficulty = snapVer >= 3 ? snap[40] : 1;
       const lastSpeedBonus = snapVer >= 5 ? snap[41] : 0;
       const lastClearMs = snapVer >= 5 ? snap[42] : 0;
+      const dyingMs = snapVer >= 6 ? snap[43] : 0;
+      const killerX = snapVer >= 6 ? snap[44] / 1000 : px;
+      const killerY = snapVer >= 6 ? snap[45] / 1000 : py;
 
       const feverLevel = combo >= 6 ? 3 : (combo >= 4 ? 2 : 1);
       currentMusicBiome = themeIdx;
@@ -4159,7 +4179,7 @@
       ctx.fillRect(0, 0, W, H);
 
       if (shakeMs > 0) {
-        const mag = (shakeMs / 280) * cellW * 0.22;
+        const mag = Math.min(1.35, shakeMs / 240) * cellW * 0.25;
         ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
       }
 
@@ -4175,7 +4195,7 @@
       for (let x = 1; x < gw; x++) { ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, H); ctx.stroke(); }
       for (let y = 1; y < gh; y++) { ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(W, y * cellH); ctx.stroke(); }
 
-      const tilesBase = snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40), itemsBase = tilesBase + gw * gh;
+      const tilesBase = snapVer >= 6 ? 46 : (snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40)), itemsBase = tilesBase + gw * gh;
 
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
@@ -4610,9 +4630,15 @@
       if (!blink && status !== 2) {
         let sxScale = 1, syScale = 1;
         if (squashMs > 0) {
-          const amt = (squashMs / 160) * 0.28;
-          if (squashDir === 1 || squashDir === 3) { sxScale = 1 - amt; syScale = 1 + amt; }
-          else { sxScale = 1 + amt; syScale = 1 - amt; }
+          if (squashDir >= 4) {
+            const d = squashDir - 4, amt = Math.min(1, squashMs / 90) * 0.24;
+            if (d === 1 || d === 3) { sxScale = 1 + amt; syScale = 1 - amt * 0.72; }
+            else { sxScale = 1 - amt * 0.72; syScale = 1 + amt; }
+          } else {
+            const amt = Math.min(1, squashMs / 175) * 0.32;
+            if (squashDir === 1 || squashDir === 3) { sxScale = 1 - amt; syScale = 1 + amt * 0.85; }
+            else { sxScale = 1 + amt * 0.85; syScale = 1 - amt; }
+          }
         }
         const pr = cellW * 0.35;
         ctx.save(); ctx.translate(pCx, pCy); ctx.scale(sxScale, syScale);
@@ -4710,6 +4736,37 @@
         ctx.lineWidth = Math.max(2.5, W * 0.009); ctx.lineCap = "round"; ctx.lineJoin = "round";
         const s = cellW * 0.32; ctx.beginPath(); ctx.moveTo(-s * 0.5, -s * 0.6); ctx.lineTo(s * 0.5, 0); ctx.lineTo(-s * 0.5, s * 0.6); ctx.stroke();
         ctx.restore(); swipeFlash.alpha *= 0.86;
+      }
+
+      if (dyingMs > 0) {
+        const kCx = (killerX + 0.5) * cellW, kCy = (killerY + 0.5) * cellH;
+        const prog = 1 - Math.max(0, Math.min(1, dyingMs / 650));
+        // Darkened spotlight keeping the killer hazard brightly framed
+        const spot = ctx.createRadialGradient(kCx, kCy, cellW * 0.62, kCx, kCy, Math.max(W, H) * 0.68);
+        spot.addColorStop(0, "rgba(225, 29, 72, 0.04)");
+        spot.addColorStop(0.28, "rgba(10, 12, 20, 0.44)");
+        spot.addColorStop(1, "rgba(6, 8, 14, 0.72)");
+        ctx.fillStyle = spot;
+        ctx.fillRect(-cellW, -cellH, W + cellW * 2, H + cellH * 2);
+
+        // Pulsing crimson-gold highlight ring around the exact killer enemy/spike
+        const ringR = cellW * (0.68 + 0.14 * Math.sin(prog * Math.PI * 5));
+        ctx.save();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = Math.max(3, cellW * 0.09);
+        ctx.beginPath(); ctx.arc(kCx, kCy, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = Math.max(1.8, cellW * 0.045);
+        ctx.setLineDash([cellW * 0.22, cellW * 0.16]);
+        ctx.beginPath(); ctx.arc(kCx, kCy, ringR * 1.24, prog * 2.4, prog * 2.4 + Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // Crisp initial impact flash (first ~140ms)
+        if (dyingMs > 510) {
+          const fAlpha = ((dyingMs - 510) / 140) * 0.52;
+          ctx.fillStyle = `rgba(255, 235, 238, ${fAlpha.toFixed(2)})`;
+          ctx.fillRect(-cellW, -cellH, W + cellW * 2, H + cellH * 2);
+        }
       }
 
       ctx.restore();

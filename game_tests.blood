@@ -463,13 +463,13 @@ test "tip engine consumes a tip and refills with proportional cost" {
     assert g.score == 400 - cost
 }
 
-test "wasm exports expose dynamic grids, proportional costs, speed bonus, and snapshot v5" {
+test "wasm exports expose dynamic grids, proportional costs, speed bonus, and snapshot v6" {
     let h = game_new(2026)
     assert h != 0
     let buf: Vec<i32> = Vec.filled(2048, 0)
     let written = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
-    assert written >= 43 + 165 * 2
-    assert buf[0] == 5
+    assert written >= 46 + 165 * 2
+    assert buf[0] == 6
     assert buf[1] == 11
     assert buf[2] == 15
     assert buf[8] == 5
@@ -478,9 +478,10 @@ test "wasm exports expose dynamic grids, proportional costs, speed bonus, and sn
     assert buf[34] == TIP_COST_MIN
     assert buf[35] == RETRY_COST_MIN
     assert buf[40] == DIFF_EASY
+    assert buf[43] == 0
     assert game_set_difficulty(h, DIFF_HELL, 9999) == 1
     let w_hell = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
-    assert w_hell >= 43 + 315 * 2
+    assert w_hell >= 46 + 315 * 2
     assert buf[1] == 15
     assert buf[2] == 21
     assert buf[40] == DIFF_HELL
@@ -489,4 +490,42 @@ test "wasm exports expose dynamic grids, proportional costs, speed bonus, and sn
     assert buf[33] == 2
     assert buf[36] >= 0
     assert game_free(h) == 1
+}
+
+test "input buffer expires after TTL and death scene transitions cleanly" {
+    let g = Game.new(77)
+    g.invuln_ms = 0
+    g.is_moving = true
+    g.swipe(1)
+    assert g.queued_dir == 1
+    assert g.queued_ttl_ms == INPUT_BUFFER_MS
+    // Stepping past INPUT_BUFFER_MS clears stale buffered swipe
+    g.is_moving = false
+    for _ in 0..4 {
+        g.step(40)
+    }
+    assert g.queued_dir == -1
+    assert g.queued_ttl_ms == 0
+
+    // Non-fatal hit enters STATUS_DYING then respawns at start
+    g.hearts = 2
+    g.dying_ms = DEATH_SCENE_MS
+    g.dying_fatal = false
+    g.status = STATUS_DYING
+    for _ in 0..16 {
+        g.step(45)
+    }
+    assert g.status == STATUS_PLAYING
+    assert g.dying_ms == 0
+
+    // Fatal hit enters STATUS_DYING then transitions to STATUS_GAME_OVER
+    g.hearts = 0
+    g.dying_ms = DEATH_SCENE_MS
+    g.dying_fatal = true
+    g.status = STATUS_DYING
+    for _ in 0..16 {
+        g.step(45)
+    }
+    assert g.status == STATUS_GAME_OVER
+    assert g.dying_ms == 0
 }

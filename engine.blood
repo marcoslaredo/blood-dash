@@ -3,6 +3,7 @@ namespace blood_dash
 pub const STATUS_PLAYING: i32 = 0
 pub const STATUS_STAGE_CLEAR: i32 = 1
 pub const STATUS_GAME_OVER: i32 = 2
+pub const STATUS_DYING: i32 = 3
 
 pub const SFX_DASH: i32 = 1
 pub const SFX_WALL: i32 = 2
@@ -31,6 +32,8 @@ pub const MAX_TIPS: i32 = 5
 pub const TIP_COST_MIN: i32 = 250
 pub const RETRY_COST_MIN: i32 = 250
 pub const REVIVE_COST_MIN: i32 = 400
+pub const INPUT_BUFFER_MS: i32 = 140
+pub const DEATH_SCENE_MS: i32 = 650
 
 const PULSE_PERIOD_MS: i32 = 3200
 const COMBO_WINDOW_MS: i32 = 2600
@@ -87,11 +90,17 @@ pub struct Game {
     pub cell_y: i32
     pub move_dir: i32
     pub queued_dir: i32
+    pub queued_ttl_ms: i32
     pub is_moving: bool
     pub squash_ms: i32
     pub squash_dir: i32
     pub invuln_ms: i32
     pub shake_ms: i32
+    pub hit_stop_ms: i32
+    pub dying_ms: i32
+    pub dying_fatal: bool
+    pub killer_x_milli: i32
+    pub killer_y_milli: i32
     pub warp_cooldown_ms: i32
     pub time_ms: i32
     pub clear_timer_ms: i32
@@ -136,11 +145,17 @@ pub fn Game.new(seed: u64) -> Game {
         cell_y: sy
         move_dir: -1
         queued_dir: -1
+        queued_ttl_ms: 0
         is_moving: false
         squash_ms: 0
         squash_dir: 0
         invuln_ms: 400
         shake_ms: 0
+        hit_stop_ms: 0
+        dying_ms: 0
+        dying_fatal: false
+        killer_x_milli: sx * 1000
+        killer_y_milli: sy * 1000
         warp_cooldown_ms: 0
         time_ms: 0
         clear_timer_ms: 0
@@ -223,9 +238,15 @@ priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     g.cell_y = sy
     g.move_dir = -1
     g.queued_dir = -1
+    g.queued_ttl_ms = 0
     g.is_moving = false
     g.squash_ms = 0
     g.invuln_ms = 550
+    g.hit_stop_ms = 0
+    g.dying_ms = 0
+    g.dying_fatal = false
+    g.killer_x_milli = sx * 1000
+    g.killer_y_milli = sy * 1000
     g.warp_cooldown_ms = 0
     g.time_ms = 0
     g.clear_timer_ms = 0
@@ -247,7 +268,7 @@ pub fn Game.set_difficulty(mut g: Game, diff: i32, new_seed: u64) {
 /// Paid retry/continue on the EXACT SAME stage where the player failed (or is currently playing).
 /// Deducts `current_retry_cost()` (`20%` mid-stage / `35%` Game Over revive, with floors `250`/`400`).
 pub fn Game.retry_same_stage(mut g: Game) -> bool {
-    if g.status == STATUS_STAGE_CLEAR { return false }
+    if g.status == STATUS_STAGE_CLEAR || g.status == STATUS_DYING { return false }
     let cost = g.current_retry_cost()
     if g.score < cost { return false }
     g.score -= cost
@@ -444,6 +465,8 @@ priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     }
     g.move_dir = dir
     g.is_moving = true
+    g.squash_ms = 90
+    g.squash_dir = dir + 4
     g.moves += 1
     g.clear_hint()
     g.sfx_flags = g.sfx_flags | SFX_DASH
@@ -456,22 +479,58 @@ pub fn Game.swipe(mut g: Game, dir: i32) {
         g.advance_next_stage()
         return
     }
-    if g.status == STATUS_GAME_OVER {
+    if g.status != STATUS_PLAYING {
         return
     }
     if g.is_moving {
         g.queued_dir = dir
+        g.queued_ttl_ms = INPUT_BUFFER_MS
     } else {
         let _ = g.try_start_move(dir)
     }
 }
 
-priv fn Game.damage_player(mut g: Game) {
+priv fn Game.finish_death_scene(mut g: Game) {
+    g.dying_ms = 0
+    if g.dying_fatal {
+        g.hearts = 0
+        g.status = STATUS_GAME_OVER
+        return
+    }
+    g.status = STATUS_PLAYING
+    g.invuln_ms = 1100
+    g.cell_x = g.stage.start_x
+    g.cell_y = g.stage.start_y
+    g.player_x_milli = g.cell_x * 1000
+    g.player_y_milli = g.cell_y * 1000
+    g.trail.clear()
+    // Reset nearby Hunters to their spawn point so they never spawn-camp the player
+    for i in 0..g.stage.sentinels.len() {
+        let s = g.stage.sentinels[i]
+        if s.kind == ENEMY_HUNTER {
+            let hx = s.x_milli / 1000
+            let hy = s.y_milli / 1000
+            if manhattan(hx, hy, g.cell_x, g.cell_y) <= 4 {
+                g.stage.sentinels[i] = Sentinel {
+                    x_milli: s.fixed * 1000
+                    y_milli: s.min_pos * 1000
+                    max_pos: s.fixed
+                    aux: s.min_pos
+                    ..s
+                }
+            }
+        }
+    }
+    g.spawn_burst(g.player_x_milli, g.player_y_milli, 10, COLOR_PLAYER)
+}
+
+priv fn Game.damage_player(mut g: Game, kx_milli: i32, ky_milli: i32) {
     if g.invuln_ms > 0 || g.status != STATUS_PLAYING { return }
     if g.has_shield {
         g.has_shield = false
         g.invuln_ms = 950
-        g.shake_ms = 200
+        g.shake_ms = 220
+        g.hit_stop_ms = 40
         g.sfx_flags = g.sfx_flags | SFX_SHIELD
         g.spawn_burst(g.player_x_milli, g.player_y_milli, 18, COLOR_SHIELD)
         return
@@ -480,42 +539,24 @@ priv fn Game.damage_player(mut g: Game) {
     g.hearts -= 1
     g.combo = 1
     g.combo_timer_ms = 0
-    g.shake_ms = 280
+    g.shake_ms = 360
     g.is_moving = false
     g.queued_dir = -1
+    g.queued_ttl_ms = 0
     g.clear_hint()
-    g.spawn_burst(g.player_x_milli, g.player_y_milli, 22, COLOR_HAZARD)
+    g.killer_x_milli = kx_milli
+    g.killer_y_milli = ky_milli
+    g.dying_ms = DEATH_SCENE_MS
+    g.dying_fatal = g.hearts <= 0
+    g.status = STATUS_DYING
+    g.spawn_burst(g.player_x_milli, g.player_y_milli, 24, COLOR_HAZARD)
+    g.spawn_burst(kx_milli, ky_milli, 10, COLOR_HAZARD)
 
-    if g.hearts <= 0 {
+    if g.dying_fatal {
         g.hearts = 0
-        g.status = STATUS_GAME_OVER
         g.sfx_flags = g.sfx_flags | SFX_GAME_OVER
     } else {
         g.sfx_flags = g.sfx_flags | SFX_HURT
-        g.invuln_ms = 1100
-        g.cell_x = g.stage.start_x
-        g.cell_y = g.stage.start_y
-        g.player_x_milli = g.cell_x * 1000
-        g.player_y_milli = g.cell_y * 1000
-        g.trail.clear()
-        // Reset nearby Hunters to their spawn point so they never spawn-camp the player
-        for i in 0..g.stage.sentinels.len() {
-            let s = g.stage.sentinels[i]
-            if s.kind == ENEMY_HUNTER {
-                let hx = s.x_milli / 1000
-                let hy = s.y_milli / 1000
-                if manhattan(hx, hy, g.cell_x, g.cell_y) <= 4 {
-                    g.stage.sentinels[i] = Sentinel {
-                        x_milli: s.fixed * 1000
-                        y_milli: s.min_pos * 1000
-                        max_pos: s.fixed
-                        aux: s.min_pos
-                        ..s
-                    }
-                }
-            }
-        }
-        g.spawn_burst(g.player_x_milli, g.player_y_milli, 10, COLOR_PLAYER)
     }
 }
 
@@ -555,6 +596,8 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         let _ = g.add_score_direct(boosted_core)
         if g.combo < MAX_COMBO { g.combo += 1 }
         g.combo_timer_ms = COMBO_WINDOW_MS
+        g.hit_stop_ms = 32
+        g.shake_ms = if g.shake_ms < 105 { 105 } else { g.shake_ms }
         g.sfx_flags = g.sfx_flags | SFX_CORE
         g.spawn_burst(cx * 1000, cy * 1000, 14, COLOR_CORE)
         if g.cores_collected >= g.stage.cores_total && !g.portal_open {
@@ -574,13 +617,13 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     if tile == TILE_SPIKE {
         g.player_x_milli = cx * 1000
         g.player_y_milli = cy * 1000
-        g.damage_player()
+        g.damage_player(cx * 1000, cy * 1000)
         return true
     }
     if tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
         g.player_x_milli = cx * 1000
         g.player_y_milli = cy * 1000
-        g.damage_player()
+        g.damage_player(cx * 1000, cy * 1000)
         return true
     }
     if tile == TILE_PORTAL && g.portal_open {
@@ -588,6 +631,7 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.player_y_milli = cy * 1000
         g.is_moving = false
         g.queued_dir = -1
+        g.queued_ttl_ms = 0
         g.clear_hint()
         let par_cap = g.stage.par_moves + 6
         let eff_bonus = if g.moves <= g.stage.par_moves {
@@ -655,9 +699,9 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
             g.player_x_milli = g.cell_x * 1000
             g.player_y_milli = g.cell_y * 1000
             g.is_moving = false
-            g.squash_ms = 160
+            g.squash_ms = 175
             g.squash_dir = g.move_dir
-            g.shake_ms = if g.shake_ms < 75 { 75 } else { g.shake_ms }
+            g.shake_ms = if g.shake_ms < 90 { 90 } else { g.shake_ms }
             g.sfx_flags = g.sfx_flags | SFX_WALL
             g.spawn_burst(
                 g.player_x_milli + dx * 350,
@@ -668,6 +712,7 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
             if g.queued_dir >= 0 {
                 let q = g.queued_dir
                 g.queued_dir = -1
+                g.queued_ttl_ms = 0
                 let _ = g.try_start_move(q)
             }
             break
@@ -831,7 +876,7 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
             let dx = g.player_x_milli - nx
             let dy = g.player_y_milli - ny
             if dx * dx + dy * dy < 510 * 510 {
-                g.damage_player()
+                g.damage_player(nx, ny)
             }
         }
     }
@@ -899,18 +944,49 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     }
     if dt == 0 { return }
 
-    g.time_ms += dt
-    if g.squash_ms > 0 { g.squash_ms = if g.squash_ms > dt { g.squash_ms - dt } else { 0 } }
-    if g.invuln_ms > 0 { g.invuln_ms = if g.invuln_ms > dt { g.invuln_ms - dt } else { 0 } }
     if g.shake_ms > 0 { g.shake_ms = if g.shake_ms > dt { g.shake_ms - dt } else { 0 } }
+    if g.squash_ms > 0 { g.squash_ms = if g.squash_ms > dt { g.squash_ms - dt } else { 0 } }
+
+    if g.status == STATUS_DYING {
+        if g.dying_ms > dt {
+            g.dying_ms -= dt
+            // First 150ms: crisp impact freeze; remaining 500ms: 25% slow-motion
+            if g.dying_ms <= DEATH_SCENE_MS - 150 {
+                let slow_dt = if dt >= 4 { dt / 4 } else { 1 }
+                g.step_sentinels(slow_dt)
+                g.step_fx(slow_dt)
+            }
+        } else {
+            g.finish_death_scene()
+        }
+        return
+    }
+
+    if g.hit_stop_ms > 0 {
+        g.hit_stop_ms = if g.hit_stop_ms > dt { g.hit_stop_ms - dt } else { 0 }
+        return
+    }
+
+    g.time_ms += dt
+    if g.invuln_ms > 0 { g.invuln_ms = if g.invuln_ms > dt { g.invuln_ms - dt } else { 0 } }
     if g.warp_cooldown_ms > 0 { g.warp_cooldown_ms = if g.warp_cooldown_ms > dt { g.warp_cooldown_ms - dt } else { 0 } }
+    if g.queued_ttl_ms > 0 {
+        g.queued_ttl_ms = if g.queued_ttl_ms > dt { g.queued_ttl_ms - dt } else { 0 }
+        if g.queued_ttl_ms == 0 { g.queued_dir = -1 }
+    }
     if g.hint_timer_ms > 0 {
         g.hint_timer_ms = if g.hint_timer_ms > dt { g.hint_timer_ms - dt } else { 0 }
         if g.hint_timer_ms == 0 { g.hint_dir = -1 }
     }
     if g.combo_timer_ms > 0 {
         g.combo_timer_ms = if g.combo_timer_ms > dt { g.combo_timer_ms - dt } else { 0 }
-        if g.combo_timer_ms == 0 { g.combo = 1 }
+        if g.combo_timer_ms == 0 {
+            if g.combo >= 4 {
+                g.hit_stop_ms = 24
+                g.shake_ms = if g.shake_ms < 80 { 80 } else { g.shake_ms }
+            }
+            g.combo = 1
+        }
     }
 
     if g.status == STATUS_STAGE_CLEAR {
@@ -934,7 +1010,7 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     if g.status == STATUS_PLAYING && !g.is_moving {
         let cur_tile = g.stage.tiles[cell_idx(g.stage.width, g.cell_x, g.cell_y)]
         if cur_tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
-            g.damage_player()
+            g.damage_player(g.cell_x * 1000, g.cell_y * 1000)
         }
     }
 
@@ -942,15 +1018,15 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     g.step_fx(dt)
 }
 
-/// Packs the complete game render snapshot (v5: dynamic grid, proportional costs, speed bonus, facing dir).
+/// Packs the complete game render snapshot (v6: dynamic grid, proportional costs, speed bonus, death scene spotlight).
 pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     let gw = g.stage.width
     let gh = g.stage.height
     let cells = (gw * gh).to_u64()
-    let min_cap: u64 = 43 + cells + cells + 16
+    let min_cap: u64 = 46 + cells + cells + 16
     if out.len() < min_cap { return 0 }
 
-    out[0] = 5
+    out[0] = 6
     out[1] = gw
     out[2] = gh
     out[3] = g.status
@@ -993,9 +1069,12 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[40] = g.difficulty
     out[41] = g.last_speed_bonus
     out[42] = g.last_clear_ms
+    out[43] = g.dying_ms
+    out[44] = g.killer_x_milli
+    out[45] = g.killer_y_milli
     g.sfx_flags = 0
 
-    let pos: u64 = 43
+    let pos: u64 = 46
     for i in 0..cells {
         out[pos] = g.stage.tiles[i]
         pos += 1
