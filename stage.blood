@@ -145,6 +145,7 @@ pub struct SolutionFootprint {
     pub stops: Vec<bool>
     pub cells: Vec<bool>
     pub solved: bool
+    pub total_steps: i32
 }
 
 priv fn find_tile(tiles: Vec<i32>, target: i32) -> i32 {
@@ -577,6 +578,107 @@ pub fn solve_portal_free_scc(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32
 }
 
 /// Live BFS Tip Engine: finds the exact shortest safe swipe sequence to collect all remaining
+/// Exact nearest-core BFS fallback used when > 5 cores remain (e.g. Hell with 8 crystals).
+/// Since all cores lie in the portal-free SCC with zero dead-end traps, a shortest-path slide
+/// sequence to the nearest uncollected crystal is guaranteed to exist in O(cells) time.
+priv fn solve_nearest_core_hint(
+    tiles: Vec<i32>,
+    items: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    cx_start: i32,
+    cy_start: i32,
+    core_count: i32
+) -> HintResult {
+    let cells = (gw * gh).to_u64()
+    let no_hint = HintResult { dir: -1, target_x: cx_start, target_y: cy_start, steps_left: -1 }
+    let start_i = cell_idx(gw, cx_start, cy_start)
+    if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+        return no_hint
+    }
+    let warp_a = find_tile(tiles, TILE_WARP_A)
+    let warp_b = find_tile(tiles, TILE_WARP_B)
+    let dist: Vec<i32> = Vec.filled(cells, -1)
+    let first_dir: Vec<i32> = Vec.filled(cells, -1)
+    let first_target: Vec<i32> = Vec.filled(cells, -1)
+    dist[start_i] = 0
+    let queue: Vec<u64> = []
+    queue.push(start_i)
+    let head: u64 = 0
+    while head < queue.len() {
+        let cur = queue[head]
+        head += 1
+        let d_cur = dist[cur]
+        let cx = idx_x(gw, cur)
+        let cy = idx_y(gw, cur)
+        for d in 0..4 {
+            let dir = d.to_i32()
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = cx
+            let y = cy
+            let moved = false
+            let deadly = false
+            let hit_core = false
+            let stop_visual_x = cx
+            let stop_visual_y = cy
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                if t == TILE_SPIKE {
+                    deadly = true
+                    break
+                }
+                x = nx
+                y = ny
+                stop_visual_x = nx
+                stop_visual_y = ny
+                moved = true
+                if items[ni] == ITEM_CORE { hit_core = true }
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    let wi = warp_b.to_u64()
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    if items[wi] == ITEM_CORE { hit_core = true }
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    let wi = warp_a.to_u64()
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    if items[wi] == ITEM_CORE { hit_core = true }
+                    break
+                }
+            }
+            if !deadly && moved {
+                let f_dir = if d_cur == 0 { dir } else { first_dir[cur] }
+                let f_tgt = if d_cur == 0 { cell_idx(gw, stop_visual_x, stop_visual_y).to_i32() } else { first_target[cur] }
+                if hit_core {
+                    let ti = f_tgt.to_u64()
+                    return HintResult {
+                        dir: f_dir
+                        target_x: idx_x(gw, ti)
+                        target_y: idx_y(gw, ti)
+                        steps_left: d_cur + core_count
+                    }
+                }
+                let end_cell = cell_idx(gw, x, y)
+                if dist[end_cell] < 0 {
+                    dist[end_cell] = d_cur + 1
+                    first_dir[end_cell] = f_dir
+                    first_target[end_cell] = f_tgt
+                    queue.push(end_cell)
+                }
+            }
+        }
+    }
+    no_hint
+}
+
 /// Energy Cores and reach the Exit Portal.
 pub fn solve_next_hint(
     tiles: Vec<i32>,
@@ -591,11 +693,23 @@ pub fn solve_next_hint(
 ) -> HintResult {
     let cells = (gw * gh).to_u64()
     let no_hint = HintResult { dir: -1, target_x: cx_start, target_y: cy_start, steps_left: -1 }
+    let total_cores: i32 = 0
+    if !portal_open {
+        for i in 0..cells {
+            if items[i] == ITEM_CORE {
+                total_cores += 1
+            }
+        }
+    }
+    if total_cores > 5 {
+        return solve_nearest_core_hint(tiles, items, gw, gh, cx_start, cy_start, total_cores)
+    }
+
     let core_bit: Vec<i32> = Vec.filled(cells, 0)
     let core_count: i32 = 0
     if !portal_open {
         for i in 0..cells {
-            if items[i] == ITEM_CORE && core_count < 4 {
+            if items[i] == ITEM_CORE && core_count < 5 {
                 core_bit[i] = 1 << core_count
                 core_count += 1
             }
@@ -713,7 +827,8 @@ pub fn solve_next_hint(
     no_hint
 }
 
-/// Exact state-space BFS proving a full non-softlocking tour exists from Start -> all Cores -> Portal.
+/// Exact state-space BFS (<= 5 cores) or verified sequential-BFS tour (> 5 cores)
+/// proving a full non-softlocking tour exists from Start -> all Cores -> Portal.
 pub fn solve_full_stage_par(
     tiles: Vec<i32>,
     items: Vec<i32>,
@@ -724,8 +839,17 @@ pub fn solve_full_stage_par(
     px: i32,
     py: i32
 ) -> i32 {
-    let h = solve_next_hint(tiles, items, gw, gh, sx, sy, px, py, false)
-    h.steps_left
+    let cells = (gw * gh).to_u64()
+    let total_cores: i32 = 0
+    for i in 0..cells {
+        if items[i] == ITEM_CORE { total_cores += 1 }
+    }
+    if total_cores <= 5 {
+        let h = solve_next_hint(tiles, items, gw, gh, sx, sy, px, py, false)
+        return h.steps_left
+    }
+    let fp = trace_solution_footprint(tiles, items, gw, gh, sx, sy, px, py)
+    if fp.solved { fp.total_steps } else { -1 }
 }
 
 /// Traces the exact optimal solution route from Start -> all Cores -> Portal so enemy & pulse-spike
@@ -759,12 +883,14 @@ pub fn trace_solution_footprint(
     let cx = sx
     let cy = sy
     let solved = false
+    let total_steps: i32 = 0
     stops[cell_idx(gw, cx, cy)] = true
     cells[cell_idx(gw, cx, cy)] = true
 
-    for _ in 0..24 {
+    for _ in 0..48 {
         let h = solve_next_hint(tiles, sim_items, gw, gh, cx, cy, px, py, cores_rem <= 0)
         if h.dir < 0 { break }
+        total_steps += 1
         let dx = dir_dx(h.dir)
         let dy = dir_dy(h.dir)
         if dx != 0 {
@@ -826,6 +952,7 @@ pub fn trace_solution_footprint(
         stops: move stops
         cells: move cells
         solved
+        total_steps
     }
 }
 
@@ -1695,11 +1822,11 @@ priv fn populate_objectives(
 
     let core_target: i32 = match difficulty {
         0 => 2
-        1 => if stage_num <= 2 { 2 } else { 3 }
-        2 => if stage_num <= 2 { 3 } else { 4 }
-        _ => 4
+        1 => 3
+        2 => 5
+        _ => 8
     }
-    let max_core_td = 4 + difficulty
+    let max_core_td = 6 + difficulty * 2
     let chosen_cores: Vec<u64> = []
     for _ in 0..core_target.to_u64() {
         let best_c: u64 = 0
@@ -1725,6 +1852,24 @@ priv fn populate_objectives(
             if sc > best_c_score {
                 best_c_score = sc
                 best_c = i
+            }
+        }
+        if best_c_score < 0 {
+            for i in 0..cells {
+                if i == start_i || i == best_portal { continue }
+                if tiles[i] != TILE_EMPTY || items[i] != ITEM_NONE || !scc_touch[i] { continue }
+                let cx = idx_x(gw, i)
+                let cy = idx_y(gw, i)
+                let min_d = manhattan(cx, cy, sx, sy)
+                for k in 0..chosen_cores.len() {
+                    let ci = chosen_cores[k]
+                    let d = manhattan(cx, cy, idx_x(gw, ci), idx_y(gw, ci))
+                    if d < min_d { min_d = d }
+                }
+                if min_d > best_c_score {
+                    best_c_score = min_d
+                    best_c = i
+                }
             }
         }
         if best_c_score >= 0 {
@@ -1875,14 +2020,20 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
     let min_par: i32 = match diff {
         0 => 3
         1 => if safe_stage <= 2 { 4 } else { 5 }
-        2 => if safe_stage <= 2 { 5 } else { 6 }
-        _ => if safe_stage <= 2 { 6 } else { 7 }
+        2 => if safe_stage <= 2 { 6 } else { 7 }
+        _ => if safe_stage <= 2 { 8 } else { 9 }
     }
     let max_par: i32 = match diff {
         0 => 6
-        1 => if safe_stage <= 2 { 7 } else { 8 }
-        2 => if safe_stage <= 2 { 9 } else { 10 }
-        _ => 12
+        1 => if safe_stage <= 2 { 8 } else { 9 }
+        2 => if safe_stage <= 2 { 12 } else { 13 }
+        _ => 22
+    }
+    let req_cores: i32 = match diff {
+        0 => 2
+        1 => 3
+        2 => 5
+        _ => 8
     }
     let min_gems_req: i32 = match diff {
         0 => 8
@@ -1952,7 +2103,7 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
             for i in 0..cells {
                 if st.items[i] == ITEM_GEM { gem_count += 1 }
             }
-            if st.cores_total >= 2 && gem_count >= min_gems_req {
+            if st.cores_total >= req_cores && gem_count >= min_gems_req {
                 let par = solve_full_stage_par(
                     st.tiles,
                     st.items,
@@ -1966,7 +2117,7 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
                 if par >= min_par && par <= max_par {
                     return StageData { par_moves: par, ..st }
                 }
-                if par >= 3 && par <= 18 {
+                if par >= 3 && par <= 28 {
                     let err = if par < min_par { min_par - par } else { par - max_par }
                     if err < best_err {
                         best_err = err

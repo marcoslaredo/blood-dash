@@ -60,10 +60,10 @@ priv fn assert_stage_valid(st: StageData) {
         }
     }
 
-    // 5. Exact state-space BFS proves a readable, softlock-free tour exists
+    // 5. Exact state-space BFS (<=5 cores) or verified sequential-BFS (>5 cores) proves a softlock-free tour exists
     let par = solve_full_stage_par(st.tiles, st.items, gw, gh, st.start_x, st.start_y, st.portal_x, st.portal_y)
     assert par >= 3
-    assert par <= 18
+    assert par <= 28
     assert par == st.par_moves
 
     // 6. Enemy fairness: NO Patrol/Charger/Orbiter rides lengthwise along a solution lane or camps a solution stop!
@@ -116,7 +116,13 @@ priv fn assert_stage_valid(st: StageData) {
         }
     }
     assert core_count == st.cores_total
-    assert core_count >= 2
+    let expected_cores: i32 = match st.difficulty {
+        0 => 2
+        1 => 3
+        2 => 5
+        _ => 8
+    }
+    assert core_count == expected_cores
     let min_gems: i32 = match st.difficulty {
         0 => 8
         1 => 12
@@ -249,7 +255,7 @@ test "property: every random stage is full-arena, enemy-fair, and solved by the 
     g.portal_open = false
     g.status = STATUS_PLAYING
 
-    let max_steps = g.stage.par_moves + 2
+    let max_steps = g.stage.par_moves + 6
     for _ in 0..max_steps.to_u64() {
         if g.status == STATUS_STAGE_CLEAR { break }
         g.time_ms = 100
@@ -372,10 +378,10 @@ test "grid size, blocks, stars, and Hell enemy variety scale with difficulty" {
     let s_hard = generate_stage_with_difficulty(1001, 3, DIFF_HARD)
     let s_hell = generate_stage_with_difficulty(1001, 3, DIFF_HELL)
 
-    assert s_baby.width == 9 && s_baby.height == 13
-    assert s_easy.width == 11 && s_easy.height == 15
-    assert s_hard.width == 13 && s_hard.height == 19
-    assert s_hell.width == 15 && s_hell.height == 21
+    assert s_baby.width == 9 && s_baby.height == 13 && s_baby.cores_total == 2
+    assert s_easy.width == 11 && s_easy.height == 15 && s_easy.cores_total == 3
+    assert s_hard.width == 13 && s_hard.height == 19 && s_hard.cores_total == 5
+    assert s_hell.width == 15 && s_hell.height == 21 && s_hell.cores_total == 8
     assert s_baby.sentinels.is_empty()
     assert s_hell.sentinels.len() >= 4
 

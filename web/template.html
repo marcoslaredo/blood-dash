@@ -611,11 +611,13 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    /* Compact 4-Level Difficulty Bar (Baby / Easy / Hard / Hell) */
+    /* Compact 4-Level Difficulty + Daily Run Bar */
     .diff-bar {
       flex-shrink: 0;
+      width: 100%;
+      max-width: 480px;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, 1fr) 1.2fr;
       gap: 4px;
       padding: 3px;
       border-radius: 12px;
@@ -625,23 +627,220 @@
       -webkit-backdrop-filter: blur(14px);
     }
     .diff-btn {
-      padding: 4px 4px;
+      padding: 4px 3px;
       border: 1px solid transparent;
       border-radius: 8px;
       background: transparent;
       color: var(--fg-muted);
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       cursor: pointer;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .diff-btn:active { transform: scale(0.96); }
     .diff-btn.active[data-diff="0"] { background: rgba(16, 185, 129, 0.22); border-color: rgba(16, 185, 129, 0.55); color: #10b981; }
     .diff-btn.active[data-diff="1"] { background: rgba(14, 165, 233, 0.22); border-color: rgba(14, 165, 233, 0.55); color: #0ea5e9; }
     .diff-btn.active[data-diff="2"] { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #d97706; }
     .diff-btn.active[data-diff="3"] { background: rgba(225, 29, 72, 0.22); border-color: rgba(225, 29, 72, 0.55); color: #e11d48; }
+    .diff-btn.daily-btn { color: var(--gold-text); opacity: 0.85; }
+    .diff-btn.daily-btn.active { background: var(--gold-bg); border-color: var(--gold-border); color: var(--gold-text); opacity: 1; }
+
+    /* Live Rival & Fever Micro-Strip inside HUD */
+    .hud-micro {
+      padding-top: 3px;
+      border-top: 1px solid var(--glass-divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.5px;
+      min-height: 16px;
+    }
+    .rival-text {
+      color: var(--fg-muted);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .rival-text strong { color: var(--gold-text); font-weight: 800; }
+    .fever-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .fever-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #f59e0b;
+    }
+    .fever-tag.super { color: #fb7185; }
+    .fever-track {
+      width: 56px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      overflow: hidden;
+    }
+    .fever-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: width 0.08s linear;
+    }
+    .fever-fill.super { background: linear-gradient(90deg, #f97316, #fb7185, #fde047); }
+    .badge-combo.fever {
+      background: rgba(245, 158, 11, 0.28);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.72);
+    }
+    .badge-combo.super-fever {
+      background: rgba(244, 63, 94, 0.28);
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.75);
+    }
+
+    /* Settings & About Modal Controls */
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
+      margin-bottom: 10px;
+    }
+    .seg-btn {
+      padding: 6px 8px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--btn-bg-active);
+      border-color: var(--btn-border);
+      color: var(--fg);
+    }
+    .set-section {
+      margin-bottom: 11px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
+    }
+    .set-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--fg-muted);
+      margin-bottom: 8px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 8px;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg);
+    }
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fg-muted);
+      min-width: 34px;
+      text-align: right;
+    }
+    .vol-slider {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: #0ea5e9;
+      height: 5px;
+      cursor: pointer;
+      touch-action: pan-x;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--glass-divider);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .toggle-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .toggle-pill {
+      min-width: 46px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid var(--btn-border);
+      background: var(--pill-bg);
+      color: var(--fg-muted);
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 8px;
+      flex-shrink: 0;
+    }
+    .toggle-pill.on {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #10b981;
+    }
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .lang-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--fg-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(14, 165, 233, 0.60);
+      color: #0ea5e9;
+    }
+    .about-kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--glass-divider);
+      font-size: 12px;
+    }
+    .about-kv:last-child { border-bottom: 0; }
+    .about-k { color: var(--fg-muted); font-weight: 600; flex-shrink: 0; }
+    .about-v { color: var(--fg); font-weight: 700; text-align: right; }
+
     .score-diff {
       font-size: 9px;
       font-weight: 800;
@@ -684,7 +883,9 @@
           <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Global Top 8 Scoreboard">
             <span>👑</span><span id="bestVal">0</span>
           </button>
-          <button id="btnTheme" type="button" class="theme-btn" aria-label="Toggle Dark or Light Theme" title="Toggle Dark / Light Theme">☀</button>
+          <button id="btnMuteTop" type="button" class="theme-btn" aria-label="Mute or Unmute Audio" title="Mute / Unmute">🔊</button>
+          <button id="btnPause" type="button" class="theme-btn" aria-label="Pause Game" title="Pause">⏸</button>
+          <button id="btnSettings" type="button" class="theme-btn" aria-label="Settings and About" title="Settings">⚙</button>
         </div>
       </div>
 
@@ -693,20 +894,30 @@
           <span id="heartsRow" style="letter-spacing:1px; font-size:13px; line-height:1;" aria-label="Lives"></span>
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
-        <div id="coresBadge" class="cores-pill">◆ 0/2</div>
+        <div id="coresBadge" class="cores-pill">❖ 0/3</div>
         <div style="display:flex; align-items:center; gap:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:var(--fg-muted);">
           <span id="movesPar">0 / PAR 4</span>
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
       </div>
+
+      <!-- Live Rival Tracker & FEVER Gauge -->
+      <div id="hudMicro" class="hud-micro">
+        <div id="rivalText" class="rival-text">👑 Global Top 500</div>
+        <div id="feverWrap" class="fever-wrap is-hidden">
+          <span id="feverTag" class="fever-tag">FEVER ×2</span>
+          <div class="fever-track"><div id="feverFill" class="fever-fill"></div></div>
+        </div>
+      </div>
     </div>
 
-    <!-- 4-Level Difficulty Bar -->
+    <!-- 4-Level Difficulty + Daily Run Bar -->
     <div id="diffBar" class="diff-bar" role="group" aria-label="Difficulty Level">
       <button type="button" class="diff-btn" data-diff="0">Baby</button>
       <button type="button" class="diff-btn active" data-diff="1">Easy</button>
       <button type="button" class="diff-btn" data-diff="2">Hard</button>
       <button type="button" class="diff-btn" data-diff="3">Hell</button>
+      <button id="btnDaily" type="button" class="diff-btn daily-btn">📅 Daily</button>
     </div>
 
     <!-- Maximized Full-Window Game Area -->
@@ -721,7 +932,7 @@
 
         <!-- First-play subtle hint -->
         <div id="swipeHint" style="pointer-events:none; position:absolute; left:10px; right:10px; bottom:12px; display:flex; justify-content:center; transition:opacity 0.3s ease;">
-          <div style="padding:6px 13px; border-radius:999px; background:var(--glass-strong); border:1px solid var(--glass-border); color:var(--fg); font-size:12px; font-weight:600; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+          <div id="swipeHintText" style="padding:6px 13px; border-radius:999px; background:var(--glass-strong); border:1px solid var(--glass-border); color:var(--fg); font-size:12px; font-weight:600; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.2);">
             Swipe anywhere • Stuck? Tap 💡 Tip
           </div>
         </div>
@@ -731,10 +942,27 @@
           <div id="toastText" class="toast-pill"></div>
         </div>
 
+        <!-- Pause Overlay -->
+        <div id="pauseOverlay" class="overlay-box is-hidden" style="background:var(--modal-backdrop); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); z-index:25;">
+          <div style="width:100%; max-width:265px; border-radius:16px; background:var(--glass-strong); border:1px solid var(--glass-border); padding:16px; text-align:center; color:var(--fg); box-shadow:0 18px 42px rgba(0,0,0,0.38);">
+            <div id="pauseTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#0ea5e9; margin-bottom:2px;">Paused</div>
+            <div id="pauseTitle" style="font-size:20px; font-weight:800; margin-bottom:4px;">Game Paused</div>
+            <div id="pauseStats" style="font-size:12px; color:var(--fg-muted); font-family:monospace; margin-bottom:12px;">Easy • Stage 1 • 0 pts</div>
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <button id="btnResume" type="button" class="primary-btn" style="background:#10b981; color:#052e16;">▶ Resume</button>
+              <button id="btnPauseRetry" type="button" class="secondary-btn">↺ Retry Stage</button>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                <button id="btnPauseSettings" type="button" class="secondary-btn">⚙ Settings</button>
+                <button id="btnPauseNewRun" type="button" class="secondary-btn">🎲 New Game</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Stage Clear Overlay -->
         <div id="clearOverlay" class="overlay-box is-hidden" style="background:var(--modal-backdrop);">
           <div style="width:100%; max-width:255px; border-radius:16px; background:var(--glass-strong); border:1px solid rgba(16,185,129,0.5); padding:16px; text-align:center; color:var(--fg); box-shadow:0 16px 36px rgba(0,0,0,0.3);">
-            <div style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#10b981; margin-bottom:4px;">Portal Reached</div>
+            <div id="clearTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#10b981; margin-bottom:4px;">Altar Reached</div>
             <div id="clearTitle" style="font-size:20px; font-weight:800; margin-bottom:4px;">Stage 1 Clear!</div>
             <div id="clearStats" style="font-size:12px; color:var(--fg-muted); font-family:monospace; margin-bottom:12px;">Moves: 4 • Par: 4</div>
             <button id="btnNextStage" type="button" class="primary-btn" style="background:#10b981; color:#052e16;">
@@ -747,14 +975,14 @@
         <div id="gameOverOverlay" class="overlay-box is-hidden" style="background:var(--modal-backdrop);">
           <div style="width:100%; max-width:296px; max-height:94%; overflow-y:auto; touch-action:pan-y; border-radius:16px; background:var(--glass-strong); border:1px solid var(--glass-border); padding:14px; text-align:center; color:var(--fg); box-shadow:0 18px 42px rgba(0,0,0,0.38);">
             <div id="overTag" style="font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#e11d48; margin-bottom:2px;">Out of Lives</div>
-            <div style="font-size:20px; font-weight:800; margin-bottom:4px;">Game Over</div>
+            <div id="overHeading" style="font-size:20px; font-weight:800; margin-bottom:4px;">Game Over</div>
             <div id="overStats" style="font-size:12px; color:var(--fg-muted); font-family:monospace; margin-bottom:10px; line-height:1.4;">
               <div>Stage 1 • Score 0</div>
             </div>
 
             <!-- Save Score with Nickname Box -->
             <div id="overNickBox" style="text-align:left; margin-bottom:10px; padding:9px; border-radius:11px; background:var(--gold-bg); border:1px solid var(--gold-border);">
-              <div style="font-size:11px; font-weight:700; color:var(--gold-text); margin-bottom:6px;">👑 Save to the global leaderboard</div>
+              <div id="overNickTitle" style="font-size:11px; font-weight:700; color:var(--gold-text); margin-bottom:6px;">👑 Save to the global leaderboard</div>
               <div class="nick-row">
                 <input id="overNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Enter nickname…" class="nick-input" />
                 <button id="btnOverSaveNick" type="button" class="nick-save-btn">Save</button>
@@ -766,8 +994,9 @@
             <div style="display:flex; flex-direction:column; gap:7px;">
               <button id="btnContinuePaid" type="button" class="continue-btn">
                 <span id="continueMainText">↺ Continue Stage 1</span>
-                <span id="continueCostPill" class="continue-cost-pill">-100 pts</span>
+                <span id="continueCostPill" class="continue-cost-pill">-400 pts</span>
               </button>
+              <button id="btnShareResult" type="button" class="secondary-btn" style="border-color:var(--gold-border); color:var(--gold-text);">📤 Share Score</button>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                 <button id="btnOverViewBoard" type="button" class="secondary-btn">👑 Top 8</button>
                 <button id="btnNewRunOver" type="button" class="secondary-btn">New Game</button>
@@ -778,7 +1007,7 @@
 
         <!-- Loading / Error Overlay -->
         <div id="loadOverlay" class="overlay-box" style="background:var(--bg-base); flex-direction:column; color:var(--fg); text-align:center;">
-          <div style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
+          <div id="loadTitle" style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
           <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#e11d48; font-family:monospace; word-break:break-word;"></div>
         </div>
       </div>
@@ -794,13 +1023,13 @@
       <button data-dir="1" type="button" aria-label="Swipe Right" class="dpad-btn">▶</button>
     </div>
 
-    <!-- Sleek Bottom Action Bar -->
-    <div class="action-bar">
+    <!-- Sleek Bottom Action Bar (can be hidden in Settings for minimalist swipe mode) -->
+    <div id="actionBar" class="action-bar">
       <button id="btnTip" type="button" class="action-btn tip-ready"><span>💡</span><span id="tipBtnLabel">Tip 3</span></button>
-      <button id="btnRetry" type="button" class="action-btn"><span>↺</span><span id="retryBtnLabel">100p</span></button>
-      <button id="btnScores" type="button" class="action-btn"><span>👑</span><span>Top 8</span></button>
+      <button id="btnRetry" type="button" class="action-btn"><span>↺</span><span id="retryBtnLabel">250p</span></button>
+      <button id="btnScores" type="button" class="action-btn"><span>👑</span><span id="scoresBtnLabel">Top 8</span></button>
       <button id="btnSound" type="button" class="action-btn"><span id="soundIcon">🔊</span></button>
-      <button id="btnPadToggle" type="button" class="action-btn"><span>✚</span><span>Pad</span></button>
+      <button id="btnPadToggle" type="button" class="action-btn"><span>✚</span><span id="padBtnLabel">Pad</span></button>
     </div>
   </div>
 
@@ -828,9 +1057,9 @@
 
       <!-- Tip Refill Bar -->
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:10px; background:var(--tip-bg); border:1px solid var(--tip-border); margin-bottom:6px; font-size:12px;">
-        <span>💡 Tips: <strong id="modalTipsVal">3/5</strong></span>
+        <span>💡 <span id="modalTipsPrefix">Tips</span>: <strong id="modalTipsVal">3/5</strong></span>
         <button id="btnModalBuyTip" type="button" style="padding:5px 10px; border-radius:8px; border:1px solid var(--gold-border); background:var(--gold-bg); color:var(--gold-text); font-weight:700; font-size:11px; cursor:pointer;">
-          +1 Tip (-150 pts)
+          +1 Tip (-250 pts)
         </button>
       </div>
 
@@ -844,13 +1073,121 @@
     </div>
   </div>
 
+  <!-- Settings & About Modal -->
+  <div id="settingsModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Settings and About">
+    <div class="modal-card">
+      <div class="hud-row" style="margin-bottom:8px;">
+        <div style="display:flex; align-items:center; gap:7px;">
+          <span style="font-size:18px; line-height:1;">⚙</span>
+          <div id="settingsHeading" style="font-size:16px; font-weight:800; line-height:1.1;">Settings</div>
+        </div>
+        <button id="btnCloseSettingsX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
+      </div>
+
+      <div class="seg-tabs" role="tablist">
+        <button id="tabBtnSettings" type="button" class="seg-btn active" role="tab">⚙ Settings</button>
+        <button id="tabBtnAbout" type="button" class="seg-btn" role="tab">ℹ About</button>
+      </div>
+
+      <!-- TAB 1: SETTINGS -->
+      <div id="settingsTabBody">
+        <!-- Multi-Layer Audio Mixer -->
+        <div class="set-section">
+          <div id="setAudioTitle" class="set-title">Audio Mixer</div>
+          <div class="slider-row">
+            <label for="volMaster" id="lblVolMaster" class="slider-label">🔊 Master Volume</label>
+            <span id="valVolMaster" class="slider-val">85%</span>
+            <input id="volMaster" type="range" min="0" max="100" value="85" class="vol-slider" />
+          </div>
+          <div class="slider-row">
+            <label for="volMusic" id="lblVolMusic" class="slider-label">🎵 Background Music</label>
+            <span id="valVolMusic" class="slider-val">55%</span>
+            <input id="volMusic" type="range" min="0" max="100" value="55" class="vol-slider" />
+          </div>
+          <div class="slider-row">
+            <label for="volSfx" id="lblVolSfx" class="slider-label">⚡ Gameplay SFX</label>
+            <span id="valVolSfx" class="slider-val">90%</span>
+            <input id="volSfx" type="range" min="0" max="100" value="90" class="vol-slider" />
+          </div>
+          <div class="slider-row">
+            <label for="volUi" id="lblVolUi" class="slider-label">🔔 UI &amp; Altar Alerts</label>
+            <span id="valVolUi" class="slider-val">80%</span>
+            <input id="volUi" type="range" min="0" max="100" value="80" class="vol-slider" />
+          </div>
+          <div class="toggle-row" style="margin-top:6px;">
+            <span id="lblMuteAll">🔇 Mute All Audio</span>
+            <button id="togMuteAll" type="button" class="toggle-pill">OFF</button>
+          </div>
+          <div class="toggle-row">
+            <span id="lblHaptics">📳 Vibration / Haptics</span>
+            <button id="togHaptics" type="button" class="toggle-pill on">ON</button>
+          </div>
+        </div>
+
+        <!-- Controls & Display -->
+        <div class="set-section">
+          <div id="setControlsTitle" class="set-title">Controls &amp; Display</div>
+          <div class="toggle-row">
+            <span id="lblShowDpad">✚ On-Screen D-Pad</span>
+            <button id="togShowDpad" type="button" class="toggle-pill">OFF</button>
+          </div>
+          <div class="toggle-row">
+            <span id="lblShowActionBar">▬ Bottom Action Bar</span>
+            <button id="togShowActionBar" type="button" class="toggle-pill on">ON</button>
+          </div>
+          <div class="toggle-row">
+            <span id="lblThemeMode">☀ Theme</span>
+            <button id="togThemeMode" type="button" class="toggle-pill on">Dark</button>
+          </div>
+        </div>
+
+        <!-- Language Selector -->
+        <div class="set-section" style="margin-bottom:8px;">
+          <div id="setLangTitle" class="set-title">Language</div>
+          <div class="lang-grid">
+            <button type="button" class="lang-btn" data-lang="pt">🇧🇷 PT-BR</button>
+            <button type="button" class="lang-btn" data-lang="en">🇺🇸 EN</button>
+            <button type="button" class="lang-btn" data-lang="es">🇪🇸 ES</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ABOUT -->
+      <div id="aboutTabBody" class="is-hidden">
+        <div class="set-section" style="text-align:center;">
+          <div style="font-size:26px; margin-bottom:2px;">❖</div>
+          <div style="font-size:17px; font-weight:900; letter-spacing:0.02em;">Blood Dash</div>
+          <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
+        </div>
+        <div class="set-section">
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.0.0</span></div>
+          <div class="about-kv"><span id="abLblCreators" class="about-k">Creators</span><span class="about-v">Marcos Laredo &amp; Antigravity AI</span></div>
+          <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
+          <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">WASM</span></div>
+          <div class="about-kv"><span id="abLblAudio" class="about-k">Audio</span><span id="abValAudio" class="about-v">Procedural Web Audio (3 layers)</span></div>
+          <div class="about-kv"><span id="abLblCloud" class="about-k">Leaderboards</span><span class="about-v">Cloud Run + Firestore Top 500</span></div>
+        </div>
+        <div class="set-section" style="margin-bottom:8px;">
+          <div id="aboutCredits" style="font-size:11px; color:var(--fg-muted); line-height:1.45;">
+            Built with love using Blood compiled to standalone WebAssembly, procedural HTML5 Canvas graphics, real-time synthesized music &amp; SFX, and open-source photography.
+          </div>
+          <div style="margin-top:7px;">
+            <a href="https://github.com/marcoslaredo/blood-dash" target="_blank" rel="noopener noreferrer" class="auth-fallback-link">github.com/marcoslaredo/blood-dash</a>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnCloseSettings" type="button" class="primary-btn" style="background:#0ea5e9; color:#ffffff;">Done</button>
+    </div>
+  </div>
+
   <!-- Nickname Save Prompt Modal (triggered on full Restart or Difficulty switch when player has unsaved points) -->
   <div id="nickModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Save Score Nickname">
     <div class="modal-card" style="max-width:320px;">
       <div style="display:flex; align-items:center; gap:7px; margin-bottom:6px;">
         <span style="font-size:20px;">👑</span>
         <div>
-          <div style="font-size:16px; font-weight:800; color:var(--gold-text);">Save to Global Board?</div>
+          <div id="nickModalTitle" style="font-size:16px; font-weight:800; color:var(--gold-text);">Save to Global Board?</div>
           <div id="nickModalSub" style="font-size:12px; color:var(--fg-muted); font-family:monospace;">Score: 0 pts • Stage 1</div>
         </div>
       </div>
@@ -900,10 +1237,10 @@
           gem: "#eab308", core: "#f97316", portal: "#14b8a6", hazard: "#ef4444", warp: "#38bdf8"
         },
         light: {
-          boardBg: "rgba(247, 243, 236, 0.90)", grid: "rgba(24, 24, 27, 0.065)",
-          wallFill: "#ddd4c8", wallStroke: "#b8432b", wallInner: "#e8e1d7",
-          player: "#1c1917", playerEye: "#fafaf9", playerGlow: "#c84b31",
-          gem: "#ca8a04", core: "#ea580c", portal: "#0d9488", hazard: "#dc2626", warp: "#0284c7"
+          boardBg: "rgba(247, 243, 236, 0.92)", grid: "rgba(120, 105, 85, 0.08)",
+          wallFill: "#e4dccf", wallStroke: "#c25a3c", wallInner: "#eee8de",
+          player: "#f59e0b", playerEye: "#292524", playerGlow: "#f59e0b",
+          gem: "#eab308", core: "#06b6d4", portal: "#0d9488", hazard: "#dc2626", warp: "#0284c7"
         }
       },
       {
@@ -916,10 +1253,10 @@
           gem: "#f59e0b", core: "#fb923c", portal: "#10b981", hazard: "#f43f5e", warp: "#eab308"
         },
         light: {
-          boardBg: "rgba(242, 246, 249, 0.90)", grid: "rgba(15, 23, 42, 0.065)",
-          wallFill: "#cfdce6", wallStroke: "#256d85", wallInner: "#dde7ef",
-          player: "#0f172a", playerEye: "#f8fafc", playerGlow: "#256d85",
-          gem: "#d97706", core: "#ea580c", portal: "#059669", hazard: "#e11d48", warp: "#b45309"
+          boardBg: "rgba(243, 247, 250, 0.92)", grid: "rgba(71, 95, 118, 0.08)",
+          wallFill: "#d8e3ec", wallStroke: "#2b7a94", wallInner: "#e6eff5",
+          player: "#f59e0b", playerEye: "#1e293b", playerGlow: "#f59e0b",
+          gem: "#eab308", core: "#06b6d4", portal: "#059669", hazard: "#e11d48", warp: "#b45309"
         }
       },
       {
@@ -932,10 +1269,10 @@
           gem: "#eab308", core: "#f46e52", portal: "#38bdf8", hazard: "#f43f5e", warp: "#f59e0b"
         },
         light: {
-          boardBg: "rgba(243, 247, 244, 0.90)", grid: "rgba(20, 40, 32, 0.065)",
-          wallFill: "#cfe0d8", wallStroke: "#1f7a5c", wallInner: "#ddeae3",
-          player: "#14261e", playerEye: "#f7fee7", playerGlow: "#1f7a5c",
-          gem: "#ca8a04", core: "#dc2626", portal: "#0284c7", hazard: "#e11d48", warp: "#b45309"
+          boardBg: "rgba(244, 248, 245, 0.92)", grid: "rgba(60, 100, 82, 0.08)",
+          wallFill: "#d7e6df", wallStroke: "#238364", wallInner: "#e5f0eb",
+          player: "#f59e0b", playerEye: "#1c2a22", playerGlow: "#f59e0b",
+          gem: "#eab308", core: "#06b6d4", portal: "#0284c7", hazard: "#e11d48", warp: "#b45309"
         }
       },
       {
@@ -948,10 +1285,10 @@
           gem: "#facc15", core: "#38bdf8", portal: "#22c55e", hazard: "#ef4444", warp: "#14b8a6"
         },
         light: {
-          boardBg: "rgba(249, 245, 238, 0.90)", grid: "rgba(41, 37, 36, 0.065)",
-          wallFill: "#e2d6c5", wallStroke: "#b85d19", wallInner: "#ece3d6",
-          player: "#1c1917", playerEye: "#fffbeb", playerGlow: "#b85d19",
-          gem: "#ca8a04", core: "#0284c7", portal: "#15803d", hazard: "#dc2626", warp: "#0d9488"
+          boardBg: "rgba(250, 246, 239, 0.92)", grid: "rgba(130, 105, 78, 0.08)",
+          wallFill: "#e7dccb", wallStroke: "#c46b24", wallInner: "#f1e8dc",
+          player: "#f59e0b", playerEye: "#292524", playerGlow: "#f59e0b",
+          gem: "#eab308", core: "#06b6d4", portal: "#15803d", hazard: "#dc2626", warp: "#0d9488"
         }
       },
       {
@@ -964,13 +1301,256 @@
           gem: "#eab308", core: "#2dd4bf", portal: "#10b981", hazard: "#ef4444", warp: "#38bdf8"
         },
         light: {
-          boardBg: "rgba(245, 244, 241, 0.90)", grid: "rgba(24, 24, 27, 0.065)",
-          wallFill: "#dad8d4", wallStroke: "#a85d3b", wallInner: "#e6e4e0",
-          player: "#18181b", playerEye: "#fafafa", playerGlow: "#a85d3b",
-          gem: "#b45309", core: "#0d9488", portal: "#059669", hazard: "#dc2626", warp: "#0284c7"
+          boardBg: "rgba(247, 245, 242, 0.92)", grid: "rgba(105, 98, 92, 0.08)",
+          wallFill: "#e2dfda", wallStroke: "#b56a46", wallInner: "#edeae6",
+          player: "#f59e0b", playerEye: "#27272a", playerGlow: "#f59e0b",
+          gem: "#eab308", core: "#06b6d4", portal: "#059669", hazard: "#dc2626", warp: "#0284c7"
         }
       }
     ];
+
+    const SETTINGS_STORAGE_KEY = "blood_dash_settings_v1";
+    const DAILY_STORAGE_KEY = "blood_dash_daily_v1";
+    const APP_VERSION = "v2.0.0";
+
+    const I18N = {
+      pt: {
+        stage: "FASE", dailyStage: "DIÁRIO", dailyBtn: "📅 Diário",
+        altarOpen: "ALTAR ABERTO!", tipBtn: "Dica", retry: "Repetir", top8: "Top 8", pad: "Controles",
+        swipeHint: "Deslize na tela • Travou? Toque 💡 Dica",
+        tipPrefix: "💡 DICA: Deslize", dirs: ["CIMA ↑", "DIREITA →", "BAIXO ↓", "ESQUERDA ←"],
+        oneMove: "1 jogada p/ sair", movesLeft: (n) => `${n} jogadas p/ sair`,
+        pausedTag: "Pausa", pausedTitle: "Jogo Pausado", resume: "▶ Continuar",
+        retryStage: (s, c) => `↺ Reiniciar Fase ${s} (-${c} pts)`,
+        retryStageNoCost: "↺ Reiniciar Fase", settings: "⚙ Configurações", newGame: "🎲 Novo Jogo",
+        clearTag: "Altar Alcançado", clearTitle: (s) => `Fase ${s} Concluída!`, nextStage: "Próxima Fase →",
+        speedLbl: (b) => `⚡ Rápido +${b}`,
+        outOfLives: "Sem Vidas", newRecord: "👑 NOVO RECORDE #1!", gameOver: "Fim de Jogo",
+        saveGlobal: "👑 Salvar no ranking global", nickPh: "Digite seu apelido…", save: "Salvar",
+        continueStage: (s) => `↺ Continuar Fase ${s}`, needPts: (c) => `Precisa ${c}p`,
+        shareScore: "📤 Compartilhar Pontuação",
+        loading: "Carregando Motor Blood…",
+        boardTitle: (d) => `Top 8 • ${d}`, live: "Global Online", syncing: "Sincronizando…", localCache: "Cache Local",
+        tipsLabel: "Dicas", tipsFull: "Dicas Cheias (5/5)", buyTip: (c) => `+1 Dica (-${c} pts)`,
+        restartStg1: "🎲 Reiniciar (Fase 1)", backToGame: "Voltar ao Jogo",
+        noScores: (d) => `Sem pontuações em ${d} ainda — pegue estrelas e cristais para ser #1!`,
+        saveBoardTitle: "Salvar no Ranking Global?",
+        saveSwitchDesc: (d) => `Salvar sua pontuação no Top 500 global antes de mudar para ${d}?`,
+        saveRestartDesc: "Adicione seu apelido para publicar sua pontuação no Top 500 antes de reiniciar.",
+        saveDailyDesc: "Salvar sua pontuação no Top 500 global antes de iniciar o Desafio Diário?",
+        saveAndSwitch: (d) => `Salvar e ir para ${d}`, saveAndRestart: "Salvar e Reiniciar",
+        skipSwitch: "Pular e Trocar", skipRestart: "Pular e Reiniciar", cancel: "Cancelar",
+        tabSettings: "⚙ Configurações", tabAbout: "ℹ Sobre", done: "Concluir",
+        secAudio: "Mixer de Áudio (Camadas)", volMaster: "🔊 Volume Geral", volMusic: "🎵 Música de Fundo",
+        volSfx: "⚡ Efeitos do Jogo (SFX)", volUi: "🔔 Alertas & Altar (UI)",
+        muteAll: "🔇 Mudo Geral", haptics: "📳 Vibração (Háptica)",
+        secControls: "Controles & Visual", showDpad: "✚ Mostrar D-Pad na Tela",
+        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "☀ Tema Visual",
+        dark: "Escuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Exibição",
+        aboutTagline: "Arcade Arcano de Dash & Precisão", abVersion: "Versão", abCreators: "Criadores",
+        abLang: "Linguagem Base", abEngine: "Motor Ativo", abAudio: "Áudio", abAudioVal: "Web Audio Procedural (3 camadas)",
+        abCloud: "Scoreboards",
+        aboutCredits: "Criado por Marcos Laredo & Antigravity AI usando a linguagem Blood compilada para WebAssembly, gráficos Canvas 2D procedurais, trilha e efeitos sintetizados em tempo real e fotos open-source.",
+        rivalLeader: "👑 Você está no #1!", rivalNext: (d, n, r) => `▲ ${d} pts p/ passar ${n} (#${r})`,
+        rivalDaily: (dt, b) => `📅 Diário ${dt} • Recorde: ${b}`,
+        toastDaily: (dt) => `📅 Desafio Diário (${dt})`, toastDiff: (d) => `Dificuldade: ${d}`,
+        toastCopied: "Resultado copiado para compartilhar!", toastPaused: "Jogo pausado",
+        toastWaitTip: "Aguarde parar para pedir uma dica",
+        toastTipBought: (c) => `+1 Dica recarregada (-${c} pts)`, toastTipNeed: (c) => `Precisa de ${c} pts para recarregar Dica`,
+        toastRetryOk: (s, c) => `Reiniciando Fase ${s} (-${c} pts)`, toastRetryNeed: (s, c) => `Precisa de ${c} pts para reiniciar Fase ${s}`,
+        savedCloud: (n, r) => `✓ Salvo globalmente como ${n} — #${r}!`,
+        savedLocal: (n, r) => `✓ Salvo localmente como ${n} — #${r}`,
+        outside500: (c) => `Fora do Top 500 (precisa > ${c} pts)`,
+        signInHint: "Entre com Google para publicar globalmente",
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Você"
+      },
+      en: {
+        stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
+        altarOpen: "ALTAR OPEN!", tipBtn: "Tip", retry: "Retry", top8: "Top 8", pad: "Pad",
+        swipeHint: "Swipe anywhere • Stuck? Tap 💡 Tip",
+        tipPrefix: "💡 TIP: Swipe", dirs: ["UP ↑", "RIGHT →", "DOWN ↓", "LEFT ←"],
+        oneMove: "1 move to exit", movesLeft: (n) => `${n} moves to exit`,
+        pausedTag: "Paused", pausedTitle: "Game Paused", resume: "▶ Resume",
+        retryStage: (s, c) => `↺ Retry Stage ${s} (-${c} pts)`,
+        retryStageNoCost: "↺ Retry Stage", settings: "⚙ Settings", newGame: "🎲 New Game",
+        clearTag: "Altar Reached", clearTitle: (s) => `Stage ${s} Clear!`, nextStage: "Next Stage →",
+        speedLbl: (b) => `⚡ Speed +${b}`,
+        outOfLives: "Out of Lives", newRecord: "👑 NEW #1 RECORD!", gameOver: "Game Over",
+        saveGlobal: "👑 Save to the global leaderboard", nickPh: "Enter nickname…", save: "Save",
+        continueStage: (s) => `↺ Continue Stage ${s}`, needPts: (c) => `Need ${c}p`,
+        shareScore: "📤 Share Score",
+        loading: "Loading Blood Engine…",
+        boardTitle: (d) => `Top 8 • ${d}`, live: "Global Live", syncing: "Syncing…", localCache: "Local Cache",
+        tipsLabel: "Tips", tipsFull: "Tips Full (5/5)", buyTip: (c) => `+1 Tip (-${c} pts)`,
+        restartStg1: "🎲 Restart (Stg 1)", backToGame: "Back to Game",
+        noScores: (d) => `No ${d} scores yet — dash through stars & crystals to claim #1!`,
+        saveBoardTitle: "Save to Global Board?",
+        saveSwitchDesc: (d) => `Save your score to the global Top 500 board before switching to ${d}?`,
+        saveRestartDesc: "Add your nickname to publish your score to the shared Top 500 leaderboard before restarting.",
+        saveDailyDesc: "Save your score to the global Top 500 board before starting today's Daily Run?",
+        saveAndSwitch: (d) => `Save & Switch to ${d}`, saveAndRestart: "Save Score & Restart",
+        skipSwitch: "Skip & Switch", skipRestart: "Skip & Restart", cancel: "Cancel",
+        tabSettings: "⚙ Settings", tabAbout: "ℹ About", done: "Done",
+        secAudio: "Audio Mixer (Layers)", volMaster: "🔊 Master Volume", volMusic: "🎵 Background Music",
+        volSfx: "⚡ Gameplay SFX", volUi: "🔔 UI & Altar Alerts",
+        muteAll: "🔇 Mute All Audio", haptics: "📳 Vibration / Haptics",
+        secControls: "Controls & Display", showDpad: "✚ Show On-Screen D-Pad",
+        showActionBar: "▬ Show Bottom Action Bar", themeLbl: "☀ Theme",
+        dark: "Dark", light: "Light", on: "ON", off: "OFF", secLang: "Display Language",
+        aboutTagline: "Arcane Swipe-Dash Arcade", abVersion: "Version", abCreators: "Creators",
+        abLang: "Core Language", abEngine: "Active Runtime", abAudio: "Audio", abAudioVal: "Procedural Web Audio (3 layers)",
+        abCloud: "Leaderboards",
+        aboutCredits: "Created by Marcos Laredo & Antigravity AI using the Blood language compiled to standalone WebAssembly, procedural HTML5 Canvas graphics, real-time synthesized music & SFX, and open-source photography.",
+        rivalLeader: "👑 You hold #1!", rivalNext: (d, n, r) => `▲ ${d} pts to pass ${n} (#${r})`,
+        rivalDaily: (dt, b) => `📅 Daily ${dt} • Best: ${b}`,
+        toastDaily: (dt) => `📅 Daily Run (${dt})`, toastDiff: (d) => `Difficulty: ${d}`,
+        toastCopied: "Score card copied to clipboard!", toastPaused: "Game paused",
+        toastWaitTip: "Wait until stopped to get a tip",
+        toastTipBought: (c) => `+1 Tip refilled (-${c} pts)`, toastTipNeed: (c) => `Need ${c} pts to refill a Tip`,
+        toastRetryOk: (s, c) => `Retrying Stage ${s} (-${c} pts)`, toastRetryNeed: (s, c) => `Need ${c} pts to retry Stage ${s}`,
+        savedCloud: (n, r) => `✓ Saved globally as ${n} — Rank #${r}!`,
+        savedLocal: (n, r) => `✓ Saved locally as ${n} — Rank #${r}`,
+        outside500: (c) => `Outside Top 500 (need > ${c} pts)`,
+        signInHint: "Sign in with Google to publish globally",
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "You"
+      },
+      es: {
+        stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
+        altarOpen: "¡ALTAR ABIERTO!", tipBtn: "Pista", retry: "Reintentar", top8: "Top 8", pad: "Pad",
+        swipeHint: "Desliza en la pantalla • ¿Atascado? Toca 💡 Pista",
+        tipPrefix: "💡 PISTA: Desliza", dirs: ["ARRIBA ↑", "DERECHA →", "ABAJO ↓", "IZQUIERDA ←"],
+        oneMove: "1 jugada p/ salir", movesLeft: (n) => `${n} jugadas p/ salir`,
+        pausedTag: "Pausa", pausedTitle: "Juego en Pausa", resume: "▶ Continuar",
+        retryStage: (s, c) => `↺ Reintentar Fase ${s} (-${c} pts)`,
+        retryStageNoCost: "↺ Reintentar Fase", settings: "⚙ Ajustes", newGame: "🎲 Nuevo Juego",
+        clearTag: "Altar Alcanzado", clearTitle: (s) => `¡Fase ${s} Superada!`, nextStage: "Siguiente Fase →",
+        speedLbl: (b) => `⚡ Rápido +${b}`,
+        outOfLives: "Sin Vidas", newRecord: "👑 ¡NUEVO RÉCORD #1!", gameOver: "Fin del Juego",
+        saveGlobal: "👑 Guardar en el ranking global", nickPh: "Tu apodo…", save: "Guardar",
+        continueStage: (s) => `↺ Continuar Fase ${s}`, needPts: (c) => `Faltan ${c}p`,
+        shareScore: "📤 Compartir Puntuación",
+        loading: "Cargando Motor Blood…",
+        boardTitle: (d) => `Top 8 • ${d}`, live: "Global En Vivo", syncing: "Sincronizando…", localCache: "Caché Local",
+        tipsLabel: "Pistas", tipsFull: "Pistas Llenas (5/5)", buyTip: (c) => `+1 Pista (-${c} pts)`,
+        restartStg1: "🎲 Reiniciar (Fase 1)", backToGame: "Volver al Juego",
+        noScores: (d) => `Sin puntuaciones en ${d} aún — ¡recoge estrellas y cristales para ser #1!`,
+        saveBoardTitle: "¿Guardar en Ranking Global?",
+        saveSwitchDesc: (d) => `¿Guardar tu puntuación en el Top 500 antes de cambiar a ${d}?`,
+        saveRestartDesc: "Agrega tu apodo para publicar tu puntuación en el Top 500 antes de reiniciar.",
+        saveDailyDesc: "¿Guardar tu puntuación en el Top 500 antes de iniciar el Reto Diario?",
+        saveAndSwitch: (d) => `Guardar e ir a ${d}`, saveAndRestart: "Guardar y Reiniciar",
+        skipSwitch: "Saltar y Cambiar", skipRestart: "Saltar y Reiniciar", cancel: "Cancelar",
+        tabSettings: "⚙ Ajustes", tabAbout: "ℹ Acerca de", done: "Listo",
+        secAudio: "Mezclador de Audio (Capas)", volMaster: "🔊 Volumen General", volMusic: "🎵 Música de Fondo",
+        volSfx: "⚡ Efectos de Juego (SFX)", volUi: "🔔 Alertas y Altar (UI)",
+        muteAll: "🔇 Silenciar Todo", haptics: "📳 Vibración (Háptica)",
+        secControls: "Controles y Pantalla", showDpad: "✚ Mostrar D-Pad en Pantalla",
+        showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "☀ Tema Visual",
+        dark: "Oscuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Pantalla",
+        aboutTagline: "Arcade Arcano de Dash y Precisión", abVersion: "Versión", abCreators: "Creadores",
+        abLang: "Lenguaje Base", abEngine: "Motor Activo", abAudio: "Audio", abAudioVal: "Web Audio Procedural (3 capas)",
+        abCloud: "Rankings",
+        aboutCredits: "Creado por Marcos Laredo y Antigravity AI con el lenguaje Blood compilado a WebAssembly, gráficos Canvas 2D procedurales, música y efectos sintetizados en tiempo real y fotos open-source.",
+        rivalLeader: "👑 ¡Eres el #1!", rivalNext: (d, n, r) => `▲ ${d} pts para superar a ${n} (#${r})`,
+        rivalDaily: (dt, b) => `📅 Diario ${dt} • Récord: ${b}`,
+        toastDaily: (dt) => `📅 Reto Diario (${dt})`, toastDiff: (d) => `Dificultad: ${d}`,
+        toastCopied: "¡Resultado copiado para compartir!", toastPaused: "Juego en pausa",
+        toastWaitTip: "Espera a detenerte para pedir pista",
+        toastTipBought: (c) => `+1 Pista recargada (-${c} pts)`, toastTipNeed: (c) => `Necesitas ${c} pts para una Pista`,
+        toastRetryOk: (s, c) => `Reintentando Fase ${s} (-${c} pts)`, toastRetryNeed: (s, c) => `Necesitas ${c} pts para reintentar Fase ${s}`,
+        savedCloud: (n, r) => `✓ Guardado globalmente como ${n} — #${r}!`,
+        savedLocal: (n, r) => `✓ Guardado localmente como ${n} — #${r}`,
+        outside500: (c) => `Fuera del Top 500 (necesitas > ${c} pts)`,
+        signInHint: "Inicia sesión con Google para publicar globalmente",
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Tú"
+      }
+    };
+
+    function detectInitialLang() {
+      const nav = (navigator.language || "en").toLowerCase();
+      if (nav.startsWith("pt")) return "pt";
+      if (nav.startsWith("es")) return "es";
+      return "en";
+    }
+
+    function loadUserSettings() {
+      const defaults = {
+        masterVol: 85,
+        musicVol: 55,
+        sfxVol: 90,
+        uiVol: 80,
+        muted: false,
+        haptics: true,
+        showDpad: false,
+        showActionBar: true,
+        lang: detectInitialLang()
+      };
+      try {
+        const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          masterVol: Number.isFinite(parsed.masterVol) ? Math.max(0, Math.min(100, parsed.masterVol | 0)) : defaults.masterVol,
+          musicVol: Number.isFinite(parsed.musicVol) ? Math.max(0, Math.min(100, parsed.musicVol | 0)) : defaults.musicVol,
+          sfxVol: Number.isFinite(parsed.sfxVol) ? Math.max(0, Math.min(100, parsed.sfxVol | 0)) : defaults.sfxVol,
+          uiVol: Number.isFinite(parsed.uiVol) ? Math.max(0, Math.min(100, parsed.uiVol | 0)) : defaults.uiVol,
+          muted: Boolean(parsed.muted),
+          haptics: parsed.haptics === undefined ? true : Boolean(parsed.haptics),
+          showDpad: Boolean(parsed.showDpad),
+          showActionBar: parsed.showActionBar === undefined ? true : Boolean(parsed.showActionBar),
+          lang: I18N[parsed.lang] ? parsed.lang : defaults.lang
+        };
+      } catch (_) {
+        return defaults;
+      }
+    }
+
+    let userSettings = loadUserSettings();
+    function saveUserSettings() {
+      try { window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(userSettings)); } catch (_) {}
+    }
+    function T() {
+      return I18N[userSettings.lang] || I18N.en;
+    }
+
+    // Daily Run deterministic seed (same stages worldwide for today's date!)
+    let isDailyMode = false;
+    function getTodayDateKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    function getDailySeed64(dateKey) {
+      let h1 = 0x811c9dc5n, h2 = 0x9e3779b9n;
+      const str = `BLOOD_DASH_DAILY_${dateKey}`;
+      for (let i = 0; i < str.length; i++) {
+        const c = BigInt(str.charCodeAt(i));
+        h1 = ((h1 ^ c) * 0x01000193n) & 0xffffffffn;
+        h2 = ((h2 ^ (c * 131n)) * 0x85ebca6bn) & 0xffffffffn;
+      }
+      const res = (h1 << 32n) | (h2 || 1n);
+      return res === 0n ? 0x517cc1b7n : res;
+    }
+    function getDailyBest(dateKey) {
+      try {
+        const raw = window.localStorage.getItem(DAILY_STORAGE_KEY);
+        if (!raw) return 0;
+        const map = JSON.parse(raw);
+        return Number(map[dateKey]) || 0;
+      } catch (_) { return 0; }
+    }
+    function saveDailyBest(dateKey, score) {
+      try {
+        const raw = window.localStorage.getItem(DAILY_STORAGE_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        if ((Number(map[dateKey]) || 0) < score) {
+          map[dateKey] = score;
+          window.localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(map));
+        }
+      } catch (_) {}
+    }
 
     // Dark / Light Theme Management
     let currentTheme = "dark";
@@ -987,8 +1567,12 @@
     function applyTheme(theme) {
       currentTheme = theme === "light" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", currentTheme);
-      const btn = document.getElementById("btnTheme");
-      if (btn) btn.textContent = currentTheme === "dark" ? "☀" : "🌙";
+      const tog = document.getElementById("togThemeMode");
+      if (tog) {
+        const tr = T();
+        tog.textContent = currentTheme === "dark" ? tr.dark : tr.light;
+        tog.classList.toggle("on", currentTheme === "dark");
+      }
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", currentTheme === "dark" ? "#101216" : "#edeae2");
       try { window.localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch (_) {}
@@ -1454,7 +2038,7 @@
     function renderScoreboardHtml(diff) {
       const { list, userIdx, userRank, diff: d } = buildBoardDisplayModel(diff);
       if (!list.length) {
-        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">No ${DIFF_NAMES[d]} scores yet — dash through stars &amp; cores to claim #1!</div>`;
+        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">${escapeHtml(T().noScores(DIFF_NAMES[d]))}</div>`;
       }
 
       const topCount = Math.min(TOP_DISPLAY_COUNT, list.length);
@@ -1473,51 +2057,217 @@
       return html;
     }
 
-    // Procedural Web Audio Synthesizer
+    // Multi-Layer Procedural Web Audio Engine (Master + Background Music + Gameplay SFX + UI/Altar Alerts)
     let audioCtx = null;
-    let soundOn = true;
+    let masterGain = null, musicGain = null, sfxGain = null, uiGain = null;
+    let musicTimer = null, musicStep = 0, currentMusicBiome = 0, currentMusicFever = 1;
+    let audioDucked = false;
+
+    function vibrateDevice(pattern) {
+      if (!userSettings.haptics) return;
+      try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) {}
+    }
+
+    function syncAudioGains() {
+      const muted = userSettings.muted;
+      const mIcon = muted || userSettings.masterVol === 0 ? "🔇" : "🔊";
+      const topBtn = document.getElementById("btnMuteTop");
+      const botIcon = document.getElementById("soundIcon");
+      if (topBtn) topBtn.textContent = mIcon;
+      if (botIcon) botIcon.textContent = mIcon;
+
+      if (!audioCtx || !masterGain) return;
+      const now = audioCtx.currentTime;
+      const mVol = muted ? 0 : (userSettings.masterVol / 100);
+      const duckMult = audioDucked ? 0.24 : 1.0;
+      const bgVol = (userSettings.musicVol / 100) * 0.42 * duckMult;
+      const fxVol = (userSettings.sfxVol / 100) * 0.95;
+      const uVol = (userSettings.uiVol / 100) * 0.90;
+
+      masterGain.gain.setTargetAtTime(mVol, now, 0.03);
+      musicGain.gain.setTargetAtTime(bgVol, now, 0.06);
+      sfxGain.gain.setTargetAtTime(fxVol, now, 0.02);
+      uiGain.gain.setTargetAtTime(uVol, now, 0.02);
+    }
+
     function ensureAudio() {
-      if (!soundOn) return null;
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (Ctx) audioCtx = new Ctx();
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+        masterGain = audioCtx.createGain();
+        musicGain = audioCtx.createGain();
+        sfxGain = audioCtx.createGain();
+        uiGain = audioCtx.createGain();
+        musicGain.connect(masterGain);
+        sfxGain.connect(masterGain);
+        uiGain.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        syncAudioGains();
       }
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state === "suspended" && !document.hidden) {
+        audioCtx.resume().catch(() => {});
+      }
+      startMusicLoop();
       return audioCtx;
     }
 
-    function tone(freq, endFreq, dur, type, gainVal, delay = 0) {
+    function busTone(bus, freq, endFreq, dur, type, gainVal, delay = 0, filterHz = 0) {
       const ctx = ensureAudio();
-      if (!ctx) return;
+      if (!ctx || !bus || userSettings.muted || userSettings.masterVol === 0) return;
       const t0 = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, t0);
-      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), t0 + dur);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(gainVal, t0 + 0.01);
+      g.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      osc.connect(g);
-      g.connect(ctx.destination);
+      if (filterHz > 0) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(filterHz, t0);
+        osc.connect(lp);
+        lp.connect(g);
+      } else {
+        osc.connect(g);
+      }
+      g.connect(bus);
       osc.start(t0);
-      osc.stop(t0 + dur + 0.02);
+      osc.stop(t0 + dur + 0.03);
     }
 
+    function busNoise(bus, dur, gainVal, hpHz = 2400, delay = 0) {
+      const ctx = ensureAudio();
+      if (!ctx || !bus || userSettings.muted || userSettings.masterVol === 0) return;
+      const len = Math.max(64, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = "highpass";
+      flt.frequency.value = hpHz;
+      const g = ctx.createGain();
+      const t0 = ctx.currentTime + delay;
+      g.gain.setValueAtTime(gainVal, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(bus);
+      src.start(t0);
+    }
+
+    // Procedural Arcane-Arcade Synth Soundtrack (adapts subtly to biome & FEVER!)
+    const MUSIC_ROOTS = [110.0, 98.0, 123.47, 130.81, 116.54]; // A2, G2, B2, C3, Bb2 per biome
+    const ARP_RATIOS = [1, 1.1892, 1.4983, 1.7818, 2.0, 1.4983, 1.7818, 2.3784];
+    const CHORD_PROG = [1.0, 0.7937, 0.8909, 0.7492]; // i -> VI -> VII -> v
+
+    function tickMusicStep() {
+      if (!audioCtx || audioCtx.state !== "running" || document.hidden) return;
+      if (userSettings.muted || userSettings.masterVol === 0 || userSettings.musicVol === 0) return;
+
+      const root = MUSIC_ROOTS[currentMusicBiome % MUSIC_ROOTS.length];
+      const bar = Math.floor(musicStep / 8) % 4;
+      const beat = musicStep % 8;
+      const chordMult = CHORD_PROG[bar];
+      const base = root * chordMult;
+
+      // Deep warm sub-bass on beats 0 and 4
+      if (beat === 0 || beat === 4) {
+        busTone(musicGain, base, base * 0.995, 0.44, "triangle", 0.24, 0, 320);
+      }
+      // Soft atmospheric pad chord swell at start of every bar
+      if (beat === 0) {
+        busTone(musicGain, base * 2, base * 2, 1.55, "sine", 0.08, 0, 750);
+        busTone(musicGain, base * 2.996, base * 2.996, 1.55, "sine", 0.06, 0.04, 850);
+      }
+      // Hypnotic low-pass arcane arpeggio pluck
+      const arpFreq = base * 2 * ARP_RATIOS[(beat + bar * 2) % ARP_RATIOS.length];
+      const cutoff = currentMusicFever >= 2 ? 1850 : 1150;
+      busTone(musicGain, arpFreq, arpFreq * 1.004, 0.16, "triangle", currentMusicFever >= 2 ? 0.11 : 0.085, 0, cutoff);
+
+      // Extra shimmer harmonic octave during FEVER!
+      if (currentMusicFever >= 2 && (beat === 2 || beat === 6)) {
+        busTone(musicGain, arpFreq * 2, arpFreq * 2, 0.13, "sine", 0.065, 0.02, 2400);
+      }
+      // Subtle soft hi-hat pulse on off-beats
+      if (beat % 2 === 1) {
+        busNoise(musicGain, 0.032, currentMusicFever >= 2 ? 0.045 : 0.026, 4800);
+      }
+
+      musicStep = (musicStep + 1) % 32;
+    }
+
+    function startMusicLoop() {
+      if (musicTimer) return;
+      const schedule = () => {
+        tickMusicStep();
+        const stepMs = currentMusicFever >= 3 ? 215 : (currentMusicFever >= 2 ? 235 : 265);
+        musicTimer = setTimeout(schedule, stepMs);
+      };
+      musicTimer = setTimeout(schedule, 160);
+    }
+
+    function playUiClick(freq = 640) {
+      if (userSettings.muted || userSettings.uiVol === 0) return;
+      busTone(uiGain, freq, freq * 1.12, 0.055, "sine", 0.08);
+    }
+
+    // Pentatonic ascending star scale (C5 D5 E5 G5 A5 C6 D6 E6)
+    const STAR_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
     function playSfx(flags, combo) {
-      if (!flags || !soundOn) return;
-      if (flags & 1) tone(240, 520, 0.075, "triangle", 0.08);
-      if (flags & 2) tone(135, 65, 0.06, "sine", 0.11);
-      if (flags & 4) { const base = 520 + Math.min(combo, 10) * 55; tone(base, base * 1.25, 0.09, "sine", 0.09); }
-      if (flags & 8) { tone(523, 659, 0.14, "triangle", 0.12, 0); tone(784, 1046, 0.18, "sine", 0.10, 0.06); }
-      if (flags & 16) { tone(440, 440, 0.12, "triangle", 0.10, 0); tone(659, 659, 0.12, "triangle", 0.10, 0.08); tone(880, 1175, 0.25, "sine", 0.12, 0.16); }
-      if (flags & 32) { tone(523, 523, 0.11, "triangle", 0.11, 0); tone(659, 659, 0.11, "triangle", 0.11, 0.08); tone(784, 784, 0.11, "triangle", 0.11, 0.16); tone(1046, 1318, 0.30, "sine", 0.13, 0.24); }
-      if (flags & 64) { tone(200, 75, 0.22, "sawtooth", 0.12); if (navigator.vibrate) navigator.vibrate([35, 25, 35]); }
-      if (flags & 128) tone(600, 920, 0.15, "sine", 0.10);
-      if (flags & 256) tone(340, 960, 0.16, "sine", 0.10);
-      if (flags & 512) { tone(280, 180, 0.18, "sawtooth", 0.10, 0); tone(180, 95, 0.32, "sawtooth", 0.11, 0.16); }
-      if (flags & 1024) { tone(660, 880, 0.12, "sine", 0.10, 0); tone(880, 1175, 0.14, "triangle", 0.09, 0.07); }
-      if (flags & 2048) { tone(523, 784, 0.12, "triangle", 0.11, 0); tone(784, 1046, 0.15, "sine", 0.10, 0.08); }
+      if (!flags) return;
+      if (flags & 64) vibrateDevice([35, 25, 35]);
+      else if (flags & 8) vibrateDevice(14);
+      else if (flags & 16) vibrateDevice([18, 22, 28]);
+      if (userSettings.muted || userSettings.masterVol === 0) return;
+
+      // Gameplay SFX Bus
+      if (flags & 1) { busTone(sfxGain, 230, 520, 0.075, "triangle", 0.085, 0, 1800); }
+      if (flags & 2) { busTone(sfxGain, 135, 62, 0.065, "sine", 0.12); }
+      if (flags & 4) {
+        const note = STAR_SCALE[Math.max(0, Math.min(STAR_SCALE.length - 1, (combo || 1) - 1))];
+        busTone(sfxGain, note, note * 1.12, 0.095, "sine", 0.10);
+        if (combo >= 4) busTone(sfxGain, note * 1.5, note * 1.5, 0.08, "triangle", 0.055, 0.03);
+      }
+      if (flags & 8) {
+        // Crystal shard + brazier fire ignition crackle
+        busTone(sfxGain, 523.25, 659.25, 0.14, "triangle", 0.12, 0);
+        busTone(sfxGain, 783.99, 1046.5, 0.18, "sine", 0.11, 0.06);
+        busNoise(sfxGain, 0.09, 0.045, 2200, 0.04);
+      }
+      if (flags & 32) {
+        busTone(sfxGain, 523.25, 523.25, 0.11, "triangle", 0.11, 0);
+        busTone(sfxGain, 659.25, 659.25, 0.11, "triangle", 0.11, 0.08);
+        busTone(sfxGain, 783.99, 783.99, 0.11, "triangle", 0.11, 0.16);
+        busTone(sfxGain, 1046.5, 1318.5, 0.30, "sine", 0.13, 0.24);
+      }
+      if (flags & 64) { busTone(sfxGain, 200, 72, 0.22, "sawtooth", 0.12, 0, 900); }
+      if (flags & 128) { busTone(sfxGain, 600, 920, 0.15, "sine", 0.10); }
+      if (flags & 256) { busTone(sfxGain, 340, 960, 0.16, "sine", 0.10); }
+
+      // UI & Altar Alerts Bus
+      if (flags & 16) {
+        busTone(uiGain, 440, 440, 0.14, "triangle", 0.11, 0);
+        busTone(uiGain, 659.25, 659.25, 0.14, "triangle", 0.11, 0.08);
+        busTone(uiGain, 880, 1174.66, 0.28, "sine", 0.13, 0.16);
+      }
+      if (flags & 512) {
+        busTone(uiGain, 280, 180, 0.18, "sawtooth", 0.10, 0, 900);
+        busTone(uiGain, 180, 92, 0.34, "sawtooth", 0.11, 0.16, 700);
+      }
+      if (flags & 1024) {
+        busTone(uiGain, 660, 880, 0.12, "sine", 0.10, 0);
+        busTone(uiGain, 880, 1174.66, 0.14, "triangle", 0.09, 0.07);
+      }
+      if (flags & 2048) {
+        busTone(uiGain, 523.25, 783.99, 0.12, "triangle", 0.11, 0);
+        busTone(uiGain, 783.99, 1046.5, 0.15, "sine", 0.10, 0.08);
+      }
     }
 
     function randomSeed64() {
@@ -1615,12 +2365,42 @@
       };
       const solveHint = (tiles, items, gw, gh, sx, sy, px, py, portalOpen) => {
         const cells = gw * gh, idx = (x, y) => y * gw + x, inB = (x, y) => x >= 0 && x < gw && y >= 0 && y < gh;
-        const cbit = new Int32Array(cells); let cc = 0;
-        if (!portalOpen) for (let i = 0; i < cells; i++) if (items[i] === 2 && cc < 4) cbit[i] = 1 << (cc++);
-        const full = cc > 0 ? (1 << cc) - 1 : 0, ms = cc > 0 ? (1 << cc) : 1;
-        const dist = new Int32Array(cells * ms).fill(-1), fDir = new Int32Array(cells * ms).fill(-1), fTgt = new Int32Array(cells * ms).fill(-1);
         const wa = tiles.indexOf(5), wb = tiles.indexOf(6), pi = idx(px, py), si = idx(sx, sy);
         if (tiles[si] === 1 || tiles[si] === 2) return { dir: -1, tx: sx, ty: sy, steps: -1 };
+        let totalCores = 0;
+        if (!portalOpen) for (let i = 0; i < cells; i++) if (items[i] === 2) totalCores++;
+        if (totalCores > 5) {
+          const dist = new Int32Array(cells).fill(-1), fDir = new Int32Array(cells).fill(-1), fTgt = new Int32Array(cells).fill(-1);
+          dist[si] = 0; const q = [si]; let head = 0;
+          while (head < q.length) {
+            const cur = q[head++], dc = dist[cur], cx = cur % gw, cy = (cur / gw) | 0;
+            for (let d = 0; d < 4; d++) {
+              let x = cx, y = cy, vx = cx, vy = cy, moved = false, deadly = false, hit = false;
+              while (true) {
+                const nx = x + DX[d], ny = y + DY[d];
+                if (!inB(nx, ny)) break;
+                const ni = idx(nx, ny), t = tiles[ni];
+                if (t === 1) break;
+                if (t === 2) { deadly = true; break; }
+                x = nx; y = ny; vx = nx; vy = ny; moved = true;
+                if (items[ni] === 2) hit = true;
+                if (t === 5 && wb >= 0) { x = wb % gw; y = (wb / gw) | 0; if (items[wb] === 2) hit = true; break; }
+                if (t === 6 && wa >= 0) { x = wa % gw; y = (wa / gw) | 0; if (items[wa] === 2) hit = true; break; }
+              }
+              if (!deadly && moved) {
+                const fd = dc === 0 ? d : fDir[cur], ft = dc === 0 ? idx(vx, vy) : fTgt[cur];
+                if (hit) return { dir: fd, tx: ft % gw, ty: (ft / gw) | 0, steps: dc + totalCores };
+                const ei = idx(x, y);
+                if (dist[ei] < 0) { dist[ei] = dc + 1; fDir[ei] = fd; fTgt[ei] = ft; q.push(ei); }
+              }
+            }
+          }
+          return { dir: -1, tx: sx, ty: sy, steps: -1 };
+        }
+        const cbit = new Int32Array(cells); let cc = 0;
+        if (!portalOpen) for (let i = 0; i < cells; i++) if (items[i] === 2 && cc < 5) cbit[i] = 1 << (cc++);
+        const full = cc > 0 ? (1 << cc) - 1 : 0, ms = cc > 0 ? (1 << cc) : 1;
+        const dist = new Int32Array(cells * ms).fill(-1), fDir = new Int32Array(cells * ms).fill(-1), fTgt = new Int32Array(cells * ms).fill(-1);
         const s0 = si * ms + cbit[si]; dist[s0] = 0;
         const q = [s0]; let head = 0;
         while (head < q.length) {
@@ -1744,8 +2524,8 @@
           }
           const sccTouch = solvePortalFreeScc(tiles, gw, gh, sx, sy, px, py).touch;
           const items = new Int32Array(cells);
-          const ct = dLvl === 0 ? 2 : (dLvl === 1 ? (sNum <= 2 ? 2 : 3) : (dLvl === 2 ? (sNum <= 2 ? 3 : 4) : 4));
-          const maxCTd = 4 + dLvl, cores = [];
+          const ct = dLvl === 0 ? 2 : (dLvl === 1 ? 3 : (dLvl === 2 ? 5 : 8));
+          const maxCTd = 6 + dLvl * 2, cores = [];
           for (let c = 0; c < ct; c++) {
             let bc = 0, bcs = -1;
             for (let i = 0; i < cells; i++) {
@@ -1754,6 +2534,14 @@
               for (const ci of cores) md = Math.min(md, manh(i % gw, (i / gw) | 0, ci % gw, (ci / gw) | 0));
               const sc = md * 8 + (maxCTd + 1 - reach.touchD[i]) * 4 + rng.range(0, 6);
               if (sc > bcs) { bcs = sc; bc = i; }
+            }
+            if (bcs < 0) {
+              for (let i = 0; i < cells; i++) {
+                if (i === si || i === bp || tiles[i] !== 0 || items[i] !== 0 || !sccTouch[i]) continue;
+                let md = manh(i % gw, (i / gw) | 0, sx, sy);
+                for (const ci of cores) md = Math.min(md, manh(i % gw, (i / gw) | 0, ci % gw, (ci / gw) | 0));
+                if (md > bcs) { bcs = md; bc = i; }
+              }
             }
             if (bcs >= 0) { items[bc] = 2; cores.push(bc); }
           }
@@ -1974,6 +2762,8 @@
       const pulsePeriod = () => g.diff === 2 ? 2600 : (g.diff === 3 ? 2100 : 3200);
       const pulsePhase = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? 0 : (t < ds ? 1 : 2); };
       const pulseProg = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? ((t * 1000) / ws) | 0 : (t < ds ? (((t - ws) * 1000) / (ds - ws)) | 0 : (((t - ds) * 1000) / (p - ds)) | 0); };
+      const feverMult = () => g.combo >= 6 ? 3 : (g.combo >= 4 ? 2 : 1);
+      const addScoreDirect = (pts) => { const d = pts < 0 ? 0 : pts; g.score += d; if (g.score > g.best) g.best = g.score; return d; };
       const addScore = (pts) => { const m = g.diff === 0 ? 75 : (g.diff === 1 ? 100 : (g.diff === 2 ? 135 : 175)); const sc = ((pts * m) / 100) | 0; const d = (sc < 1 && pts > 0) ? 1 : sc; g.score += d; if (g.score > g.best) g.best = g.score; return d; };
       const curTipCost = () => Math.max(250, (((g.score * 12) / 1000) | 0) * 10);
       const curRetryCost = () => g.status === 2 ? Math.max(400, (((g.score * 35) / 1000) | 0) * 10) : Math.max(250, (((g.score * 20) / 1000) | 0) * 10);
@@ -2004,9 +2794,14 @@
       };
       const enter = (cx, cy) => {
         const gw = g.stage.gw; g.cx = cx; g.cy = cy; const i = cy * gw + cx, it = g.stage.items[i];
-        if (it === 1) { g.stage.items[i] = 0; addScore(5 + (g.combo - 1) * 2); if (g.combo < 6) g.combo++; g.comboMs = 2200; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
+        if (it === 1) { g.stage.items[i] = 0; addScore((4 + (g.combo - 1)) * feverMult()); if (g.combo < 8) g.combo++; g.comboMs = 2600; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
         else if (it === 2) {
-          g.stage.items[i] = 0; g.coresCol++; addScore(30 + g.stageNum * 4); if (g.combo < 6) g.combo++; g.comboMs = 2200; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
+          g.stage.items[i] = 0; g.coresCol++;
+          const baseCore = g.diff === 0 ? 10 : (g.diff === 1 ? 15 : 20);
+          const cp = baseCore + (g.stageNum - 1) * 2;
+          const fm = feverMult();
+          addScoreDirect(fm === 3 ? cp * 2 : (fm === 2 ? ((cp * 3) / 2) | 0 : cp));
+          if (g.combo < 8) g.combo++; g.comboMs = 2600; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
           if (g.coresCol >= g.stage.coresTotal && !g.portalOpen) { g.portalOpen = true; g.sfx |= 16; burst(g.stage.px * 1000, g.stage.py * 1000, 20, 3); }
         } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(20); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
         const t = g.stage.tiles[i];
@@ -2015,7 +2810,7 @@
           g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; clearHint();
           const cap = g.stage.par + 6;
           const rawSpd = calcSpeedBonus();
-          addScore(80 + g.stageNum * 15 + (g.moves <= g.stage.par ? 60 : (g.moves < cap ? (cap - g.moves) * 8 : 0)));
+          addScore(65 + g.stageNum * 12 + (g.moves <= g.stage.par ? 55 : (g.moves < cap ? (cap - g.moves) * 7 : 0)));
           g.lastSpeedBonus = rawSpd > 0 ? addScore(rawSpd) : 0;
           g.lastClearMs = g.timeMs;
           g.status = 1; g.clearMs = 1550; g.sfx |= 32; burst(cx * 1000, cy * 1000, 28, 3); return true;
@@ -2171,6 +2966,8 @@
     let engine = null;
     let scoresOpen = false;
     let nickModalOpen = false;
+    let settingsOpen = false;
+    let gamePaused = false;
     let engineLabel = "Blood v0.0.26 → WASM";
 
     const appWindow = document.getElementById("appWindow");
@@ -2183,11 +2980,13 @@
     const tipBannerText = document.getElementById("tipBannerText");
     const toastBanner = document.getElementById("toastBanner");
     const toastText = document.getElementById("toastText");
+    const pauseOverlay = document.getElementById("pauseOverlay");
     const clearOverlay = document.getElementById("clearOverlay");
     const gameOverOverlay = document.getElementById("gameOverOverlay");
     const loadOverlay = document.getElementById("loadOverlay");
     const scoreModal = document.getElementById("scoreModal");
     const scoreList = document.getElementById("scoreList");
+    const settingsModal = document.getElementById("settingsModal");
     const nickModal = document.getElementById("nickModal");
     const restartNickInput = document.getElementById("restartNickInput");
     const overNickBox = document.getElementById("overNickBox");
@@ -2196,6 +2995,7 @@
     const overAuthFallback = document.getElementById("overAuthFallback");
     const nickAuthFallback = document.getElementById("nickAuthFallback");
     const dpadEl = document.getElementById("dpad");
+    const actionBarEl = document.getElementById("actionBar");
     const padToggleBtn = document.getElementById("btnPadToggle");
     const btnTip = document.getElementById("btnTip");
     const tipBtnLabel = document.getElementById("tipBtnLabel");
@@ -2204,29 +3004,137 @@
     const btnContinuePaid = document.getElementById("btnContinuePaid");
     const continueMainText = document.getElementById("continueMainText");
     const continueCostPill = document.getElementById("continueCostPill");
-    const diffButtons = Array.from(document.querySelectorAll("#diffBar .diff-btn"));
+    const btnDaily = document.getElementById("btnDaily");
+    const diffButtons = Array.from(document.querySelectorAll("#diffBar .diff-btn[data-diff]"));
     const boardTabButtons = Array.from(document.querySelectorAll("#boardTabs .diff-btn"));
+    const langButtons = Array.from(document.querySelectorAll(".lang-btn[data-lang]"));
 
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
+    let floatingPopups = [];
+    let prevTrackedScore = 0;
+    let prevTrackedPortal = false;
+    let prevTrackedFever = 1;
     let lastStatus = -1;
     let lastHudKey = "";
     let lastSeedHex = "00000";
     let currentGridW = 9;
     let currentGridH = 13;
-    let latestState = { score: 0, stage: 1, difficulty: loadSavedDifficulty(), tips: 3, tipCost: 150, retryCost: 100 };
-    let pendingAction = null; // null | { type: "restart" } | { type: "diff", diff: number }
+    let latestState = { score: 0, stage: 1, difficulty: loadSavedDifficulty(), tips: 3, tipCost: 250, retryCost: 250 };
+    let pendingAction = null; // null | { type: "restart" } | { type: "diff", diff: number } | { type: "daily" }
     let toastTimer = null;
 
     function syncDiffButtons(activeDiff) {
       for (const btn of diffButtons) {
-        btn.classList.toggle("active", Number(btn.dataset.diff) === activeDiff);
+        btn.classList.toggle("active", !isDailyMode && Number(btn.dataset.diff) === activeDiff);
       }
+      if (btnDaily) btnDaily.classList.toggle("active", isDailyMode);
     }
     syncDiffButtons(latestState.difficulty);
 
     function isAnyModalOpen() {
-      return scoresOpen || nickModalOpen;
+      return scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+    }
+
+    function updateAudioDucking() {
+      audioDucked = isAnyModalOpen() || lastStatus === 2;
+      syncAudioGains();
+    }
+
+    function applyControlsVisibility() {
+      dpadEl.classList.toggle("is-hidden", !userSettings.showDpad);
+      if (padToggleBtn) padToggleBtn.classList.toggle("active", userSettings.showDpad);
+      if (actionBarEl) actionBarEl.classList.toggle("is-hidden", !userSettings.showActionBar);
+      const tr = T();
+      const tDpad = document.getElementById("togShowDpad");
+      const tBar = document.getElementById("togShowActionBar");
+      const tMute = document.getElementById("togMuteAll");
+      const tHap = document.getElementById("togHaptics");
+      if (tDpad) { tDpad.textContent = userSettings.showDpad ? tr.on : tr.off; tDpad.classList.toggle("on", userSettings.showDpad); }
+      if (tBar) { tBar.textContent = userSettings.showActionBar ? tr.on : tr.off; tBar.classList.toggle("on", userSettings.showActionBar); }
+      if (tMute) { tMute.textContent = userSettings.muted ? tr.on : tr.off; tMute.classList.toggle("on", userSettings.muted); }
+      if (tHap) { tHap.textContent = userSettings.haptics ? tr.on : tr.off; tHap.classList.toggle("on", userSettings.haptics); }
+      syncBoardSize();
+    }
+
+    function syncSettingsInputs() {
+      const pairs = [
+        ["volMaster", "valVolMaster", userSettings.masterVol],
+        ["volMusic", "valVolMusic", userSettings.musicVol],
+        ["volSfx", "valVolSfx", userSettings.sfxVol],
+        ["volUi", "valVolUi", userSettings.uiVol]
+      ];
+      for (const [id, vId, val] of pairs) {
+        const inp = document.getElementById(id);
+        const lbl = document.getElementById(vId);
+        if (inp) inp.value = String(val);
+        if (lbl) lbl.textContent = `${val}%`;
+      }
+      for (const b of langButtons) {
+        b.classList.toggle("active", b.dataset.lang === userSettings.lang);
+      }
+      applyTheme(currentTheme);
+      applyControlsVisibility();
+      syncAudioGains();
+    }
+
+    function applyLanguageUi() {
+      const tr = T();
+      document.documentElement.lang = userSettings.lang === "pt" ? "pt-BR" : userSettings.lang;
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setTxt("btnDaily", tr.dailyBtn);
+      setTxt("swipeHintText", tr.swipeHint);
+      setTxt("pauseTag", tr.pausedTag);
+      setTxt("pauseTitle", tr.pausedTitle);
+      setTxt("btnResume", tr.resume);
+      setTxt("btnPauseSettings", tr.settings);
+      setTxt("btnPauseNewRun", tr.newGame);
+      setTxt("clearTag", tr.clearTag);
+      setTxt("btnNextStage", tr.nextStage);
+      setTxt("overHeading", tr.gameOver);
+      setTxt("overNickTitle", tr.saveGlobal);
+      setTxt("btnOverSaveNick", tr.save);
+      setTxt("btnShareResult", tr.shareScore);
+      setTxt("btnOverViewBoard", `👑 ${tr.top8}`);
+      setTxt("btnNewRunOver", tr.newGame.replace(/^🎲\s*/, ""));
+      setTxt("loadTitle", tr.loading);
+      setTxt("scoresBtnLabel", tr.top8);
+      setTxt("padBtnLabel", tr.pad);
+      setTxt("modalTipsPrefix", tr.tipsLabel);
+      setTxt("btnModalNewRun", tr.restartStg1);
+      setTxt("btnCloseScores", tr.backToGame);
+      setTxt("settingsHeading", tr.tabSettings.replace(/^⚙\s*/, ""));
+      setTxt("tabBtnSettings", tr.tabSettings);
+      setTxt("tabBtnAbout", tr.tabAbout);
+      setTxt("setAudioTitle", tr.secAudio);
+      setTxt("lblVolMaster", tr.volMaster);
+      setTxt("lblVolMusic", tr.volMusic);
+      setTxt("lblVolSfx", tr.volSfx);
+      setTxt("lblVolUi", tr.volUi);
+      setTxt("lblMuteAll", tr.muteAll);
+      setTxt("lblHaptics", tr.haptics);
+      setTxt("setControlsTitle", tr.secControls);
+      setTxt("lblShowDpad", tr.showDpad);
+      setTxt("lblShowActionBar", tr.showActionBar);
+      setTxt("lblThemeMode", tr.themeLbl);
+      setTxt("setLangTitle", tr.secLang);
+      setTxt("aboutTagline", tr.aboutTagline);
+      setTxt("abLblVersion", tr.abVersion);
+      setTxt("abLblCreators", tr.abCreators);
+      setTxt("abLblLang", tr.abLang);
+      setTxt("abLblEngine", tr.abEngine);
+      setTxt("abLblAudio", tr.abAudio);
+      setTxt("abValAudio", tr.abAudioVal);
+      setTxt("abLblCloud", tr.abCloud);
+      setTxt("aboutCredits", tr.aboutCredits);
+      setTxt("btnCloseSettings", tr.done);
+      setTxt("nickModalTitle", tr.saveBoardTitle);
+      setTxt("btnNickCancel", tr.cancel);
+      if (overNickInput) overNickInput.placeholder = tr.nickPh;
+      if (restartNickInput) restartNickInput.placeholder = tr.nickPh;
+      syncSettingsInputs();
+      lastHudKey = "";
+      if (scoresOpen) refreshScoresModal();
     }
 
     function showToast(msg) {
@@ -2274,11 +3182,102 @@
         hasSwipedOnce = true;
         swipeHint.style.opacity = "0";
       }
-      if (navigator.vibrate) navigator.vibrate(8);
+      vibrateDevice(8);
       if (fx !== undefined && fy !== undefined) swipeFlash = { dir, alpha: 0.85, x: fx, y: fy };
     }
 
+    function refreshPauseOverlay() {
+      const tr = T();
+      const modeLbl = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : (DIFF_NAMES[latestState.difficulty] || "Easy");
+      document.getElementById("pauseStats").textContent =
+        `${modeLbl} • ${tr.stage} ${latestState.stage} • ${latestState.score.toLocaleString()} pts`;
+      const prBtn = document.getElementById("btnPauseRetry");
+      if (prBtn) {
+        const canRetry = latestState.score >= latestState.retryCost && lastStatus === 0;
+        prBtn.textContent = tr.retryStage(latestState.stage, formatCompactPts(latestState.retryCost));
+        prBtn.disabled = !canRetry;
+        prBtn.style.opacity = canRetry ? "1" : "0.45";
+      }
+    }
+
+    function setPaused(paused) {
+      if (paused && (lastStatus === 2 || !engine)) return;
+      gamePaused = Boolean(paused);
+      pauseOverlay.classList.toggle("is-hidden", !gamePaused);
+      const pb = document.getElementById("btnPause");
+      if (pb) pb.textContent = gamePaused ? "▶" : "⏸";
+      if (gamePaused) {
+        refreshPauseOverlay();
+        playUiClick(480);
+      } else {
+        playUiClick(720);
+      }
+      updateAudioDucking();
+    }
+
+    function openSettingsModal(tab = "settings") {
+      settingsOpen = true;
+      document.getElementById("aboutEngineVal").textContent = engineLabel;
+      const isAbout = tab === "about";
+      document.getElementById("settingsTabBody").classList.toggle("is-hidden", isAbout);
+      document.getElementById("aboutTabBody").classList.toggle("is-hidden", !isAbout);
+      document.getElementById("tabBtnSettings").classList.toggle("active", !isAbout);
+      document.getElementById("tabBtnAbout").classList.toggle("active", isAbout);
+      syncSettingsInputs();
+      settingsModal.classList.remove("is-hidden");
+      playUiClick(620);
+      updateAudioDucking();
+    }
+
+    function closeSettingsModal() {
+      settingsOpen = false;
+      settingsModal.classList.add("is-hidden");
+      playUiClick(520);
+      updateAudioDucking();
+    }
+
+    function toggleMuteAll() {
+      userSettings.muted = !userSettings.muted;
+      saveUserSettings();
+      syncSettingsInputs();
+      if (!userSettings.muted) {
+        ensureAudio();
+        playUiClick(680);
+      }
+    }
+
+    function updateRivalStrip(score, diff) {
+      const tr = T();
+      const rivalEl = document.getElementById("rivalText");
+      if (!rivalEl) return;
+      if (isDailyMode) {
+        const dt = getTodayDateKey();
+        if (score > 0) saveDailyBest(dt, score);
+        const bestD = Math.max(score, getDailyBest(dt));
+        rivalEl.innerHTML = tr.rivalDaily(dt, `<strong>${bestD.toLocaleString()}</strong>`);
+        return;
+      }
+      const list = getBoardScores(diff);
+      if (!list || !list.length) {
+        rivalEl.textContent = `👑 ${DIFF_NAMES[diff]} • Top 500`;
+        return;
+      }
+      if (score >= list[0].score && score > 0) {
+        rivalEl.innerHTML = `<strong>${tr.rivalLeader}</strong>`;
+        return;
+      }
+      // Find the next rival strictly above current score
+      let targetIdx = list.length - 1;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].score > score) { targetIdx = i; break; }
+      }
+      const target = list[targetIdx];
+      const delta = Math.max(1, target.score - score);
+      rivalEl.innerHTML = tr.rivalNext(`<strong>${delta.toLocaleString()}</strong>`, escapeHtml(target.name), targetIdx + 1);
+    }
+
     function refreshScoresModal() {
+      const tr = T();
       const tabDiff = clampDiff(selectedBoardDiff);
       for (const btn of boardTabButtons) {
         const isAct = Number(btn.dataset.boardDiff) === tabDiff;
@@ -2287,13 +3286,13 @@
       }
       const { storedCount } = buildBoardDisplayModel(tabDiff);
       const statusTxt = cloudStatus === "live"
-        ? "Global Live"
-        : (cloudStatus === "connecting" ? "Syncing…" : "Local Cache");
-      document.getElementById("scoreBoardTitle").textContent = `Top 8 • ${DIFF_NAMES[tabDiff]}`;
+        ? tr.live
+        : (cloudStatus === "connecting" ? tr.syncing : tr.localCache);
+      document.getElementById("scoreBoardTitle").textContent = tr.boardTitle(DIFF_NAMES[tabDiff]);
       document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} • ${statusTxt} • ${engineLabel}`;
       document.getElementById("modalTipsVal").textContent = `${latestState.tips}/5`;
       const mb = document.getElementById("btnModalBuyTip");
-      mb.textContent = latestState.tips >= 5 ? "Tips Full (5/5)" : `+1 Tip (-${latestState.tipCost} pts)`;
+      mb.textContent = latestState.tips >= 5 ? tr.tipsFull : tr.buyTip(latestState.tipCost);
       mb.disabled = latestState.tips >= 5 || latestState.score < latestState.tipCost;
       mb.style.opacity = mb.disabled ? "0.45" : "1";
       scoreList.innerHTML = renderScoreboardHtml(tabDiff);
@@ -2304,29 +3303,41 @@
       scoresOpen = true;
       refreshScoresModal();
       scoreModal.classList.remove("is-hidden");
+      playUiClick(620);
+      updateAudioDucking();
     }
     function closeScoresModal() {
       scoresOpen = false;
       scoreModal.classList.add("is-hidden");
+      updateAudioDucking();
     }
 
     function openNickActionModal(action) {
+      const tr = T();
       pendingAction = action;
       closeScoresModal();
+      setPaused(false);
       nickModalOpen = true;
       const diffName = DIFF_NAMES[latestState.difficulty] || "Easy";
       document.getElementById("nickModalSub").textContent =
-        `Score: ${latestState.score.toLocaleString()} pts • Stage ${latestState.stage} (${diffName})`;
-      document.getElementById("nickModalDesc").textContent = action.type === "diff"
-        ? `Save your score to the global Top 500 board before switching to ${DIFF_NAMES[action.diff]}?`
-        : "Add your nickname to publish your score to the shared Top 500 leaderboard before restarting.";
-      document.getElementById("btnNickSaveAndRestart").textContent = action.type === "diff"
-        ? `Save & Switch to ${DIFF_NAMES[action.diff]}`
-        : "Save Score & Restart";
-      document.getElementById("btnNickSkipRestart").textContent = action.type === "diff" ? "Skip & Switch" : "Skip & Restart";
+        `${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage} (${diffName})`;
+      if (action.type === "diff") {
+        document.getElementById("nickModalDesc").textContent = tr.saveSwitchDesc(DIFF_NAMES[action.diff]);
+        document.getElementById("btnNickSaveAndRestart").textContent = tr.saveAndSwitch(DIFF_NAMES[action.diff]);
+        document.getElementById("btnNickSkipRestart").textContent = tr.skipSwitch;
+      } else if (action.type === "daily") {
+        document.getElementById("nickModalDesc").textContent = tr.saveDailyDesc;
+        document.getElementById("btnNickSaveAndRestart").textContent = tr.saveAndSwitch(tr.dailyStage);
+        document.getElementById("btnNickSkipRestart").textContent = tr.skipSwitch;
+      } else {
+        document.getElementById("nickModalDesc").textContent = tr.saveRestartDesc;
+        document.getElementById("btnNickSaveAndRestart").textContent = tr.saveAndRestart;
+        document.getElementById("btnNickSkipRestart").textContent = tr.skipRestart;
+      }
       restartNickInput.value = currentRunSavedNick || lastUsedNickname || "";
       nickAuthFallback.classList.add("is-hidden");
       nickModal.classList.remove("is-hidden");
+      updateAudioDucking();
       setTimeout(() => { try { restartNickInput.focus(); } catch (_) {} }, 40);
     }
 
@@ -2334,21 +3345,41 @@
       nickModalOpen = false;
       pendingAction = null;
       nickModal.classList.add("is-hidden");
+      updateAudioDucking();
     }
 
     function executePendingAction(action) {
       if (!engine || !action) return;
+      const tr = T();
       ensureAudio();
       closeNickRestartModal();
       closeScoresModal();
+      setPaused(false);
+      floatingPopups = [];
+      prevTrackedScore = 0;
+      prevTrackedPortal = false;
+      prevTrackedFever = 1;
       beginNewRunId();
-      if (action.type === "diff") {
+      if (action.type === "daily") {
+        const dt = getTodayDateKey();
+        isDailyMode = true;
+        engine.setDifficulty(1, getDailySeed64(dt));
+        syncDiffButtons(1);
+        showToast(tr.toastDaily(dt));
+      } else if (action.type === "diff") {
+        isDailyMode = false;
         saveDifficultyPref(action.diff);
         engine.setDifficulty(action.diff, randomSeed64());
         syncDiffButtons(action.diff);
-        showToast(`Difficulty: ${DIFF_NAMES[action.diff]}`);
+        showToast(tr.toastDiff(DIFF_NAMES[action.diff]));
       } else {
-        engine.newRun(randomSeed64());
+        if (isDailyMode) {
+          const dt = getTodayDateKey();
+          engine.setDifficulty(1, getDailySeed64(dt));
+          showToast(tr.toastDaily(dt));
+        } else {
+          engine.newRun(randomSeed64());
+        }
       }
       lastHudKey = "";
     }
@@ -2356,26 +3387,69 @@
     function requestFreshRestart() {
       if (!engine) return;
       const act = { type: "restart" };
-      if (hasUnsavedScore()) openNickActionModal(act);
+      if (!isDailyMode && hasUnsavedScore()) openNickActionModal(act);
       else executePendingAction(act);
     }
 
     function requestDifficultyChange(diff) {
-      if (!engine || diff === latestState.difficulty) return;
+      if (!engine || (!isDailyMode && diff === latestState.difficulty)) return;
       const act = { type: "diff", diff };
-      if (hasUnsavedScore()) openNickActionModal(act);
+      if (!isDailyMode && hasUnsavedScore()) openNickActionModal(act);
       else executePendingAction(act);
     }
 
+    function requestDailyRun() {
+      if (!engine) return;
+      const act = { type: "daily" };
+      if (!isDailyMode && hasUnsavedScore()) openNickActionModal(act);
+      else executePendingAction(act);
+    }
+
+    async function shareCurrentResult() {
+      const tr = T();
+      const modeName = isDailyMode ? `Daily ${getTodayDateKey()}` : DIFF_NAMES[latestState.difficulty];
+      const text = `❖ Blood Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}\nhttps://marcoslaredo.github.io/blood-dash/`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "Blood Dash", text });
+          return;
+        }
+      } catch (_) {}
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(tr.toastCopied);
+          return;
+        }
+      } catch (_) {}
+      showToast(tr.toastCopied);
+    }
+
+    // Auto-pause when tab loses visibility so players never die on incoming notifications!
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (engine && lastStatus === 0 && !isAnyModalOpen()) {
+          setPaused(true);
+        }
+        if (audioCtx && audioCtx.state === "running") {
+          audioCtx.suspend().catch(() => {});
+        }
+      } else {
+        if (audioCtx && audioCtx.state === "suspended" && !userSettings.muted) {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+    });
+
     // Window close / unload handling: warn on unsaved score & cache locally on pagehide
     window.addEventListener("beforeunload", (e) => {
-      if (hasUnsavedScore()) {
+      if (!isDailyMode && hasUnsavedScore()) {
         e.preventDefault();
         e.returnValue = "";
       }
     });
     window.addEventListener("pagehide", () => {
-      if (hasUnsavedScore()) {
+      if (!isDailyMode && hasUnsavedScore()) {
         commitLocalFallback(overNickInput.value || restartNickInput.value || lastUsedNickname || "Player");
       }
     });
@@ -2385,7 +3459,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #diffBar, #scoreModal, #nickModal, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -2446,54 +3520,133 @@
       });
     });
 
-    // Difficulty switcher
+    // Difficulty & Daily switchers
     for (const btn of diffButtons) {
-      btn.addEventListener("click", () => requestDifficultyChange(Number(btn.dataset.diff)));
+      btn.addEventListener("click", () => { playUiClick(600); requestDifficultyChange(Number(btn.dataset.diff)); });
     }
+    if (btnDaily) btnDaily.addEventListener("click", () => { playUiClick(700); requestDailyRun(); });
 
-    // Scoreboard modal difficulty tabs (view all 4 independent boards in the same window)
+    // Scoreboard modal difficulty tabs
     for (const btn of boardTabButtons) {
       btn.addEventListener("click", () => {
+        playUiClick(580);
         selectedBoardDiff = clampDiff(btn.dataset.boardDiff);
         refreshScoresModal();
       });
     }
 
-    // Theme toggle
-    document.getElementById("btnTheme").addEventListener("click", () => {
+    // Top HUD Quick Controls: Mute, Pause, Settings
+    document.getElementById("btnMuteTop").addEventListener("click", toggleMuteAll);
+    document.getElementById("btnSound").addEventListener("click", toggleMuteAll);
+    document.getElementById("btnPause").addEventListener("click", () => setPaused(!gamePaused));
+    document.getElementById("btnSettings").addEventListener("click", () => openSettingsModal("settings"));
+
+    // Pause Overlay buttons
+    document.getElementById("btnResume").addEventListener("click", () => setPaused(false));
+    document.getElementById("btnPauseRetry").addEventListener("click", () => { setPaused(false); doPaidRetry(); });
+    document.getElementById("btnPauseSettings").addEventListener("click", () => openSettingsModal("settings"));
+    document.getElementById("btnPauseNewRun").addEventListener("click", requestFreshRestart);
+
+    // Settings & About Modal bindings
+    document.getElementById("tabBtnSettings").addEventListener("click", () => openSettingsModal("settings"));
+    document.getElementById("tabBtnAbout").addEventListener("click", () => openSettingsModal("about"));
+    document.getElementById("btnCloseSettings").addEventListener("click", closeSettingsModal);
+    document.getElementById("btnCloseSettingsX").addEventListener("click", closeSettingsModal);
+    settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) closeSettingsModal(); });
+
+    const bindVolSlider = (inputId, valId, key, previewBus) => {
+      const inp = document.getElementById(inputId);
+      const valEl = document.getElementById(valId);
+      if (!inp) return;
+      inp.addEventListener("input", () => {
+        const v = Math.max(0, Math.min(100, Number(inp.value) | 0));
+        userSettings[key] = v;
+        if (v > 0 && userSettings.muted && key === "masterVol") userSettings.muted = false;
+        if (valEl) valEl.textContent = `${v}%`;
+        saveUserSettings();
+        ensureAudio();
+        syncAudioGains();
+      });
+      inp.addEventListener("change", () => {
+        ensureAudio();
+        if (previewBus === "sfx") busTone(sfxGain, 587.33, 783.99, 0.09, "sine", 0.10);
+        else if (previewBus === "ui") playUiClick(680);
+      });
+    };
+    bindVolSlider("volMaster", "valVolMaster", "masterVol", "ui");
+    bindVolSlider("volMusic", "valVolMusic", "musicVol", "music");
+    bindVolSlider("volSfx", "valVolSfx", "sfxVol", "sfx");
+    bindVolSlider("volUi", "valVolUi", "uiVol", "ui");
+
+    document.getElementById("togMuteAll").addEventListener("click", toggleMuteAll);
+    document.getElementById("togHaptics").addEventListener("click", () => {
+      userSettings.haptics = !userSettings.haptics;
+      saveUserSettings();
+      applyControlsVisibility();
+      if (userSettings.haptics) vibrateDevice(15);
+      playUiClick(620);
+    });
+    document.getElementById("togShowDpad").addEventListener("click", () => {
+      userSettings.showDpad = !userSettings.showDpad;
+      saveUserSettings();
+      applyControlsVisibility();
+      playUiClick(620);
+    });
+    document.getElementById("togShowActionBar").addEventListener("click", () => {
+      userSettings.showActionBar = !userSettings.showActionBar;
+      saveUserSettings();
+      applyControlsVisibility();
+      playUiClick(620);
+    });
+    document.getElementById("togThemeMode").addEventListener("click", () => {
       applyTheme(currentTheme === "dark" ? "light" : "dark");
       lastHudKey = "";
+      playUiClick(660);
     });
+    for (const btn of langButtons) {
+      btn.addEventListener("click", () => {
+        const lg = btn.dataset.lang;
+        if (!I18N[lg]) return;
+        userSettings.lang = lg;
+        saveUserSettings();
+        applyLanguageUi();
+        playUiClick(700);
+      });
+    }
 
     // Tip button
     btnTip.addEventListener("click", () => {
       if (!engine || isAnyModalOpen()) return;
+      const tr = T();
       ensureAudio();
       if (latestState.tips > 0) {
         const ok = engine.useTip();
-        if (!ok) showToast("Wait until stopped to get a tip");
+        if (!ok) showToast(tr.toastWaitTip);
       } else {
         const bought = engine.buyTip();
-        if (bought) showToast(`+1 Tip refilled (-${latestState.tipCost} pts)`);
-        else showToast(`Need ${latestState.tipCost} pts to refill a Tip`);
+        if (bought) showToast(tr.toastTipBought(latestState.tipCost));
+        else showToast(tr.toastTipNeed(latestState.tipCost));
       }
     });
 
     // Paid same-stage Retry / Continue
     function doPaidRetry() {
       if (!engine) return;
+      const tr = T();
       ensureAudio();
       const ok = engine.retryPaid();
-      if (ok) showToast(`Retrying Stage ${latestState.stage} (-${latestState.retryCost} pts)`);
-      else showToast(`Need ${latestState.retryCost} pts to retry Stage ${latestState.stage}`);
+      if (ok) showToast(tr.toastRetryOk(latestState.stage, latestState.retryCost));
+      else showToast(tr.toastRetryNeed(latestState.stage, latestState.retryCost));
     }
 
     btnRetry.addEventListener("click", doPaidRetry);
     btnContinuePaid.addEventListener("click", doPaidRetry);
+    document.getElementById("btnShareResult").addEventListener("click", shareCurrentResult);
 
     // Game Over inline nickname save (publishes to global Firestore leaderboard)
     const btnOverSaveNick = document.getElementById("btnOverSaveNick");
     async function saveFromGameOver() {
+      const tr = T();
       if (latestState.score <= 0 || btnOverSaveNick.disabled) return;
       btnOverSaveNick.disabled = true;
       btnOverSaveNick.textContent = "…";
@@ -2501,21 +3654,21 @@
         const res = await commitRunScore(overNickInput.value, overAuthFallback);
         if (res.saved) {
           overNickSaved.textContent = res.cloud
-            ? `✓ Saved globally as ${res.nick} — Rank #${res.rank}!`
-            : `✓ Saved locally as ${res.nick} — Rank #${res.rank}`;
+            ? tr.savedCloud(res.nick, res.rank)
+            : tr.savedLocal(res.nick, res.rank);
           overNickSaved.classList.remove("is-hidden");
           lastHudKey = "";
-          showToast(`Saved #${res.rank} (${res.nick})`);
+          showToast(`#${res.rank} (${res.nick})`);
         } else if (res.belowCutoff) {
-          overNickSaved.textContent = `Outside Top 500 (need > ${res.cutoff.toLocaleString()} pts)`;
+          overNickSaved.textContent = tr.outside500(res.cutoff.toLocaleString());
           overNickSaved.classList.remove("is-hidden");
-          showToast(`Outside Top 500`);
+          showToast(tr.outside500(res.cutoff.toLocaleString()));
         } else if (res.authCanceled) {
-          showToast("Sign in with Google to publish globally");
+          showToast(tr.signInHint);
         }
       } finally {
         btnOverSaveNick.disabled = false;
-        btnOverSaveNick.textContent = "Save";
+        btnOverSaveNick.textContent = tr.save;
       }
     }
     btnOverSaveNick.addEventListener("click", saveFromGameOver);
@@ -2528,21 +3681,22 @@
     document.getElementById("btnNewRunOver").addEventListener("click", requestFreshRestart);
     document.getElementById("btnModalNewRun").addEventListener("click", requestFreshRestart);
 
-    // Nickname action modal buttons (Restart or Difficulty switch)
+    // Nickname action modal buttons
     const btnNickSave = document.getElementById("btnNickSaveAndRestart");
     async function confirmNickSaveAndProceed() {
+      const tr = T();
       if (btnNickSave.disabled) return;
       const act = pendingAction || { type: "restart" };
       btnNickSave.disabled = true;
       try {
         const res = await commitRunScore(restartNickInput.value, nickAuthFallback);
         if (res.authCanceled) {
-          showToast("Sign in with Google or tap Skip");
+          showToast(tr.signInHint);
           return;
         }
         executePendingAction(act);
-        if (res.saved) showToast(`Saved #${res.rank} (${res.nick})`);
-        else if (res.belowCutoff) showToast(`Outside Top 500 (need > ${res.cutoff.toLocaleString()} pts)`);
+        if (res.saved) showToast(`#${res.rank} (${res.nick})`);
+        else if (res.belowCutoff) showToast(tr.outside500(res.cutoff.toLocaleString()));
       } finally {
         btnNickSave.disabled = false;
       }
@@ -2559,15 +3713,16 @@
 
     // Modal Tip Refill
     document.getElementById("btnModalBuyTip").addEventListener("click", () => {
+      const tr = T();
       if (!engine) return;
       ensureAudio();
       if (engine.buyTip()) {
         latestState.tips += 1;
         latestState.score -= latestState.tipCost;
         refreshScoresModal();
-        showToast(`+1 Tip refilled (-${latestState.tipCost} pts)`);
+        showToast(tr.toastTipBought(latestState.tipCost));
       } else {
-        showToast(latestState.tips >= 5 ? "Tips are already full (5/5)" : `Need ${latestState.tipCost} pts to buy a Tip`);
+        showToast(latestState.tips >= 5 ? tr.tipsFull : tr.toastTipNeed(latestState.tipCost));
       }
     });
 
@@ -2580,27 +3735,31 @@
     document.getElementById("btnNextStage").addEventListener("click", () => {
       if (engine) { ensureAudio(); engine.nextStage(); }
     });
-    document.getElementById("btnSound").addEventListener("click", () => {
-      soundOn = !soundOn;
-      document.getElementById("soundIcon").textContent = soundOn ? "🔊" : "🔇";
-    });
     padToggleBtn.addEventListener("click", () => {
-      const hidden = dpadEl.classList.toggle("is-hidden");
-      padToggleBtn.classList.toggle("active", !hidden);
-      syncBoardSize();
+      userSettings.showDpad = !userSettings.showDpad;
+      saveUserSettings();
+      applyControlsVisibility();
+      playUiClick(600);
     });
 
     window.addEventListener("keydown", (e) => {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (nickModalOpen) { if (e.key === "Escape") closeNickRestartModal(); return; }
+      if (settingsOpen) { if (e.key === "Escape") closeSettingsModal(); return; }
       if (scoresOpen) { if (e.key === "Escape") closeScoresModal(); return; }
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        if (lastStatus === 0) { e.preventDefault(); setPaused(!gamePaused); }
+        return;
+      }
+      if (gamePaused) return;
       if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") { e.preventDefault(); sendSwipe(0); }
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); sendSwipe(1); }
       else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); sendSwipe(2); }
       else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); sendSwipe(3); }
       else if (e.key === "h" || e.key === "H" || e.key === "t" || e.key === "T") { btnTip.click(); }
       else if (e.key === "r" || e.key === "R") { doPaidRetry(); }
+      else if (e.key === "m" || e.key === "M") { toggleMuteAll(); }
       else if (e.key === " " || e.key === "Enter") {
         if (!engine) return;
         if (lastStatus === 1) engine.nextStage();
@@ -2627,7 +3786,13 @@
       return String(n);
     }
 
+    function spawnScorePopup(text, gx, gy, color) {
+      if (floatingPopups.length > 14) floatingPopups.shift();
+      floatingPopups.push({ text, gx, gy, color, life: 780, maxLife: 780 });
+    }
+
     function drawFrame(snap) {
+      const tr = T();
       const snapVer = snap[0];
       const gw = snap[1], gh = snap[2], status = snap[3], stageNum = snap[4];
       const themeIdx = snap[5] % BIOMES.length, biomeDef = BIOMES[themeIdx];
@@ -2635,7 +3800,7 @@
       const isLight = currentTheme === "light";
       const score = snap[6], sessionBest = snap[7], hearts = snap[8], maxHearts = snap[9];
       const hasShield = snap[10] === 1, coresCol = snap[11], coresTot = snap[12];
-      const portalOpen = snap[13] === 1, combo = snap[14], moves = snap[16];
+      const portalOpen = snap[13] === 1, combo = snap[14], comboMs = snap[15], moves = snap[16];
       const px = snap[17] / 1000, py = snap[18] / 1000, moveDir = snap[19];
       const squashMs = snap[21], squashDir = snap[22], invulnMs = snap[23], shakeMs = snap[24];
       const pulsePhase = snap[25], pulseProg = snap[26] / 1000, timeMs = snap[27];
@@ -2646,20 +3811,58 @@
       const lastSpeedBonus = snapVer >= 5 ? snap[41] : 0;
       const lastClearMs = snapVer >= 5 ? snap[42] : 0;
 
+      const feverLevel = combo >= 6 ? 3 : (combo >= 4 ? 2 : 1);
+      currentMusicBiome = themeIdx;
+      currentMusicFever = feverLevel;
+
+      // Spawn juicy floating popups on score / fever / altar open events
+      if (score > prevTrackedScore && status !== 2) {
+        const gained = score - prevTrackedScore;
+        const popCol = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : "#fde047");
+        spawnScorePopup(`+${gained}`, px + 0.5, py + 0.15, popCol);
+      }
+      if (feverLevel > prevTrackedFever && feverLevel >= 2) {
+        spawnScorePopup(feverLevel >= 3 ? tr.fever3 : tr.fever2, px + 0.5, py - 0.35, feverLevel >= 3 ? "#fb7185" : "#fbbf24");
+      }
+      if (portalOpen && !prevTrackedPortal) {
+        spawnScorePopup(tr.altarOpen, gw * 0.5, gh * 0.25, "#34d399");
+      }
+      prevTrackedScore = score;
+      prevTrackedPortal = portalOpen;
+      prevTrackedFever = feverLevel;
+
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost };
       playSfx(sfxFlags, combo);
 
+      // Live Fever Gauge update (smooth every frame when combo is active)
+      const feverWrap = document.getElementById("feverWrap");
+      if (combo >= 2 && comboMs > 0 && status === 0) {
+        feverWrap.classList.remove("is-hidden");
+        const fTag = document.getElementById("feverTag");
+        const fFill = document.getElementById("feverFill");
+        const pct = Math.max(0, Math.min(100, (comboMs / 2600) * 100));
+        fFill.style.width = `${pct.toFixed(0)}%`;
+        fFill.classList.toggle("super", feverLevel >= 3);
+        fTag.classList.toggle("super", feverLevel >= 3);
+        fTag.textContent = feverLevel >= 3 ? tr.fever3 : (feverLevel >= 2 ? tr.fever2 : `COMBO ×${combo}`);
+      } else {
+        feverWrap.classList.add("is-hidden");
+      }
+
       lastSeedHex = (seedLo & 0xFFFFF).toString(16).toUpperCase().padStart(5, "0");
       loadStagePhoto(stageNum, lastSeedHex);
-      const bestAllTime = Math.max(score, sessionBest, getAllTimeBest());
+      const bestAllTime = isDailyMode
+        ? Math.max(score, getDailyBest(getTodayDateKey()))
+        : Math.max(score, sessionBest, getAllTimeBest());
 
-      const hudKey = `${currentTheme}|${difficulty}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${tipCost}|${retryCost}|${hintDir}|${hintSteps}|${lastSpeedBonus}|${currentRunSavedScore}`;
+      const hudKey = `${userSettings.lang}|${isDailyMode}|${currentTheme}|${difficulty}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${tipCost}|${retryCost}|${hintDir}|${hintSteps}|${lastSpeedBonus}|${currentRunSavedScore}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
         syncDiffButtons(difficulty);
+        updateRivalStrip(score, difficulty);
         const badge = document.getElementById("stageBadge");
-        badge.textContent = `STAGE ${stageNum}`;
-        badge.style.backgroundColor = biomeDef.accent;
+        badge.textContent = isDailyMode ? `${tr.dailyStage} ${stageNum}` : `${tr.stage} ${stageNum}`;
+        badge.style.backgroundColor = isDailyMode ? "#d97706" : biomeDef.accent;
         document.getElementById("biomeName").textContent = biomeDef.name;
         document.getElementById("scoreVal").textContent = score.toLocaleString();
         document.getElementById("bestVal").textContent = bestAllTime.toLocaleString();
@@ -2669,15 +3872,19 @@
 
         const cb = document.getElementById("coresBadge");
         cb.classList.toggle("open", portalOpen);
-        cb.textContent = portalOpen ? "ALTAR OPEN!" : `❖ ${coresCol}/${coresTot}`;
+        cb.textContent = portalOpen ? tr.altarOpen : `❖ ${coresCol}/${coresTot}`;
 
         document.getElementById("movesPar").textContent = `${moves} / PAR ${parMoves}`;
         const comboEl = document.getElementById("comboBadge");
-        if (combo > 1) { comboEl.textContent = `×${combo}`; comboEl.classList.remove("is-hidden"); }
-        else comboEl.classList.add("is-hidden");
+        if (combo > 1) {
+          comboEl.textContent = feverLevel >= 3 ? "🔥×3" : (feverLevel >= 2 ? "🔥×2" : `×${combo}`);
+          comboEl.className = `mini-badge badge-combo${feverLevel >= 3 ? " super-fever" : (feverLevel >= 2 ? " fever" : "")}`;
+        } else {
+          comboEl.className = "mini-badge badge-combo is-hidden";
+        }
 
         if (tips > 0) {
-          tipBtnLabel.textContent = `Tip ${tips}`;
+          tipBtnLabel.textContent = `${tr.tipBtn} ${tips}`;
           btnTip.className = "action-btn tip-ready";
         } else {
           tipBtnLabel.textContent = `+1 (${formatCompactPts(tipCost)}p)`;
@@ -2688,8 +3895,8 @@
         btnRetry.classList.toggle("dimmed", score < retryCost || status === 1);
 
         if (hintDir >= 0 && status === 0) {
-          const mv = hintSteps === 1 ? "1 move to exit" : `${hintSteps} moves to exit`;
-          tipBannerText.textContent = `💡 TIP: Swipe ${DIR_LABELS[hintDir]} • ${mv}`;
+          const mv = hintSteps === 1 ? tr.oneMove : tr.movesLeft(hintSteps);
+          tipBannerText.textContent = `${tr.tipPrefix} ${tr.dirs[hintDir]} • ${mv}`;
           tipBanner.classList.remove("is-hidden");
         } else {
           tipBanner.classList.add("is-hidden");
@@ -2699,30 +3906,34 @@
         lastStatus = status;
         clearOverlay.classList.toggle("is-hidden", status !== 1);
         if (status === 1) {
-          document.getElementById("clearTitle").textContent = `Stage ${stageNum} Clear!`;
+          document.getElementById("clearTitle").textContent = tr.clearTitle(stageNum);
           const parNote = moves <= parMoves ? "★ PAR!" : `Par ${parMoves}`;
           const secTxt = lastClearMs > 0 ? `${(lastClearMs / 1000).toFixed(1)}s` : "";
-          const spdTxt = lastSpeedBonus > 0 ? `⚡ Speed +${lastSpeedBonus}` : "";
-          const parts = [DIFF_NAMES[difficulty], secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
+          const spdTxt = lastSpeedBonus > 0 ? tr.speedLbl(lastSpeedBonus) : "";
+          const modeLabel = isDailyMode ? tr.dailyStage : DIFF_NAMES[difficulty];
+          const parts = [modeLabel, secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
           document.getElementById("clearStats").textContent = parts.join(" • ");
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
         if (status === 2) {
           const canContinue = score >= retryCost;
           btnContinuePaid.disabled = !canContinue;
-          continueMainText.textContent = `↺ Continue Stage ${stageNum}`;
-          continueCostPill.textContent = canContinue ? `-${formatCompactPts(retryCost)} pts` : `Need ${formatCompactPts(retryCost)}p`;
+          continueMainText.textContent = tr.continueStage(stageNum);
+          continueCostPill.textContent = canContinue ? `-${formatCompactPts(retryCost)} pts` : tr.needPts(formatCompactPts(retryCost));
           if (prevStatus !== 2) {
+            if (isDailyMode) saveDailyBest(getTodayDateKey(), score);
             const { userRank } = buildBoardDisplayModel();
-            const isTop = score > 0 && score >= getAllTimeBest();
-            document.getElementById("overTag").textContent = isTop ? "👑 NEW #1 RECORD!" : "Out of Lives";
+            const isTop = score > 0 && score >= bestAllTime;
+            document.getElementById("overTag").textContent = isTop ? tr.newRecord : tr.outOfLives;
             document.getElementById("overTag").style.color = isTop ? "#d97706" : "#e11d48";
+            const modeLabel = isDailyMode ? `${tr.dailyStage} ${getTodayDateKey()}` : DIFF_NAMES[difficulty];
             document.getElementById("overStats").innerHTML =
-              `<div>${DIFF_NAMES[difficulty]} • Stage <b>${stageNum}</b> • Score <b>${score.toLocaleString()}</b>${userRank > 0 ? ` • Rank <b>#${userRank}</b>` : ""}</div>`;
-            overNickBox.classList.toggle("is-hidden", score <= 0);
+              `<div>${modeLabel} • ${tr.stage} <b>${stageNum}</b> • <b>${score.toLocaleString()}</b> pts${!isDailyMode && userRank > 0 ? ` • <b>#${userRank}</b>` : ""}</div>`;
+            overNickBox.classList.toggle("is-hidden", isDailyMode || score <= 0);
             overNickInput.value = currentRunSavedNick || lastUsedNickname || "";
             overNickSaved.classList.add("is-hidden");
             overAuthFallback.classList.add("is-hidden");
+            updateAudioDucking();
           }
         }
       }
@@ -2745,8 +3956,8 @@
 
       const pCx = (px + 0.5) * cellW, pCy = (py + 0.5) * cellH;
       const glow = ctx.createRadialGradient(pCx, pCy, cellW * 0.2, pCx, pCy, cellW * 3.0);
-      glow.addColorStop(0, pal.playerGlow + (isLight ? "24" : "2c"));
-      glow.addColorStop(1, "rgba(0,0,0,0)");
+      glow.addColorStop(0, isLight ? "rgba(245, 158, 11, 0.22)" : (pal.playerGlow + "2c"));
+      glow.addColorStop(1, isLight ? "rgba(245, 158, 11, 0)" : (pal.playerGlow + "00"));
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
@@ -2764,24 +3975,24 @@
           if (tile === 1) {
             const pad = cellW * 0.055;
             if (isLight) {
-              roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.04, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
-              ctx.fillStyle = "rgba(24, 24, 27, 0.10)";
+              roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.035, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
+              ctx.fillStyle = "rgba(140, 118, 90, 0.09)";
               ctx.fill();
             }
             roundRectPath(ctx, tx + pad, ty + pad, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
             ctx.fillStyle = pal.wallFill; ctx.fill();
-            ctx.lineWidth = Math.max(1.2, cellW * 0.042); ctx.strokeStyle = pal.wallStroke + (isLight ? "99" : "7a"); ctx.stroke();
+            ctx.lineWidth = Math.max(1.2, cellW * 0.042); ctx.strokeStyle = pal.wallStroke + (isLight ? "88" : "7a"); ctx.stroke();
             const ip = cellW * 0.20;
             roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
             ctx.fillStyle = pal.wallInner; ctx.fill();
           } else if (tile === 2) {
-            // STATIC SPIKE TRAP: Dark iron floor grate with 4 sharp metallic-crimson floor spikes (clearly a floor trap!)
+            // STATIC SPIKE TRAP: Iron floor grate with 4 sharp metallic-crimson floor spikes
             const r = cellW * 0.38;
             ctx.save(); ctx.translate(cx, cy);
             roundRectPath(ctx, -r, -r, r * 2, r * 2, cellW * 0.14);
-            ctx.fillStyle = isLight ? "rgba(39, 39, 42, 0.16)" : "rgba(24, 24, 27, 0.85)";
+            ctx.fillStyle = isLight ? "rgba(254, 226, 226, 0.65)" : "rgba(24, 24, 27, 0.85)";
             ctx.fill();
-            ctx.strokeStyle = isLight ? "rgba(185, 28, 28, 0.72)" : "rgba(239, 68, 68, 0.72)";
+            ctx.strokeStyle = isLight ? "rgba(220, 38, 38, 0.62)" : "rgba(239, 68, 68, 0.72)";
             ctx.lineWidth = Math.max(1.3, cellW * 0.042);
             ctx.stroke();
             for (const [ox, oy] of [[-0.42, -0.36], [0.42, -0.36], [-0.42, 0.44], [0.42, 0.44]]) {
@@ -2793,7 +4004,6 @@
               ctx.lineTo(bx - r * 0.27, by + r * 0.22);
               ctx.closePath();
               ctx.fill();
-              // Metallic highlight edge on each spike
               ctx.fillStyle = isLight ? "#fee2e2" : "#fca5a5";
               ctx.beginPath();
               ctx.moveTo(bx, by - r * 0.42);
@@ -2807,8 +4017,8 @@
             const r = cellW * 0.36;
             ctx.save(); ctx.translate(cx, cy);
             roundRectPath(ctx, -r, -r, r * 2, r * 2, cellW * 0.14);
-            ctx.fillStyle = pulsePhase === 2 ? "rgba(239,68,68,0.24)" : (isLight ? "rgba(24,24,27,0.06)" : "rgba(255,255,255,0.05)"); ctx.fill();
-            ctx.strokeStyle = pulsePhase === 1 ? "#d97706" : (pulsePhase === 2 ? pal.hazard : (isLight ? "rgba(24,24,27,0.22)" : "rgba(255,255,255,0.18)"));
+            ctx.fillStyle = pulsePhase === 2 ? "rgba(239,68,68,0.22)" : (isLight ? "rgba(180,165,145,0.14)" : "rgba(255,255,255,0.05)"); ctx.fill();
+            ctx.strokeStyle = pulsePhase === 1 ? "#d97706" : (pulsePhase === 2 ? pal.hazard : (isLight ? "rgba(140,126,108,0.34)" : "rgba(255,255,255,0.18)"));
             ctx.lineWidth = Math.max(1.5, cellW * 0.045); ctx.stroke();
             if (pulsePhase === 1) {
               ctx.beginPath(); ctx.arc(0, 0, r * 0.72, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pulseProg);
@@ -2819,7 +4029,7 @@
                 ctx.beginPath(); ctx.moveTo(ox * r, oy * r - r * 0.32); ctx.lineTo(ox * r + r * 0.24, oy * r + r * 0.24); ctx.lineTo(ox * r - r * 0.24, oy * r + r * 0.24); ctx.closePath(); ctx.fill();
               }
             } else {
-              ctx.fillStyle = isLight ? "rgba(24,24,27,0.28)" : "rgba(255,255,255,0.22)";
+              ctx.fillStyle = isLight ? "rgba(140,126,108,0.42)" : "rgba(255,255,255,0.22)";
               for (const [ox, oy] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) { ctx.beginPath(); ctx.arc(ox * r, oy * r, cellW * 0.045, 0, Math.PI * 2); ctx.fill(); }
             }
             ctx.restore();
@@ -2831,30 +4041,30 @@
             ctx.fillStyle = pal.warp + "3a"; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (tile === 3) {
-            // ARCANE STONE ALTAR EXIT: Top-down circular carved stone pedestal with inscribed pentagram & 5 rim braziers!
+            // ARCANE STONE ALTAR EXIT: Sunlit travertine stone in Light Mode / carved obsidian stone in Dark Mode
             ctx.save(); ctx.translate(cx, cy);
             const r = cellW * 0.46;
             const litBraziers = portalOpen ? 5 : Math.floor((coresCol / Math.max(1, coresTot)) * 5);
 
-            // Radiant summoning aura when altar is fully awakened
+            // Radiant summoning aura (color-matched transparent stop -> ZERO muddy black halo!)
             if (portalOpen) {
-              const auraR = r * (1.38 + 0.12 * Math.sin(tSec * 4.5));
+              const auraR = r * (1.42 + 0.12 * Math.sin(tSec * 4.5));
               const ag = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, auraR);
-              ag.addColorStop(0, "rgba(253, 224, 71, 0.42)");
-              ag.addColorStop(0.55, "rgba(16, 185, 129, 0.36)");
-              ag.addColorStop(1, "rgba(0, 0, 0, 0)");
+              ag.addColorStop(0, isLight ? "rgba(250, 204, 21, 0.52)" : "rgba(253, 224, 71, 0.42)");
+              ag.addColorStop(0.55, isLight ? "rgba(16, 185, 129, 0.28)" : "rgba(16, 185, 129, 0.36)");
+              ag.addColorStop(1, "rgba(16, 185, 129, 0)");
               ctx.fillStyle = ag;
               ctx.beginPath(); ctx.arc(0, 0, auraR, 0, Math.PI * 2); ctx.fill();
             }
 
-            // Outer carved stone dais (stepped circular floor monument)
-            ctx.fillStyle = isLight ? "#9a9488" : "#44403c";
-            ctx.strokeStyle = isLight ? "#57534e" : "#78716c";
+            // Outer carved stone dais
+            ctx.fillStyle = isLight ? "#ded6c7" : "#44403c";
+            ctx.strokeStyle = isLight ? "#a69c8c" : "#78716c";
             ctx.lineWidth = Math.max(1.4, cellW * 0.045);
             ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
             // Carved stone slab radial joints
-            ctx.strokeStyle = isLight ? "rgba(41,37,36,0.28)" : "rgba(12,10,9,0.55)";
+            ctx.strokeStyle = isLight ? "rgba(130, 118, 102, 0.35)" : "rgba(12,10,9,0.55)";
             ctx.lineWidth = Math.max(0.8, cellW * 0.022);
             for (let k = 0; k < 5; k++) {
               const a = -Math.PI / 2 + (k * Math.PI * 2) / 5 + Math.PI / 5;
@@ -2865,8 +4075,8 @@
             }
 
             // Raised inner carved altar slab
-            ctx.fillStyle = isLight ? "#b5afa2" : "#2e2a27";
-            ctx.strokeStyle = portalOpen ? "#fbbf24" : (isLight ? "#78716c" : "#57534e");
+            ctx.fillStyle = isLight ? "#f0eadf" : "#2e2a27";
+            ctx.strokeStyle = portalOpen ? "#d97706" : (isLight ? "#b5ab9c" : "#57534e");
             ctx.lineWidth = Math.max(1.2, cellW * 0.038);
             ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
@@ -2874,12 +4084,12 @@
             const pr = r * 0.56;
             ctx.save();
             if (portalOpen) {
-              ctx.shadowColor = "#fbbf24";
-              ctx.shadowBlur = cellW * 0.22;
+              ctx.shadowColor = isLight ? "rgba(245, 158, 11, 0.55)" : "#fbbf24";
+              ctx.shadowBlur = cellW * (isLight ? 0.16 : 0.22);
             }
             ctx.strokeStyle = portalOpen
-              ? "#fef08a"
-              : (isLight ? "rgba(41, 37, 36, 0.42)" : "rgba(214, 211, 209, 0.30)");
+              ? (isLight ? "#d97706" : "#fef08a")
+              : (isLight ? "rgba(146, 105, 58, 0.45)" : "rgba(214, 211, 209, 0.30)");
             ctx.lineWidth = Math.max(1.1, cellW * (portalOpen ? 0.045 : 0.03));
             ctx.beginPath();
             for (let k = 0; k < 5; k++) {
@@ -2892,40 +4102,36 @@
 
             // Center arcane stone gem / sanctuary core
             if (portalOpen) {
-              ctx.fillStyle = "#34d399";
+              ctx.fillStyle = isLight ? "#10b981" : "#34d399";
               ctx.beginPath(); ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = "#ffffff";
               ctx.beginPath(); ctx.arc(0, 0, r * 0.09, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
 
-            // 5 Miniature Stone Brazier Pedestals around the altar rim (light up progressively!)
+            // 5 Miniature Stone Brazier Pedestals around the altar rim
             for (let k = 0; k < 5; k++) {
               const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
               const bx = Math.cos(a) * r * 0.84;
               const by = Math.sin(a) * r * 0.84;
               const br = r * 0.16;
-              // Dark stone brazier bowl
-              ctx.fillStyle = isLight ? "#44403c" : "#1c1917";
-              ctx.strokeStyle = isLight ? "#78716c" : "#78716c";
+              ctx.fillStyle = isLight ? "#c4baaa" : "#1c1917";
+              ctx.strokeStyle = isLight ? "#8f8577" : "#78716c";
               ctx.lineWidth = Math.max(0.8, cellW * 0.022);
               ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
               if (k < litBraziers) {
                 const flick = 0.88 + 0.18 * Math.sin(tSec * 14 + k * 1.7);
-                // Warm flickering flame glow
                 const fg = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br * 2.2 * flick);
                 fg.addColorStop(0, "rgba(254, 240, 138, 0.95)");
                 fg.addColorStop(0.45, "rgba(249, 115, 22, 0.72)");
                 fg.addColorStop(1, "rgba(249, 115, 22, 0)");
                 ctx.fillStyle = fg;
                 ctx.beginPath(); ctx.arc(bx, by, br * 2.2 * flick, 0, Math.PI * 2); ctx.fill();
-                // Bright flame dot
                 ctx.fillStyle = "#fef08a";
                 ctx.beginPath(); ctx.arc(bx, by, br * 0.56 * flick, 0, Math.PI * 2); ctx.fill();
               } else {
-                // Dormant unlit ash center
-                ctx.fillStyle = isLight ? "#78716c" : "#44403c";
+                ctx.fillStyle = isLight ? "#a69c8c" : "#44403c";
                 ctx.beginPath(); ctx.arc(bx, by, br * 0.42, 0, Math.PI * 2); ctx.fill();
               }
             }
@@ -2941,8 +4147,8 @@
         const guideCol = isLight ? "#0284c7" : "#38bdf8";
         ctx.save();
         ctx.strokeStyle = guideCol;
-        ctx.shadowColor = guideCol;
-        ctx.shadowBlur = cellW * (isLight ? 0.18 : 0.35);
+        ctx.shadowColor = isLight ? "rgba(2, 132, 199, 0.35)" : guideCol;
+        ctx.shadowBlur = cellW * (isLight ? 0.16 : 0.35);
         ctx.lineWidth = Math.max(3, cellW * 0.11);
         ctx.setLineDash([cellW * 0.25, cellW * 0.2]);
         ctx.lineDashOffset = -(tSec * cellW * 2.2);
@@ -2963,7 +4169,7 @@
         const mx = (pCx + tx) * 0.5, my = (pCy + ty) * 0.5;
         ctx.translate(mx, my);
         ctx.rotate(ang);
-        ctx.fillStyle = isLight ? "#0c4a6e" : "#e0f2fe";
+        ctx.fillStyle = isLight ? "#0369a1" : "#e0f2fe";
         const as = cellW * 0.22;
         ctx.beginPath();
         ctx.moveTo(as, 0);
@@ -2985,8 +4191,8 @@
             // BONUS STAR: Classic 5-pointed golden star ★
             const ro = cellW * 0.23, ri = ro * 0.46;
             ctx.save(); ctx.translate(cx, cy);
-            ctx.fillStyle = isLight ? "#eab308" : "#fde047";
-            ctx.strokeStyle = isLight ? "#a16207" : "#ca8a04";
+            ctx.fillStyle = isLight ? "#facc15" : "#fde047";
+            ctx.strokeStyle = isLight ? "#b45309" : "#ca8a04";
             ctx.lineWidth = Math.max(1, cellW * 0.032);
             ctx.beginPath();
             for (let k = 0; k < 10; k++) {
@@ -2999,33 +4205,28 @@
             ctx.beginPath(); ctx.arc(0, 0, ro * 0.22, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (item === 2) {
-            // ENERGY CORE: Tall Floating Faceted Turquoise-Cyan Crystal Shard (completely distinct from the circular Stone Altar!)
+            // ENERGY CORE: Tall Floating Faceted Turquoise-Cyan Crystal Shard (pure cyan glow fade -> ZERO dark halo!)
             const r = cellW * 0.34, pulse = 1 + Math.sin(tSec * 5.2 + i) * 0.07;
             ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
             const cg = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.45);
-            cg.addColorStop(0, isLight ? "rgba(6,182,212,0.42)" : "rgba(34,211,238,0.62)");
-            cg.addColorStop(1, "rgba(0,0,0,0)");
+            cg.addColorStop(0, isLight ? "rgba(34, 211, 238, 0.36)" : "rgba(34, 211, 238, 0.62)");
+            cg.addColorStop(1, "rgba(34, 211, 238, 0)");
             ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
-            // Tall crystal shard silhouette (6-sided elongated gem)
             const w = r * 0.56, h = r * 1.02, shoulder = r * 0.36;
-            // Left lit facet
-            ctx.fillStyle = isLight ? "#06b6d4" : "#67e8f9";
+            ctx.fillStyle = isLight ? "#22d3ee" : "#67e8f9";
             ctx.beginPath();
             ctx.moveTo(0, -h); ctx.lineTo(-w, -shoulder); ctx.lineTo(-w * 0.78, shoulder); ctx.lineTo(0, h);
             ctx.closePath(); ctx.fill();
-            // Right deeper facet
-            ctx.fillStyle = isLight ? "#0e7490" : "#06b6d4";
+            ctx.fillStyle = isLight ? "#0891b2" : "#06b6d4";
             ctx.beginPath();
             ctx.moveTo(0, -h); ctx.lineTo(w, -shoulder); ctx.lineTo(w * 0.78, shoulder); ctx.lineTo(0, h);
             ctx.closePath(); ctx.fill();
-            // Crisp crystal outline
-            ctx.strokeStyle = isLight ? "#155e75" : "#cffafe";
+            ctx.strokeStyle = isLight ? "#0e7490" : "#cffafe";
             ctx.lineWidth = Math.max(1.2, cellW * 0.038);
             ctx.beginPath();
             ctx.moveTo(0, -h); ctx.lineTo(w, -shoulder); ctx.lineTo(w * 0.78, shoulder); ctx.lineTo(0, h);
             ctx.lineTo(-w * 0.78, shoulder); ctx.lineTo(-w, -shoulder); ctx.closePath();
             ctx.stroke();
-            // Bright inner vertical crystal gleam
             ctx.fillStyle = "#ffffff";
             ctx.beginPath();
             ctx.moveTo(0, -h * 0.55); ctx.lineTo(w * 0.24, -shoulder * 0.25); ctx.lineTo(0, h * 0.45); ctx.lineTo(-w * 0.24, -shoulder * 0.25);
@@ -3035,7 +4236,7 @@
             // SHIELD: Classic Curved Sky-Blue Heraldic Shield Crest
             const r = cellW * 0.28;
             ctx.save(); ctx.translate(cx, cy);
-            ctx.fillStyle = "rgba(14,165,233,0.28)";
+            ctx.fillStyle = isLight ? "rgba(56, 189, 248, 0.24)" : "rgba(14,165,233,0.28)";
             ctx.strokeStyle = isLight ? "#0284c7" : "#38bdf8";
             ctx.lineWidth = Math.max(1.8, cellW * 0.06);
             ctx.beginPath();
@@ -3044,7 +4245,6 @@
             ctx.quadraticCurveTo(r * 0.85, r * 0.45, 0, r * 1.05);
             ctx.quadraticCurveTo(-r * 0.85, r * 0.45, -r * 0.85, -r * 0.62);
             ctx.closePath(); ctx.fill(); ctx.stroke();
-            // Inner bright cross highlight
             ctx.strokeStyle = isLight ? "#0369a1" : "#e0f2fe";
             ctx.lineWidth = Math.max(1.5, cellW * 0.05);
             ctx.beginPath();
@@ -3056,7 +4256,7 @@
         }
       }
 
-      // HOSTILE ENEMIES: All high-contrast Red/Crimson/Dark-Steel silhouettes — ZERO overlap with gold ★ or emerald ⬡!
+      // HOSTILE ENEMIES: Clean crimson-red glows (color-matched alpha 0 stops -> zero muddy black smoke!)
       let pos = itemsBase + gw * gh;
       const nSent = snap[pos++];
       const sentStride = snapVer >= 4 ? 5 : 4;
@@ -3072,24 +4272,22 @@
         ctx.translate(sx, sy);
 
         if (kind === 1) {
-          // ENEMY_CHARGER: Sleek Directional Crimson-Orange Torpedo Missile pointing straight where it fires!
           const charging = sState === 1;
           if (charging) {
             ctx.translate((Math.sin(tSec * 55 + s) * cellW * 0.045), (Math.cos(tSec * 48 + s) * cellH * 0.045));
             const ringR = r * (1.15 + 0.32 * Math.sin(tSec * 18));
-            ctx.strokeStyle = "#facc15";
+            ctx.strokeStyle = "#f59e0b";
             ctx.lineWidth = Math.max(2, cellW * 0.065);
             ctx.setLineDash([r * 0.45, r * 0.3]);
             ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
             ctx.setLineDash([]);
           }
           const cg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.65);
-          cg.addColorStop(0, charging ? "rgba(250,204,21,0.58)" : "rgba(225,29,72,0.55)");
-          cg.addColorStop(1, "rgba(0,0,0,0)");
+          cg.addColorStop(0, charging ? "rgba(250,204,21,0.48)" : (isLight ? "rgba(225,29,72,0.30)" : "rgba(225,29,72,0.55)"));
+          cg.addColorStop(1, charging ? "rgba(250,204,21,0)" : "rgba(225,29,72,0)");
           ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
           const ang = sDir === 0 ? -Math.PI / 2 : (sDir === 1 ? 0 : (sDir === 2 ? Math.PI / 2 : Math.PI));
           ctx.rotate(ang);
-          // Thruster flame tail when lunging
           if (!charging) {
             ctx.fillStyle = "#facc15";
             ctx.beginPath();
@@ -3098,9 +4296,8 @@
             ctx.lineTo(-r * 0.72, r * 0.30);
             ctx.closePath(); ctx.fill();
           }
-          // Arrowhead rocket fuselage
           ctx.fillStyle = "#e11d48";
-          ctx.strokeStyle = isLight ? "#881337" : "#fecdd3";
+          ctx.strokeStyle = isLight ? "#9f1239" : "#fecdd3";
           ctx.lineWidth = Math.max(1.4, cellW * 0.042);
           ctx.beginPath();
           ctx.moveTo(r * 1.15, 0);
@@ -3108,7 +4305,6 @@
           ctx.lineTo(-r * 0.42, 0);
           ctx.lineTo(-r * 0.75, r * 0.78);
           ctx.closePath(); ctx.fill(); ctx.stroke();
-          // High-contrast warning yellow nose stripe
           ctx.fillStyle = "#fde047";
           ctx.beginPath();
           ctx.moveTo(r * 0.65, 0);
@@ -3116,14 +4312,13 @@
           ctx.lineTo(r * 0.05, r * 0.28);
           ctx.closePath(); ctx.fill();
         } else if (kind === 2) {
-          // ENEMY_ORBITER: Dark-Armored Tri-Blade Crimson/Rose Scythe Turret (unmistakably hostile!)
           const og = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.65);
-          og.addColorStop(0, "rgba(244,63,94,0.55)"); og.addColorStop(1, "rgba(0,0,0,0)");
+          og.addColorStop(0, isLight ? "rgba(244,63,94,0.28)" : "rgba(244,63,94,0.55)");
+          og.addColorStop(1, "rgba(244,63,94,0)");
           ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
           ctx.rotate(tSec * (sDir > 0 ? 5.2 : -5.2));
-          // 3 sharp curved scythe blades
           ctx.fillStyle = "#f43f5e";
-          ctx.strokeStyle = "#881337";
+          ctx.strokeStyle = "#9f1239";
           ctx.lineWidth = Math.max(1.2, cellW * 0.036);
           for (let k = 0; k < 3; k++) {
             ctx.save(); ctx.rotate((k * Math.PI * 2) / 3);
@@ -3134,32 +4329,28 @@
             ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.restore();
           }
-          // Dark armored hub + glowing red sensor core
-          ctx.fillStyle = "#18181b";
+          ctx.fillStyle = "#27272a";
           ctx.beginPath(); ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#fb7185";
           ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
         } else if (kind === 3) {
-          // ENEMY_HUNTER: Dark Obsidian Horned Stalker with TWO angry glowing yellow-red eyes!
           const pulse = 1 + 0.08 * Math.sin(tSec * 9 + s);
           ctx.scale(pulse, pulse);
           const hg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.8);
-          hg.addColorStop(0, "rgba(220,38,38,0.68)"); hg.addColorStop(1, "rgba(0,0,0,0)");
+          hg.addColorStop(0, isLight ? "rgba(220,38,38,0.34)" : "rgba(220,38,38,0.68)");
+          hg.addColorStop(1, "rgba(220,38,38,0)");
           ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, r * 1.8, 0, Math.PI * 2); ctx.fill();
-          // Twin curved crimson horns
           ctx.fillStyle = "#dc2626";
           ctx.beginPath();
           ctx.moveTo(-r * 0.45, -r * 0.35); ctx.lineTo(-r * 0.95, -r * 1.10); ctx.lineTo(-r * 0.15, -r * 0.65); ctx.closePath(); ctx.fill();
           ctx.beginPath();
           ctx.moveTo(r * 0.45, -r * 0.35); ctx.lineTo(r * 0.95, -r * 1.10); ctx.lineTo(r * 0.15, -r * 0.65); ctx.closePath(); ctx.fill();
-          // Dark iron shield/skull head
-          ctx.fillStyle = "#18181b";
+          ctx.fillStyle = "#27272a";
           ctx.strokeStyle = "#ef4444";
           ctx.lineWidth = Math.max(1.8, cellW * 0.06);
           ctx.beginPath();
           ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
           ctx.fill(); ctx.stroke();
-          // Two angry glowing eyes looking toward sDir
           const lookDx = sDir === 1 ? r * 0.16 : (sDir === 3 ? -r * 0.16 : 0);
           const lookDy = sDir === 2 ? r * 0.16 : (sDir === 0 ? -r * 0.16 : 0);
           ctx.fillStyle = "#fde047";
@@ -3173,13 +4364,13 @@
           ctx.arc(r * 0.28 + lookDx * 1.25, -r * 0.06 + lookDy * 1.25, r * 0.09, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // ENEMY_PATROL: Spinning Crimson Buzzsaw with dark steel inner gear hub
           const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.55);
-          sg.addColorStop(0, "rgba(225,29,72,0.55)"); sg.addColorStop(1, "rgba(0,0,0,0)");
+          sg.addColorStop(0, isLight ? "rgba(225,29,72,0.28)" : "rgba(225,29,72,0.55)");
+          sg.addColorStop(1, "rgba(225,29,72,0)");
           ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
           ctx.rotate(tSec * 7.5);
           ctx.fillStyle = "#e11d48";
-          ctx.strokeStyle = isLight ? "#881337" : "#fda4af";
+          ctx.strokeStyle = isLight ? "#9f1239" : "#fda4af";
           ctx.lineWidth = Math.max(1.2, cellW * 0.036);
           ctx.beginPath();
           for (let k = 0; k < 16; k++) {
@@ -3188,7 +4379,7 @@
             k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd);
           }
           ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = "#18181b"; ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#27272a"; ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
@@ -3196,11 +4387,12 @@
 
       const nPart = snap[pos++], partStart = pos; pos += nPart * 5;
       const nTrail = snap[pos++];
+      const trailCol = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#f59e0b" : pal.playerGlow);
       for (let t = 0; t < nTrail; t++) {
         const tx = (snap[pos] / 1000 + 0.5) * cellW, ty = (snap[pos + 1] / 1000 + 0.5) * cellH;
         const alpha = Math.max(0, Math.min(1, snap[pos + 2] / 1000)); pos += 3;
         const r = cellW * (0.16 + 0.16 * alpha);
-        ctx.fillStyle = pal.playerGlow; ctx.globalAlpha = alpha * (isLight ? 0.38 : 0.52);
+        ctx.fillStyle = trailCol; ctx.globalAlpha = alpha * (feverLevel >= 2 ? 0.65 : (isLight ? 0.42 : 0.52));
         roundRectPath(ctx, tx - r, ty - r, r * 2, r * 2, r * 0.45); ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -3215,13 +4407,55 @@
         }
         const pr = cellW * 0.35;
         ctx.save(); ctx.translate(pCx, pCy); ctx.scale(sxScale, syScale);
+        if (feverLevel >= 2) {
+          const fRad = pr * (1.62 + 0.18 * Math.sin(tSec * 14));
+          const fg = ctx.createRadialGradient(0, 0, pr * 0.5, 0, 0, fRad);
+          fg.addColorStop(0, feverLevel >= 3 ? "rgba(251, 113, 133, 0.55)" : "rgba(251, 191, 36, 0.52)");
+          fg.addColorStop(1, feverLevel >= 3 ? "rgba(251, 113, 133, 0)" : "rgba(251, 191, 36, 0)");
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(0, 0, fRad, 0, Math.PI * 2); ctx.fill();
+        }
         if (hasShield) { ctx.strokeStyle = "#0ea5e9"; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.beginPath(); ctx.arc(0, 0, pr * 1.38, 0, Math.PI * 2); ctx.stroke(); }
-        ctx.shadowColor = pal.playerGlow; ctx.shadowBlur = cellW * (isLight ? 0.22 : 0.42);
-        ctx.fillStyle = pal.player; roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42); ctx.fill(); ctx.shadowBlur = 0;
+
+        if (isLight) {
+          // Radiant Sunlit Golden Hero in Light Mode (warm amber-gold gradient + golden glow + sparkling eyes!)
+          const hg = ctx.createRadialGradient(0, 0, pr * 0.3, 0, 0, pr * 1.65);
+          hg.addColorStop(0, "rgba(250, 204, 21, 0.42)");
+          hg.addColorStop(1, "rgba(250, 204, 21, 0)");
+          ctx.fillStyle = hg;
+          ctx.beginPath(); ctx.arc(0, 0, pr * 1.65, 0, Math.PI * 2); ctx.fill();
+
+          const bodyGrad = ctx.createLinearGradient(-pr, -pr, pr, pr);
+          bodyGrad.addColorStop(0, "#fef08a");
+          bodyGrad.addColorStop(0.45, "#f59e0b");
+          bodyGrad.addColorStop(1, "#d97706");
+          ctx.fillStyle = bodyGrad;
+          roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42);
+          ctx.fill();
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = Math.max(1.3, cellW * 0.04);
+          ctx.stroke();
+          // Glossy top-left highlight gleam
+          ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+          roundRectPath(ctx, -pr * 0.72, -pr * 0.74, pr * 1.15, pr * 0.42, pr * 0.22);
+          ctx.fill();
+        } else {
+          ctx.shadowColor = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : pal.playerGlow);
+          ctx.shadowBlur = cellW * (feverLevel >= 2 ? 0.58 : 0.42);
+          ctx.fillStyle = pal.player; roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42); ctx.fill(); ctx.shadowBlur = 0;
+        }
+
         let ex = 0, ey = 0;
         if (moveDir === 0) ey = -pr * 0.22; else if (moveDir === 1) ex = pr * 0.22; else if (moveDir === 2) ey = pr * 0.22; else if (moveDir === 3) ex = -pr * 0.22;
-        ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.16;
-        ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.05, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.05, eyeR, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.17;
+        ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.fill();
+        if (isLight) {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex - pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
+          ctx.arc(ex + pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -3234,6 +4468,29 @@
         ctx.globalAlpha = life; ctx.fillStyle = col; ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
       }
       ctx.globalAlpha = 1;
+
+      // Floating Score / FEVER / Altar Open popups
+      if (floatingPopups.length > 0) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const fontPx = Math.max(13, Math.round(cellW * 0.44));
+        ctx.font = `900 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        for (let i = floatingPopups.length - 1; i >= 0; i--) {
+          const p = floatingPopups[i];
+          const frac = Math.max(0, Math.min(1, p.life / p.maxLife));
+          const x = Math.max(cellW * 1.1, Math.min(W - cellW * 1.1, p.gx * cellW));
+          const y = Math.max(cellH * 0.8, (p.gy - (1 - frac) * 0.95) * cellH);
+          ctx.globalAlpha = Math.min(1, frac * 1.5);
+          ctx.lineWidth = Math.max(2.5, fontPx * 0.18);
+          ctx.strokeStyle = isLight ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.82)";
+          ctx.strokeText(p.text, x, y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, x, y);
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
 
       if (swipeFlash.alpha > 0.02) {
         ctx.save(); ctx.translate(swipeFlash.x * W, swipeFlash.y * H);
@@ -3256,6 +4513,10 @@
       lastTs = ts;
       syncBoardSize();
       if (engine && !isAnyModalOpen()) {
+        for (let i = floatingPopups.length - 1; i >= 0; i--) {
+          floatingPopups[i].life -= dt;
+          if (floatingPopups[i].life <= 0) floatingPopups.splice(i, 1);
+        }
         engine.step(dt);
         const snap = engine.snapshot();
         if (snap && snap.length > 40) drawFrame(snap);
@@ -3268,6 +4529,7 @@
     if (window.ResizeObserver) new ResizeObserver(syncBoardSize).observe(stageArea);
 
     async function boot() {
+      applyLanguageUi();
       syncBoardSize();
       beginNewRunId();
       initFirebaseBoard();
@@ -3309,7 +4571,9 @@
         engine = mirror;
         engineLabel = "Blood Engine (Mobile CSP)";
       }
+      document.getElementById("aboutEngineVal").textContent = engineLabel;
       syncDiffButtons(initialDiff);
+      applyControlsVisibility();
       loadOverlay.classList.add("is-hidden");
       requestAnimationFrame(loop);
     }
