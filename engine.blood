@@ -28,14 +28,15 @@ pub const COLOR_WARP: i32 = 6
 pub const MAX_HEARTS: i32 = 5
 pub const START_TIPS: i32 = 3
 pub const MAX_TIPS: i32 = 5
-pub const TIP_COST: i32 = 150
-pub const RETRY_COST: i32 = 100
+pub const TIP_COST_MIN: i32 = 250
+pub const RETRY_COST_MIN: i32 = 250
+pub const REVIVE_COST_MIN: i32 = 400
 
 const PULSE_PERIOD_MS: i32 = 3200
-const COMBO_WINDOW_MS: i32 = 2400
-const CLEAR_WAIT_MS: i32 = 1350
+const COMBO_WINDOW_MS: i32 = 2200
+const CLEAR_WAIT_MS: i32 = 1550
 const HINT_DURATION_MS: i32 = 5500
-const CHARGER_PAUSE_MS: i32 = 620
+const CHARGER_PAUSE_MS: i32 = 740
 const MAX_PARTICLES: u64 = 48
 const MAX_TRAIL: u64 = 14
 
@@ -93,6 +94,8 @@ pub struct Game {
     pub warp_cooldown_ms: i32
     pub time_ms: i32
     pub clear_timer_ms: i32
+    pub last_speed_bonus: i32
+    pub last_clear_ms: i32
     pub trail_accum_ms: i32
     pub sfx_flags: i32
     pub fx_rng: Rng
@@ -140,6 +143,8 @@ pub fn Game.new(seed: u64) -> Game {
         warp_cooldown_ms: 0
         time_ms: 0
         clear_timer_ms: 0
+        last_speed_bonus: 0
+        last_clear_ms: 0
         trail_accum_ms: 0
         sfx_flags: 0
         fx_rng: Rng.from_seed(actual_seed ^ 0xA5A5_5A5A)
@@ -161,6 +166,42 @@ priv fn Game.dash_speed_milli(g: Game) -> i32 {
         2 => 32500
         _ => 36500
     }
+}
+
+/// Meaningful, proportional Tip refill cost: `max(250, 12% of current score)` rounded to nearest 10.
+pub fn Game.current_tip_cost(g: Game) -> i32 {
+    let pct = ((g.score * 12) / 1000) * 10
+    if pct > TIP_COST_MIN { pct } else { TIP_COST_MIN }
+}
+
+/// Meaningful, proportional Retry/Revive penalty ("feel it in the wallet"):
+/// - Mid-stage retry (alive): `max(250, 20% of current score)`
+/// - Revive / Continue from Game Over (restores 5 lives): `max(400, 35% of current score)`
+pub fn Game.current_retry_cost(g: Game) -> i32 {
+    if g.status == STATUS_GAME_OVER {
+        let pct = ((g.score * 35) / 1000) * 10
+        if pct > REVIVE_COST_MIN { pct } else { REVIVE_COST_MIN }
+    } else {
+        let pct = ((g.score * 20) / 1000) * 10
+        if pct > RETRY_COST_MIN { pct } else { RETRY_COST_MIN }
+    }
+}
+
+/// Speed clear bonus based on stage elapsed `time_ms` vs `target_ms = 5500 + par_moves * 1500`.
+pub fn Game.calc_speed_bonus(g: Game) -> i32 {
+    let target_ms = 5500 + g.stage.par_moves * 1500
+    let t = g.time_ms
+    if t >= target_ms {
+        return 0
+    }
+    let fast_cut = (target_ms * 40) / 100
+    if t <= fast_cut {
+        return 120
+    }
+    let rem = target_ms - t
+    let span = target_ms - fast_cut
+    let raw = 10 + (rem * 100) / span
+    (raw / 5) * 5
 }
 
 priv fn Game.load_stage(mut g: Game, stage_num: i32) {
@@ -187,6 +228,8 @@ priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     g.warp_cooldown_ms = 0
     g.time_ms = 0
     g.clear_timer_ms = 0
+    g.last_speed_bonus = 0
+    g.last_clear_ms = 0
     g.trail_accum_ms = 0
     g.clear_hint()
     g.particles.clear()
@@ -201,10 +244,12 @@ pub fn Game.set_difficulty(mut g: Game, diff: i32, new_seed: u64) {
 }
 
 /// Paid retry/continue on the EXACT SAME stage where the player failed (or is currently playing).
+/// Deducts `current_retry_cost()` (`20%` mid-stage / `35%` Game Over revive, with floors `250`/`400`).
 pub fn Game.retry_same_stage(mut g: Game) -> bool {
     if g.status == STATUS_STAGE_CLEAR { return false }
-    if g.score < RETRY_COST { return false }
-    g.score -= RETRY_COST
+    let cost = g.current_retry_cost()
+    if g.score < cost { return false }
+    g.score -= cost
     if g.status == STATUS_GAME_OVER {
         g.hearts = MAX_HEARTS
         g.has_shield = false
@@ -272,10 +317,11 @@ pub fn Game.use_tip(mut g: Game) -> bool {
     true
 }
 
-/// Spends `TIP_COST` (`150`) earned points to refill +1 Tip (up to `MAX_TIPS`).
+/// Spends `current_tip_cost()` earned points to refill +1 Tip (up to `MAX_TIPS`).
 pub fn Game.buy_tip(mut g: Game) -> bool {
-    if g.tips >= MAX_TIPS || g.score < TIP_COST { return false }
-    g.score -= TIP_COST
+    let cost = g.current_tip_cost()
+    if g.tips >= MAX_TIPS || g.score < cost { return false }
+    g.score -= cost
     g.tips += 1
     g.sfx_flags = g.sfx_flags | SFX_BUY
     true
@@ -347,18 +393,20 @@ priv fn Game.pulse_progress_milli(g: Game) -> i32 {
     }
 }
 
-priv fn Game.add_score(mut g: Game, pts: i32) {
+priv fn Game.add_score(mut g: Game, pts: i32) -> i32 {
     let mult_pct: i32 = match g.difficulty {
         0 => 75
         1 => 100
-        2 => 150
-        _ => 200
+        2 => 135
+        _ => 175
     }
     let scaled = (pts * mult_pct) / 100
-    g.score += if scaled < 1 && pts > 0 { 1 } else { scaled }
+    let delta = if scaled < 1 && pts > 0 { 1 } else { scaled }
+    g.score += delta
     if g.score > g.best_score {
         g.best_score = g.score
     }
+    delta
 }
 
 priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
@@ -460,16 +508,16 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     let item = g.stage.items[idx]
     if item == ITEM_GEM {
         g.stage.items[idx] = ITEM_NONE
-        g.add_score(10 * g.combo)
-        if g.combo < 12 { g.combo += 1 }
+        let _ = g.add_score(5 + (g.combo - 1) * 2)
+        if g.combo < 6 { g.combo += 1 }
         g.combo_timer_ms = COMBO_WINDOW_MS
         g.sfx_flags = g.sfx_flags | SFX_GEM
         g.spawn_burst(cx * 1000, cy * 1000, 6, COLOR_GEM)
     } else if item == ITEM_CORE {
         g.stage.items[idx] = ITEM_NONE
         g.cores_collected += 1
-        g.add_score(100 + g.stage_num * 15)
-        if g.combo < 12 { g.combo += 1 }
+        let _ = g.add_score(30 + g.stage_num * 4)
+        if g.combo < 6 { g.combo += 1 }
         g.combo_timer_ms = COMBO_WINDOW_MS
         g.sfx_flags = g.sfx_flags | SFX_CORE
         g.spawn_burst(cx * 1000, cy * 1000, 14, COLOR_CORE)
@@ -481,7 +529,7 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     } else if item == ITEM_SHIELD {
         g.stage.items[idx] = ITEM_NONE
         g.has_shield = true
-        g.add_score(50)
+        let _ = g.add_score(20)
         g.sfx_flags = g.sfx_flags | SFX_SHIELD
         g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_SHIELD)
     }
@@ -505,15 +553,18 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.is_moving = false
         g.queued_dir = -1
         g.clear_hint()
-        let par_cap = g.stage.par_moves + 8
+        let par_cap = g.stage.par_moves + 6
         let eff_bonus = if g.moves <= g.stage.par_moves {
-            150
+            60
         } else if g.moves < par_cap {
-            (par_cap - g.moves) * 15
+            (par_cap - g.moves) * 8
         } else {
             0
         }
-        g.add_score(250 + g.stage_num * 50 + eff_bonus)
+        let raw_speed = g.calc_speed_bonus()
+        let _ = g.add_score(80 + g.stage_num * 15 + eff_bonus)
+        g.last_speed_bonus = if raw_speed > 0 { g.add_score(raw_speed) } else { 0 }
+        g.last_clear_ms = g.time_ms
         g.status = STATUS_STAGE_CLEAR
         g.clear_timer_ms = CLEAR_WAIT_MS
         g.sfx_flags = g.sfx_flags | SFX_STAGE_CLEAR
@@ -609,7 +660,7 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
 }
 
 priv fn hunter_tile_passable(t: i32) -> bool {
-    t == TILE_EMPTY || t == TILE_PULSE_SPIKE || t == TILE_PORTAL
+    t == TILE_EMPTY || t == TILE_PULSE_SPIKE
 }
 
 priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
@@ -641,7 +692,7 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
             if naux > 0 {
                 naux = if naux > dt_ms { naux - dt_ms } else { 0 }
             } else {
-                let burst_spd = (s.speed_milli * 21) / 10
+                let burst_spd = (s.speed_milli * 175) / 100
                 let delta = (burst_spd * dt_ms) / 1000
                 let cur_p = if s.axis == 0 { s.x_milli } else { s.y_milli }
                 let np = cur_p + s.vel_dir * delta
@@ -681,7 +732,7 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
                 else if !cw && ny >= y1 { ny = y1; nvel = 2 }
             }
         } else {
-            // ENEMY_HUNTER: grid-aligned stalker moving smoothly cell-to-cell toward the player
+            // ENEMY_HUNTER: grid-aligned stalker moving smoothly cell-to-cell, never entering Start or Portal
             let tx_m = nmax * 1000
             let ty_m = naux * 1000
             let delta = (s.speed_milli * dt_ms) / 1000
@@ -701,6 +752,9 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
                     let cand_x = cx + dir_dx(dir)
                     let cand_y = cy + dir_dy(dir)
                     if !in_bounds(gw, gh, cand_x, cand_y) { continue }
+                    if (cand_x == g.stage.start_x && cand_y == g.stage.start_y) || (cand_x == g.stage.portal_x && cand_y == g.stage.portal_y) {
+                        continue
+                    }
                     if !hunter_tile_passable(g.stage.tiles[cell_idx(gw, cand_x, cand_y)]) { continue }
                     let md = manhattan(cand_x, cand_y, g.cell_x, g.cell_y) * 10
                     let pen = if dir == rev_dir { 14 } else { 0 }
@@ -740,7 +794,7 @@ priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
         if g.status == STATUS_PLAYING && g.invuln_ms == 0 {
             let dx = g.player_x_milli - nx
             let dy = g.player_y_milli - ny
-            if dx * dx + dy * dy < 540 * 540 {
+            if dx * dx + dy * dy < 510 * 510 {
                 g.damage_player()
             }
         }
@@ -852,15 +906,15 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     g.step_fx(dt)
 }
 
-/// Packs the complete game render snapshot (v4: dynamic grid + typed enemies) into a flat `i32` buffer.
+/// Packs the complete game render snapshot (v5: dynamic grid, proportional costs, speed bonus, facing dir).
 pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     let gw = g.stage.width
     let gh = g.stage.height
     let cells = (gw * gh).to_u64()
-    let min_cap: u64 = 41 + cells + cells + 16
+    let min_cap: u64 = 43 + cells + cells + 16
     if out.len() < min_cap { return 0 }
 
-    out[0] = 4
+    out[0] = 5
     out[1] = gw
     out[2] = gh
     out[3] = g.status
@@ -894,16 +948,18 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[31] = g.clear_timer_ms
     out[32] = g.stage.par_moves
     out[33] = g.tips
-    out[34] = TIP_COST
-    out[35] = RETRY_COST
+    out[34] = g.current_tip_cost()
+    out[35] = g.current_retry_cost()
     out[36] = if g.hint_timer_ms > 0 { g.hint_dir } else { -1 }
     out[37] = g.hint_tx
     out[38] = g.hint_ty
     out[39] = g.hint_steps_left
     out[40] = g.difficulty
+    out[41] = g.last_speed_bonus
+    out[42] = g.last_clear_ms
     g.sfx_flags = 0
 
-    let pos: u64 = 41
+    let pos: u64 = 43
     for i in 0..cells {
         out[pos] = g.stage.tiles[i]
         pos += 1
@@ -926,10 +982,20 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
         } else {
             0
         }
+        // Encode facing direction (0=Up, 1=Right, 2=Down, 3=Left) for Patrol/Charger/Hunter; spin dir for Orbiter
+        let dir_code: i32 = if s.kind == ENEMY_PATROL || s.kind == ENEMY_CHARGER {
+            if s.axis == 0 {
+                if s.vel_dir >= 0 { DIR_RIGHT } else { DIR_LEFT }
+            } else {
+                if s.vel_dir >= 0 { DIR_DOWN } else { DIR_UP }
+            }
+        } else {
+            s.axis
+        }
         out[pos] = s.x_milli
         out[pos + 1] = s.y_milli
         out[pos + 2] = s.kind
-        out[pos + 3] = s.axis
+        out[pos + 3] = dir_code
         out[pos + 4] = state_flag
         pos += 5
     }

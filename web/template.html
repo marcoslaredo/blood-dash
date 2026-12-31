@@ -1085,14 +1085,37 @@
     function loadAllLocalCaches() {
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { 0: memBoards[0].slice(), 1: memBoards[1].slice(), 2: memBoards[2].slice(), 3: memBoards[3].slice() };
-        const parsed = JSON.parse(raw);
-        return {
-          0: normalizeScoreList(parsed && parsed[0], 0),
-          1: normalizeScoreList(parsed && parsed[1], 1),
-          2: normalizeScoreList(parsed && parsed[2], 2),
-          3: normalizeScoreList(parsed && parsed[3], 3)
-        };
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            0: normalizeScoreList(parsed && parsed[0], 0),
+            1: normalizeScoreList(parsed && parsed[1], 1),
+            2: normalizeScoreList(parsed && parsed[2], 2),
+            3: normalizeScoreList(parsed && parsed[3], 3)
+          };
+        }
+        // Safe automatic migration from legacy single-list v1 cache if present
+        const legacyRaw = window.localStorage.getItem("blood_dash_scoreboard_v1");
+        if (legacyRaw) {
+          const legacyArr = JSON.parse(legacyRaw);
+          if (Array.isArray(legacyArr) && legacyArr.length > 0) {
+            const buckets = { 0: [], 1: [], 2: [], 3: [] };
+            for (const e of legacyArr) {
+              const d = clampDiff(e && e.difficulty !== undefined ? e.difficulty : 1);
+              buckets[d].push(e);
+            }
+            const migrated = {
+              0: normalizeScoreList(buckets[0], 0),
+              1: normalizeScoreList(buckets[1], 1),
+              2: normalizeScoreList(buckets[2], 2),
+              3: normalizeScoreList(buckets[3], 3)
+            };
+            memBoards = migrated;
+            try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (_) {}
+            return migrated;
+          }
+        }
+        return { 0: memBoards[0].slice(), 1: memBoards[1].slice(), 2: memBoards[2].slice(), 3: memBoards[3].slice() };
       } catch (_) {
         return { 0: memBoards[0].slice(), 1: memBoards[1].slice(), 2: memBoards[2].slice(), 3: memBoards[3].slice() };
       }
@@ -1938,7 +1961,7 @@
         g.stageNum = n; g.stage = st; g.status = 0; g.coresCol = 0; g.portalOpen = false;
         g.combo = 1; g.comboMs = 0; g.moves = 0; g.cx = st.sx; g.cy = st.sy;
         g.px = st.sx * 1000; g.py = st.sy * 1000; g.moveDir = -1; g.qDir = -1; g.moving = false;
-        g.squashMs = 0; g.invulnMs = 550; g.timeMs = 0; g.clearMs = 0; g.trailAcc = 0;
+        g.squashMs = 0; g.invulnMs = 550; g.timeMs = 0; g.clearMs = 0; g.lastSpeedBonus = 0; g.lastClearMs = 0; g.trailAcc = 0;
         clearHint(); g.particles = []; g.trail = [];
         burst(g.px, g.py, 12, 0);
       };
@@ -1951,7 +1974,16 @@
       const pulsePeriod = () => g.diff === 2 ? 2600 : (g.diff === 3 ? 2100 : 3200);
       const pulsePhase = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? 0 : (t < ds ? 1 : 2); };
       const pulseProg = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? ((t * 1000) / ws) | 0 : (t < ds ? (((t - ws) * 1000) / (ds - ws)) | 0 : (((t - ds) * 1000) / (p - ds)) | 0); };
-      const addScore = (pts) => { const m = g.diff === 0 ? 75 : (g.diff === 1 ? 100 : (g.diff === 2 ? 150 : 200)); const sc = ((pts * m) / 100) | 0; g.score += (sc < 1 && pts > 0) ? 1 : sc; if (g.score > g.best) g.best = g.score; };
+      const addScore = (pts) => { const m = g.diff === 0 ? 75 : (g.diff === 1 ? 100 : (g.diff === 2 ? 135 : 175)); const sc = ((pts * m) / 100) | 0; const d = (sc < 1 && pts > 0) ? 1 : sc; g.score += d; if (g.score > g.best) g.best = g.score; return d; };
+      const curTipCost = () => Math.max(250, (((g.score * 12) / 1000) | 0) * 10);
+      const curRetryCost = () => g.status === 2 ? Math.max(400, (((g.score * 35) / 1000) | 0) * 10) : Math.max(250, (((g.score * 20) / 1000) | 0) * 10);
+      const calcSpeedBonus = () => {
+        const tgt = 5500 + g.stage.par * 1500, t = g.timeMs;
+        if (t >= tgt) return 0;
+        const fast = ((tgt * 40) / 100) | 0;
+        if (t <= fast) return 120;
+        return ((((10 + ((tgt - t) * 100) / (tgt - fast)) | 0) / 5) | 0) * 5;
+      };
       const dashSpeed = () => g.diff === 0 ? 25000 : (g.diff === 1 ? 28500 : (g.diff === 2 ? 32500 : 36500));
       const hurt = () => {
         if (g.invulnMs > 0 || g.status !== 0) return;
@@ -1972,18 +2004,21 @@
       };
       const enter = (cx, cy) => {
         const gw = g.stage.gw; g.cx = cx; g.cy = cy; const i = cy * gw + cx, it = g.stage.items[i];
-        if (it === 1) { g.stage.items[i] = 0; addScore(10 * g.combo); if (g.combo < 12) g.combo++; g.comboMs = 2400; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
+        if (it === 1) { g.stage.items[i] = 0; addScore(5 + (g.combo - 1) * 2); if (g.combo < 6) g.combo++; g.comboMs = 2200; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
         else if (it === 2) {
-          g.stage.items[i] = 0; g.coresCol++; addScore(100 + g.stageNum * 15); if (g.combo < 12) g.combo++; g.comboMs = 2400; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
+          g.stage.items[i] = 0; g.coresCol++; addScore(30 + g.stageNum * 4); if (g.combo < 6) g.combo++; g.comboMs = 2200; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
           if (g.coresCol >= g.stage.coresTotal && !g.portalOpen) { g.portalOpen = true; g.sfx |= 16; burst(g.stage.px * 1000, g.stage.py * 1000, 20, 3); }
-        } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(50); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
+        } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(20); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
         const t = g.stage.tiles[i];
         if (t === 2 || (t === 4 && pulsePhase() === 2)) { g.px = cx * 1000; g.py = cy * 1000; hurt(); return true; }
         if (t === 3 && g.portalOpen) {
           g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; clearHint();
-          const cap = g.stage.par + 8;
-          addScore(250 + g.stageNum * 50 + (g.moves <= g.stage.par ? 150 : (g.moves < cap ? (cap - g.moves) * 15 : 0)));
-          g.status = 1; g.clearMs = 1350; g.sfx |= 32; burst(cx * 1000, cy * 1000, 28, 3); return true;
+          const cap = g.stage.par + 6;
+          const rawSpd = calcSpeedBonus();
+          addScore(80 + g.stageNum * 15 + (g.moves <= g.stage.par ? 60 : (g.moves < cap ? (cap - g.moves) * 8 : 0)));
+          g.lastSpeedBonus = rawSpd > 0 ? addScore(rawSpd) : 0;
+          g.lastClearMs = g.timeMs;
+          g.status = 1; g.clearMs = 1550; g.sfx |= 32; burst(cx * 1000, cy * 1000, 28, 3); return true;
         }
         if ((t === 5 && g.stage.wb >= 0) || (t === 6 && g.stage.wa >= 0)) {
           const d0 = t === 5 ? g.stage.wb : g.stage.wa;
@@ -1994,11 +2029,12 @@
         return false;
       };
       return {
-        init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, fxRng: makeRng(seed) }; loadStage(1); },
+        init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, lastSpeedBonus: 0, lastClearMs: 0, fxRng: makeRng(seed) }; loadStage(1); },
         swipe(d) { if (g.status === 1) { this.nextStage(); return; } if (g.status === 2) return; if (g.moving) g.qDir = d; else tryStart(d); },
         retryPaid() {
-          if (g.status === 1 || g.score < RETRY_COST) return 0;
-          g.score -= RETRY_COST;
+          const cost = curRetryCost();
+          if (g.status === 1 || g.score < cost) return 0;
+          g.score -= cost;
           if (g.status === 2) { g.hearts = MAX_HEARTS; g.hasShield = false; }
           g.sfx |= 2048;
           loadStage(g.stageNum);
@@ -2017,8 +2053,9 @@
           return 1;
         },
         buyTip() {
-          if (g.tips >= MAX_TIPS || g.score < TIP_COST) return 0;
-          g.score -= TIP_COST; g.tips++; g.sfx |= 2048; return 1;
+          const cost = curTipCost();
+          if (g.tips >= MAX_TIPS || g.score < cost) return 0;
+          g.score -= cost; g.tips++; g.sfx |= 2048; return 1;
         },
         nextStage() { if (g.status === 1) { const nx = g.stageNum + 1; if (nx % 3 === 1 && g.hearts < MAX_HEARTS) g.hearts++; loadStage(nx); } },
         step(dt) {
@@ -2062,9 +2099,9 @@
             } else if (s.kind === 1) {
               if (s.aux > 0) s.aux = Math.max(0, s.aux - dt);
               else {
-                const d = ((((s.spd * 21) / 10) * dt) / 1000) | 0;
+                const d = ((((s.spd * 175) / 100) * dt) / 1000) | 0;
                 let np = (s.axis === 0 ? s.x : s.y) + s.dir * d;
-                if (np >= s.max) { np = s.max; s.dir = -1; s.aux = 620; } else if (np <= s.min) { np = s.min; s.dir = 1; s.aux = 620; }
+                if (np >= s.max) { np = s.max; s.dir = -1; s.aux = 740; } else if (np <= s.min) { np = s.min; s.dir = 1; s.aux = 740; }
                 if (s.axis === 0) s.x = np; else s.y = np;
               }
             } else if (s.kind === 2) {
@@ -2082,8 +2119,9 @@
                 for (let dd = 0; dd < 4; dd++) {
                   const kx = cx + DX[dd], ky = cy + DY[dd];
                   if (kx < 0 || kx >= gw || ky < 0 || ky >= gh) continue;
+                  if ((kx === g.stage.sx && ky === g.stage.sy) || (kx === g.stage.px && ky === g.stage.py)) continue;
                   const t = g.stage.tiles[ky * gw + kx];
-                  if (t !== 0 && t !== 4 && t !== 3) continue;
+                  if (t !== 0 && t !== 4) continue;
                   const sc = manh(kx, ky, g.cx, g.cy) * 10 + (dd === rev ? 14 : 0);
                   if (sc < bs) { bs = sc; bd = dd; }
                 }
@@ -2094,30 +2132,31 @@
               }
             }
             if (g.status === 0 && g.invulnMs === 0) {
-              const dx = g.px - s.x, dy = g.py - s.y; if (dx * dx + dy * dy < 540 * 540) hurt();
+              const dx = g.px - s.x, dy = g.py - s.y; if (dx * dx + dy * dy < 510 * 510) hurt();
             }
           }
           stepFx();
         },
         snapshot() {
           const o = snapBuf, gw = g.stage.gw, gh = g.stage.gh, cells = gw * gh;
-          o[0] = 4; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
+          o[0] = 5; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
           o[6] = g.score; o[7] = g.best; o[8] = g.hearts; o[9] = MAX_HEARTS; o[10] = g.hasShield ? 1 : 0;
           o[11] = g.coresCol; o[12] = g.stage.coresTotal; o[13] = g.portalOpen ? 1 : 0; o[14] = g.combo;
           o[15] = g.comboMs; o[16] = g.moves; o[17] = g.px; o[18] = g.py; o[19] = g.moveDir; o[20] = g.moving ? 1 : 0;
           o[21] = g.squashMs; o[22] = g.squashDir; o[23] = g.invulnMs; o[24] = g.shakeMs;
           o[25] = pulsePhase(); o[26] = pulseProg(); o[27] = g.timeMs; o[28] = g.stage.seed | 0; o[29] = 0;
           o[30] = g.sfx; o[31] = g.clearMs; o[32] = g.stage.par;
-          o[33] = g.tips; o[34] = TIP_COST; o[35] = RETRY_COST;
+          o[33] = g.tips; o[34] = curTipCost(); o[35] = curRetryCost();
           o[36] = g.hintMs > 0 ? g.hintDir : -1; o[37] = g.hintTx; o[38] = g.hintTy; o[39] = g.hintSteps;
-          o[40] = g.diff;
+          o[40] = g.diff; o[41] = g.lastSpeedBonus; o[42] = g.lastClearMs;
           g.sfx = 0;
-          let p = 41;
+          let p = 43;
           for (let i = 0; i < cells; i++) o[p++] = g.stage.tiles[i];
           for (let i = 0; i < cells; i++) o[p++] = g.stage.items[i];
           o[p++] = g.stage.sentinels.length;
           for (const s of g.stage.sentinels) {
-            o[p++] = s.x; o[p++] = s.y; o[p++] = s.kind; o[p++] = s.axis;
+            const dCode = (s.kind <= 1) ? (s.axis === 0 ? (s.dir >= 0 ? 1 : 3) : (s.dir >= 0 ? 2 : 0)) : s.axis;
+            o[p++] = s.x; o[p++] = s.y; o[p++] = s.kind; o[p++] = dCode;
             o[p++] = (s.kind === 1 && s.aux > 0) || (s.kind === 3 && s.dir > 0) ? 1 : 0;
           }
           o[p++] = g.particles.length;
@@ -2582,7 +2621,14 @@
       c.closePath();
     }
 
+    function formatCompactPts(n) {
+      if (n >= 10000) return `${(n / 1000).toFixed(0)}k`;
+      if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+      return String(n);
+    }
+
     function drawFrame(snap) {
+      const snapVer = snap[0];
       const gw = snap[1], gh = snap[2], status = snap[3], stageNum = snap[4];
       const themeIdx = snap[5] % BIOMES.length, biomeDef = BIOMES[themeIdx];
       const pal = currentTheme === "light" ? biomeDef.light : biomeDef.dark;
@@ -2596,7 +2642,9 @@
       const seedLo = snap[28] >>> 0, sfxFlags = snap[30], parMoves = snap[32];
       const tips = snap[33], tipCost = snap[34], retryCost = snap[35];
       const hintDir = snap[36], hintTx = snap[37], hintTy = snap[38], hintSteps = snap[39];
-      const difficulty = snap[0] >= 3 ? snap[40] : 1;
+      const difficulty = snapVer >= 3 ? snap[40] : 1;
+      const lastSpeedBonus = snapVer >= 5 ? snap[41] : 0;
+      const lastClearMs = snapVer >= 5 ? snap[42] : 0;
 
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost };
       playSfx(sfxFlags, combo);
@@ -2605,7 +2653,7 @@
       loadStagePhoto(stageNum, lastSeedHex);
       const bestAllTime = Math.max(score, sessionBest, getAllTimeBest());
 
-      const hudKey = `${currentTheme}|${difficulty}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${hintDir}|${hintSteps}|${currentRunSavedScore}`;
+      const hudKey = `${currentTheme}|${difficulty}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${tipCost}|${retryCost}|${hintDir}|${hintSteps}|${lastSpeedBonus}|${currentRunSavedScore}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
         syncDiffButtons(difficulty);
@@ -2621,7 +2669,7 @@
 
         const cb = document.getElementById("coresBadge");
         cb.classList.toggle("open", portalOpen);
-        cb.textContent = portalOpen ? "PORTAL OPEN!" : `◆ ${coresCol}/${coresTot}`;
+        cb.textContent = portalOpen ? "PORTAL OPEN!" : `⬡ ${coresCol}/${coresTot}`;
 
         document.getElementById("movesPar").textContent = `${moves} / PAR ${parMoves}`;
         const comboEl = document.getElementById("comboBadge");
@@ -2632,11 +2680,11 @@
           tipBtnLabel.textContent = `Tip ${tips}`;
           btnTip.className = "action-btn tip-ready";
         } else {
-          tipBtnLabel.textContent = `+1 (${tipCost}p)`;
+          tipBtnLabel.textContent = `+1 (${formatCompactPts(tipCost)}p)`;
           btnTip.className = score >= tipCost ? "action-btn tip-buy" : "action-btn dimmed";
         }
 
-        retryBtnLabel.textContent = `${retryCost}p`;
+        retryBtnLabel.textContent = `${formatCompactPts(retryCost)}p`;
         btnRetry.classList.toggle("dimmed", score < retryCost || status === 1);
 
         if (hintDir >= 0 && status === 0) {
@@ -2652,15 +2700,18 @@
         clearOverlay.classList.toggle("is-hidden", status !== 1);
         if (status === 1) {
           document.getElementById("clearTitle").textContent = `Stage ${stageNum} Clear!`;
-          const parNote = moves <= parMoves ? "★ PAR ACHIEVED!" : `Par: ${parMoves}`;
-          document.getElementById("clearStats").textContent = `${DIFF_NAMES[difficulty]} • Moves: ${moves} • ${parNote}`;
+          const parNote = moves <= parMoves ? "★ PAR!" : `Par ${parMoves}`;
+          const secTxt = lastClearMs > 0 ? `${(lastClearMs / 1000).toFixed(1)}s` : "";
+          const spdTxt = lastSpeedBonus > 0 ? `⚡ Speed +${lastSpeedBonus}` : "";
+          const parts = [DIFF_NAMES[difficulty], secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
+          document.getElementById("clearStats").textContent = parts.join(" • ");
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
         if (status === 2) {
           const canContinue = score >= retryCost;
           btnContinuePaid.disabled = !canContinue;
           continueMainText.textContent = `↺ Continue Stage ${stageNum}`;
-          continueCostPill.textContent = canContinue ? `-${retryCost} pts` : `Need ${retryCost}p`;
+          continueCostPill.textContent = canContinue ? `-${formatCompactPts(retryCost)} pts` : `Need ${formatCompactPts(retryCost)}p`;
           if (prevStatus !== 2) {
             const { userRank } = buildBoardDisplayModel();
             const isTop = score > 0 && score >= getAllTimeBest();
@@ -2704,7 +2755,7 @@
       for (let x = 1; x < gw; x++) { ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, H); ctx.stroke(); }
       for (let y = 1; y < gh; y++) { ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(W, y * cellH); ctx.stroke(); }
 
-      const tilesBase = snap[0] >= 3 ? 41 : 40, itemsBase = tilesBase + gw * gh;
+      const tilesBase = snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40), itemsBase = tilesBase + gw * gh;
 
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
@@ -2713,7 +2764,6 @@
           if (tile === 1) {
             const pad = cellW * 0.055;
             if (isLight) {
-              // Subtle tactile stone shadow in Light Mode
               roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.04, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
               ctx.fillStyle = "rgba(24, 24, 27, 0.10)";
               ctx.fill();
@@ -2725,13 +2775,27 @@
             roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
             ctx.fillStyle = pal.wallInner; ctx.fill();
           } else if (tile === 2) {
-            const r = cellW * 0.36, pulse = 0.92 + Math.sin(tSec * 6 + i) * 0.08;
-            ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-            ctx.fillStyle = pal.hazard + "2b"; ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = pal.hazard; ctx.beginPath();
-            for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, rd = k % 2 === 0 ? r : r * 0.42; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
-            ctx.closePath(); ctx.fill();
-            ctx.fillStyle = isLight ? "#fff7ed" : "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2); ctx.fill();
+            // STATIC SPIKE TRAP: Dark steel octagonal floor plate + sharp crimson X-blades (distinct from stars & moving enemies!)
+            const r = cellW * 0.36;
+            ctx.save(); ctx.translate(cx, cy);
+            roundRectPath(ctx, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76, cellW * 0.12);
+            ctx.fillStyle = isLight ? "rgba(39, 39, 42, 0.16)" : "rgba(15, 15, 20, 0.78)";
+            ctx.fill();
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.stroke();
+            // Diagonal X-blades
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = Math.max(2.2, cellW * 0.095);
+            ctx.lineCap = "round";
+            const d = r * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(-d, -d); ctx.lineTo(d, d);
+            ctx.moveTo(d, -d); ctx.lineTo(-d, d);
+            ctx.stroke();
+            // Center iron bolt
+            ctx.fillStyle = isLight ? "#18181b" : "#fca5a5";
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (tile === 4) {
             const r = cellW * 0.36;
@@ -2819,121 +2883,217 @@
         ctx.restore();
       }
 
+      // FRIENDLY COLLECTIBLES: Gold 5-point Star ★ | Emerald Hex Power Cell ⬡ | Sky-Blue Shield Crest
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
           const i = y * gw + x, item = snap[itemsBase + i];
           if (!item) continue;
-          const cx = (x + 0.5) * cellW, cy = (y + 0.5) * cellH + Math.sin(tSec * 4.5 + i) * cellH * 0.05;
+          const cx = (x + 0.5) * cellW, cy = (y + 0.5) * cellH + Math.sin(tSec * 4.5 + i) * cellH * 0.045;
           if (item === 1) {
-            const r = cellW * 0.14;
-            ctx.fillStyle = pal.gem; ctx.beginPath();
-            ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.fill();
+            // BONUS STAR: Classic 5-pointed golden star ★
+            const ro = cellW * 0.23, ri = ro * 0.46;
+            ctx.save(); ctx.translate(cx, cy);
+            ctx.fillStyle = isLight ? "#eab308" : "#fde047";
+            ctx.strokeStyle = isLight ? "#a16207" : "#ca8a04";
+            ctx.lineWidth = Math.max(1, cellW * 0.032);
+            ctx.beginPath();
+            for (let k = 0; k < 10; k++) {
+              const a = -Math.PI / 2 + (k * Math.PI) / 5;
+              const rd = k % 2 === 0 ? ro : ri;
+              k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(0, 0, ro * 0.22, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
           } else if (item === 2) {
-            const r = cellW * 0.28, pulse = 1 + Math.sin(tSec * 6 + i) * 0.1;
+            // ENERGY CORE: Electric Emerald-Teal Rotating Hexagonal Power Cell (zero visual overlap with red/orange enemies!)
+            const r = cellW * 0.30, pulse = 1 + Math.sin(tSec * 5.5 + i) * 0.08;
+            const coreCol = isLight ? "#059669" : "#34d399";
+            const coreRim = isLight ? "#047857" : "#a7f3d0";
             ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-            const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.55);
-            cg.addColorStop(0, pal.core + (isLight ? "66" : "aa")); cg.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
-            ctx.rotate(tSec * 1.6); ctx.fillStyle = pal.core; ctx.beginPath();
-            ctx.moveTo(0, -r); ctx.lineTo(r * 0.85, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.85, 0); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+            const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.65);
+            cg.addColorStop(0, isLight ? "rgba(16,185,129,0.45)" : "rgba(52,211,153,0.62)");
+            cg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+            // Outer rotating dashed energy ring
+            ctx.save(); ctx.rotate(-tSec * 2.2);
+            ctx.strokeStyle = coreRim; ctx.lineWidth = Math.max(1.5, cellW * 0.048);
+            ctx.setLineDash([r * 0.55, r * 0.4]);
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]); ctx.restore();
+            // Solid glowing hexagon cell
+            ctx.fillStyle = coreCol;
+            ctx.strokeStyle = coreRim;
+            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3 - Math.PI / 6;
+              k === 0 ? ctx.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82) : ctx.lineTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (item === 3) {
-            const r = cellW * 0.25;
-            ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = "#0ea5e9"; ctx.fillStyle = "rgba(14,165,233,0.22)";
-            ctx.lineWidth = Math.max(2, cellW * 0.055); ctx.beginPath();
-            for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 6; k === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-            ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+            // SHIELD: Classic Curved Sky-Blue Heraldic Shield Crest
+            const r = cellW * 0.28;
+            ctx.save(); ctx.translate(cx, cy);
+            ctx.fillStyle = "rgba(14,165,233,0.28)";
+            ctx.strokeStyle = isLight ? "#0284c7" : "#38bdf8";
+            ctx.lineWidth = Math.max(1.8, cellW * 0.06);
+            ctx.beginPath();
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.85, -r * 0.62);
+            ctx.quadraticCurveTo(r * 0.85, r * 0.45, 0, r * 1.05);
+            ctx.quadraticCurveTo(-r * 0.85, r * 0.45, -r * 0.85, -r * 0.62);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Inner bright cross highlight
+            ctx.strokeStyle = isLight ? "#0369a1" : "#e0f2fe";
+            ctx.lineWidth = Math.max(1.5, cellW * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.48); ctx.lineTo(0, r * 0.45);
+            ctx.moveTo(-r * 0.36, -r * 0.06); ctx.lineTo(r * 0.36, -r * 0.06);
+            ctx.stroke();
+            ctx.restore();
           }
         }
       }
 
+      // HOSTILE ENEMIES: All high-contrast Red/Crimson/Dark-Steel silhouettes — ZERO overlap with gold ★ or emerald ⬡!
       let pos = itemsBase + gw * gh;
       const nSent = snap[pos++];
-      const sentStride = snap[0] >= 4 ? 5 : 4;
+      const sentStride = snapVer >= 4 ? 5 : 4;
       for (let s = 0; s < nSent; s++) {
         const sx = (snap[pos] / 1000 + 0.5) * cellW;
         const sy = (snap[pos + 1] / 1000 + 0.5) * cellH;
         const kind = sentStride >= 5 ? snap[pos + 2] : 0;
-        const sAxis = sentStride >= 5 ? snap[pos + 3] : snap[pos + 2];
+        const sDir = sentStride >= 5 ? snap[pos + 3] : snap[pos + 2];
         const sState = sentStride >= 5 ? snap[pos + 4] : 0;
         pos += sentStride;
-        const r = cellW * 0.32;
+        const r = cellW * 0.34;
         ctx.save();
         ctx.translate(sx, sy);
 
         if (kind === 1) {
-          // ENEMY_CHARGER: Amber Striker (telegraphs charge-up with pulsing ring & jitter before lunging!)
+          // ENEMY_CHARGER: Sleek Directional Crimson-Orange Torpedo Missile pointing straight where it fires!
           const charging = sState === 1;
           if (charging) {
-            ctx.translate((Math.sin(tSec * 55 + s) * cellW * 0.04), (Math.cos(tSec * 48 + s) * cellH * 0.04));
-            const ringR = r * (1.2 + 0.35 * Math.sin(tSec * 18));
-            ctx.strokeStyle = "#f59e0b";
-            ctx.lineWidth = Math.max(1.8, cellW * 0.06);
+            ctx.translate((Math.sin(tSec * 55 + s) * cellW * 0.045), (Math.cos(tSec * 48 + s) * cellH * 0.045));
+            const ringR = r * (1.15 + 0.32 * Math.sin(tSec * 18));
+            ctx.strokeStyle = "#facc15";
+            ctx.lineWidth = Math.max(2, cellW * 0.065);
+            ctx.setLineDash([r * 0.45, r * 0.3]);
             ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
           }
-          const cg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.6);
-          cg.addColorStop(0, charging ? "rgba(245,158,11,0.68)" : "rgba(234,88,12,0.52)");
+          const cg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.65);
+          cg.addColorStop(0, charging ? "rgba(250,204,21,0.58)" : "rgba(225,29,72,0.55)");
           cg.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.fill();
-          ctx.rotate(sAxis === 0 ? 0 : Math.PI / 2);
-          ctx.fillStyle = charging ? "#fbbf24" : "#ea580c";
-          ctx.beginPath();
-          ctx.moveTo(r * 1.18, 0); ctx.lineTo(0, -r * 0.82); ctx.lineTo(-r * 1.18, 0); ctx.lineTo(0, r * 0.82);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = isLight ? "#fffbeb" : "#18181b";
-          ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
-        } else if (kind === 2) {
-          // ENEMY_ORBITER: Teal/Cyan Ring Drone patrolling a rectangular loop
-          const og = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.55);
-          og.addColorStop(0, "rgba(6,182,212,0.52)"); og.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
-          ctx.rotate(tSec * (sAxis > 0 ? 4.5 : -4.5));
-          ctx.strokeStyle = "#06b6d4";
-          ctx.lineWidth = Math.max(2, cellW * 0.065);
-          ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = "#22d3ee";
-          for (let k = 0; k < 4; k++) {
-            const a = (k * Math.PI) / 2;
-            ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88, r * 0.24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+          const ang = sDir === 0 ? -Math.PI / 2 : (sDir === 1 ? 0 : (sDir === 2 ? Math.PI / 2 : Math.PI));
+          ctx.rotate(ang);
+          // Thruster flame tail when lunging
+          if (!charging) {
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.72, -r * 0.30);
+            ctx.lineTo(-r * (1.35 + 0.25 * Math.sin(tSec * 40)), 0);
+            ctx.lineTo(-r * 0.72, r * 0.30);
+            ctx.closePath(); ctx.fill();
           }
-          ctx.fillStyle = isLight ? "#083344" : "#f0fdfa";
+          // Arrowhead rocket fuselage
+          ctx.fillStyle = "#e11d48";
+          ctx.strokeStyle = isLight ? "#881337" : "#fecdd3";
+          ctx.lineWidth = Math.max(1.4, cellW * 0.042);
           ctx.beginPath();
-          ctx.moveTo(0, -r * 0.45); ctx.lineTo(r * 0.45, 0); ctx.lineTo(0, r * 0.45); ctx.lineTo(-r * 0.45, 0);
+          ctx.moveTo(r * 1.15, 0);
+          ctx.lineTo(-r * 0.75, -r * 0.78);
+          ctx.lineTo(-r * 0.42, 0);
+          ctx.lineTo(-r * 0.75, r * 0.78);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // High-contrast warning yellow nose stripe
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(r * 0.65, 0);
+          ctx.lineTo(r * 0.05, -r * 0.28);
+          ctx.lineTo(r * 0.05, r * 0.28);
           ctx.closePath(); ctx.fill();
+        } else if (kind === 2) {
+          // ENEMY_ORBITER: Dark-Armored Tri-Blade Crimson/Rose Scythe Turret (unmistakably hostile!)
+          const og = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.65);
+          og.addColorStop(0, "rgba(244,63,94,0.55)"); og.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(tSec * (sDir > 0 ? 5.2 : -5.2));
+          // 3 sharp curved scythe blades
+          ctx.fillStyle = "#f43f5e";
+          ctx.strokeStyle = "#881337";
+          ctx.lineWidth = Math.max(1.2, cellW * 0.036);
+          for (let k = 0; k < 3; k++) {
+            ctx.save(); ctx.rotate((k * Math.PI * 2) / 3);
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.28);
+            ctx.quadraticCurveTo(r * 0.95, -r * 0.75, r * 1.08, r * 0.08);
+            ctx.quadraticCurveTo(r * 0.45, -r * 0.05, r * 0.15, r * 0.22);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          // Dark armored hub + glowing red sensor core
+          ctx.fillStyle = "#18181b";
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fb7185";
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
         } else if (kind === 3) {
-          // ENEMY_HUNTER: Crimson-Obsidian Seeker that tracks player along corridors
-          const pulse = 1 + 0.1 * Math.sin(tSec * 10 + s);
+          // ENEMY_HUNTER: Dark Obsidian Horned Stalker with TWO angry glowing yellow-red eyes!
+          const pulse = 1 + 0.08 * Math.sin(tSec * 9 + s);
           ctx.scale(pulse, pulse);
-          const hg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.75);
-          hg.addColorStop(0, "rgba(220,38,38,0.62)"); hg.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = isLight ? "#7f1d1d" : "#18181b";
-          ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = Math.max(2, cellW * 0.065);
+          const hg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.8);
+          hg.addColorStop(0, "rgba(220,38,38,0.68)"); hg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, r * 1.8, 0, Math.PI * 2); ctx.fill();
+          // Twin curved crimson horns
+          ctx.fillStyle = "#dc2626";
           ctx.beginPath();
-          for (let k = 0; k < 8; k++) {
-            const a = (k * Math.PI) / 4 + Math.PI / 8;
-            const rd = k % 2 === 0 ? r * 1.1 : r * 0.66;
+          ctx.moveTo(-r * 0.45, -r * 0.35); ctx.lineTo(-r * 0.95, -r * 1.10); ctx.lineTo(-r * 0.15, -r * 0.65); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(r * 0.45, -r * 0.35); ctx.lineTo(r * 0.95, -r * 1.10); ctx.lineTo(r * 0.15, -r * 0.65); ctx.closePath(); ctx.fill();
+          // Dark iron shield/skull head
+          ctx.fillStyle = "#18181b";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = Math.max(1.8, cellW * 0.06);
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // Two angry glowing eyes looking toward sDir
+          const lookDx = sDir === 1 ? r * 0.16 : (sDir === 3 ? -r * 0.16 : 0);
+          const lookDy = sDir === 2 ? r * 0.16 : (sDir === 0 ? -r * 0.16 : 0);
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(-r * 0.28 + lookDx, -r * 0.06 + lookDy, r * 0.19, 0, Math.PI * 2);
+          ctx.arc(r * 0.28 + lookDx, -r * 0.06 + lookDy, r * 0.19, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath();
+          ctx.arc(-r * 0.28 + lookDx * 1.25, -r * 0.06 + lookDy * 1.25, r * 0.09, 0, Math.PI * 2);
+          ctx.arc(r * 0.28 + lookDx * 1.25, -r * 0.06 + lookDy * 1.25, r * 0.09, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // ENEMY_PATROL: Spinning Crimson Buzzsaw with dark steel inner gear hub
+          const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.55);
+          sg.addColorStop(0, "rgba(225,29,72,0.55)"); sg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(tSec * 7.5);
+          ctx.fillStyle = "#e11d48";
+          ctx.strokeStyle = isLight ? "#881337" : "#fda4af";
+          ctx.lineWidth = Math.max(1.2, cellW * 0.036);
+          ctx.beginPath();
+          for (let k = 0; k < 16; k++) {
+            const a = (k * Math.PI) / 8;
+            const rd = k % 2 === 0 ? r * 1.05 : r * 0.64;
             k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd);
           }
           ctx.closePath(); ctx.fill(); ctx.stroke();
-          // Glowing tracking eye looking along movement direction
-          const lookDx = sAxis === 1 ? 1 : (sAxis === 3 ? -1 : 0);
-          const lookDy = sAxis === 2 ? 1 : (sAxis === 0 ? -1 : 0);
-          ctx.fillStyle = "#fde047";
-          ctx.beginPath(); ctx.arc(lookDx * r * 0.22, lookDy * r * 0.22, r * 0.28, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#dc2626";
-          ctx.beginPath(); ctx.arc(lookDx * r * 0.28, lookDy * r * 0.28, r * 0.13, 0, Math.PI * 2); ctx.fill();
-        } else {
-          // ENEMY_PATROL: Classic Crimson Sawblade
-          const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
-          sg.addColorStop(0, "rgba(225,29,72,0.50)"); sg.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
-          ctx.rotate(tSec * 7); ctx.fillStyle = pal.hazard; ctx.beginPath();
-          for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, rd = k % 2 === 0 ? r : r * 0.62; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = isLight ? "#fff" : "#111"; ctx.beginPath(); ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#18181b"; ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }

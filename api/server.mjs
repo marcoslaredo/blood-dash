@@ -263,6 +263,42 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function migrateLegacyScoresOnce() {
+  try {
+    const legacySnap = await db.collection("scores").get();
+    if (legacySnap.empty) return;
+    let migrated = 0;
+    const touchedDiffs = new Set();
+    for (const docSnap of legacySnap.docs) {
+      const d = docSnap.data() || {};
+      const name = String(d.name || "").replace(/[\x00-\x1F\x7F]+/g, " ").trim().slice(0, 16);
+      const score = Math.floor(Number(d.score));
+      const stage = Math.floor(Number(d.stage) || 1);
+      const diff = Number.isInteger(d.difficulty) && d.difficulty >= 0 && d.difficulty <= 3 ? d.difficulty : 1;
+      if (!name || !Number.isFinite(score) || score < 1) continue;
+      const targetRef = scoresColFor(diff).doc(`legacy_${docSnap.id}`);
+      const exists = await targetRef.get();
+      if (!exists.exists) {
+        await targetRef.set({
+          name,
+          score,
+          stage: Math.max(1, Math.min(500, stage)),
+          difficulty: diff,
+          createdAt: d.createdAt || FieldValue.serverTimestamp()
+        });
+        migrated += 1;
+        touchedDiffs.add(diff);
+      }
+    }
+    if (migrated > 0) {
+      console.log(`Migrated ${migrated} legacy /scores entries into /leaderboards/{0..3}/scores`);
+    }
+  } catch (err) {
+    console.error("Legacy score migration skipped:", err && err.message ? err.message : err);
+  }
+}
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`blood-dash-api listening on :${PORT} (db=${DATABASE_ID}, per-diff max=${MAX_SCORES})`);
+  migrateLegacyScoresOnce();
 });
