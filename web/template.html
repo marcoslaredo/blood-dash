@@ -323,7 +323,7 @@
       position: absolute;
       left: 10px;
       right: 10px;
-      bottom: 12px;
+      top: 10px;
       display: flex;
       justify-content: center;
       z-index: 16;
@@ -456,9 +456,19 @@
       gap: 4px;
       margin: 8px 0 10px;
     }
+    .board-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
+      margin-bottom: 6px;
+    }
     .score-row {
       display: grid;
-      grid-template-columns: 36px 22px minmax(0, 1fr) auto;
+      grid-template-columns: 34px 20px minmax(0, 1fr) auto;
       align-items: center;
       gap: 6px;
       padding: 6px 9px;
@@ -601,6 +611,58 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    /* Compact 4-Level Difficulty Bar (Baby / Easy / Hard / Hell) */
+    .diff-bar {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .diff-btn {
+      padding: 4px 4px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      white-space: nowrap;
+    }
+    .diff-btn:active { transform: scale(0.96); }
+    .diff-btn.active[data-diff="0"] { background: rgba(16, 185, 129, 0.22); border-color: rgba(16, 185, 129, 0.55); color: #10b981; }
+    .diff-btn.active[data-diff="1"] { background: rgba(14, 165, 233, 0.22); border-color: rgba(14, 165, 233, 0.55); color: #0ea5e9; }
+    .diff-btn.active[data-diff="2"] { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #d97706; }
+    .diff-btn.active[data-diff="3"] { background: rgba(225, 29, 72, 0.22); border-color: rgba(225, 29, 72, 0.55); color: #e11d48; }
+    .score-diff {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 5px;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+    .score-diff.d0 { background: rgba(16, 185, 129, 0.18); color: #10b981; }
+    .score-diff.d1 { background: rgba(14, 165, 233, 0.18); color: #0ea5e9; }
+    .score-diff.d2 { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .score-diff.d3 { background: rgba(225, 29, 72, 0.18); color: #e11d48; }
+    .auth-fallback-link {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0ea5e9;
+      text-decoration: underline;
+    }
     .is-hidden { display: none !important; }
   </style>
 </head>
@@ -619,7 +681,7 @@
         </div>
         <div class="score-group">
           <span><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
-          <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Top 8 Scoreboard">
+          <button id="btnBestHud" type="button" class="best-btn" aria-label="Open Global Top 8 Scoreboard">
             <span>👑</span><span id="bestVal">0</span>
           </button>
           <button id="btnTheme" type="button" class="theme-btn" aria-label="Toggle Dark or Light Theme" title="Toggle Dark / Light Theme">☀</button>
@@ -637,6 +699,14 @@
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
       </div>
+    </div>
+
+    <!-- 4-Level Difficulty Bar -->
+    <div id="diffBar" class="diff-bar" role="group" aria-label="Difficulty Level">
+      <button type="button" class="diff-btn" data-diff="0">Baby</button>
+      <button type="button" class="diff-btn active" data-diff="1">Easy</button>
+      <button type="button" class="diff-btn" data-diff="2">Hard</button>
+      <button type="button" class="diff-btn" data-diff="3">Hell</button>
     </div>
 
     <!-- Maximized Full-Window Game Area -->
@@ -684,12 +754,13 @@
 
             <!-- Save Score with Nickname Box -->
             <div id="overNickBox" style="text-align:left; margin-bottom:10px; padding:9px; border-radius:11px; background:var(--gold-bg); border:1px solid var(--gold-border);">
-              <div style="font-size:11px; font-weight:700; color:var(--gold-text); margin-bottom:6px;">👑 Save your score to the board</div>
+              <div style="font-size:11px; font-weight:700; color:var(--gold-text); margin-bottom:6px;">👑 Save to the global leaderboard</div>
               <div class="nick-row">
                 <input id="overNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Enter nickname…" class="nick-input" />
                 <button id="btnOverSaveNick" type="button" class="nick-save-btn">Save</button>
               </div>
               <div id="overNickSaved" class="is-hidden" style="margin-top:5px; font-size:11px; color:#10b981; font-weight:700;"></div>
+              <div id="overAuthFallback" class="is-hidden"></div>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:7px;">
@@ -733,18 +804,26 @@
     </div>
   </div>
 
-  <!-- Top 8 Scoreboard Modal (keeps Top 500; add-only, no Clear button) -->
-  <div id="scoreModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Top 8 Scoreboard">
+  <!-- Top 8 Global Scoreboard Modal (4 separate Top-500 boards: Baby / Easy / Hard / Hell) -->
+  <div id="scoreModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Global Top 8 Scoreboard">
     <div class="modal-card">
       <div class="hud-row" style="margin-bottom:6px;">
         <div style="display:flex; align-items:center; gap:7px;">
           <span style="font-size:20px; line-height:1;">👑</span>
           <div>
-            <div style="font-size:16px; font-weight:800; line-height:1.1; color:var(--gold-text);">Top 8 Scores</div>
-            <div id="scoreMeta" style="font-size:11px; color:var(--fg-muted); font-family:monospace;">Top 500 saved • Blood WASM</div>
+            <div id="scoreBoardTitle" style="font-size:16px; font-weight:800; line-height:1.1; color:var(--gold-text);">Top 8 • Easy</div>
+            <div id="scoreMeta" style="font-size:11px; color:var(--fg-muted); font-family:monospace;">Top 500 per level • Connecting…</div>
           </div>
         </div>
         <button id="btnCloseScoresX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
+      </div>
+
+      <!-- 4 Per-Difficulty Scoreboard Tabs (all in the same window!) -->
+      <div id="boardTabs" class="board-tabs" role="tablist" aria-label="Scoreboard Difficulty Tabs">
+        <button type="button" class="diff-btn" data-board-diff="0" data-diff="0" role="tab">Baby</button>
+        <button type="button" class="diff-btn active" data-board-diff="1" data-diff="1" role="tab">Easy</button>
+        <button type="button" class="diff-btn" data-board-diff="2" data-diff="2" role="tab">Hard</button>
+        <button type="button" class="diff-btn" data-board-diff="3" data-diff="3" role="tab">Hell</button>
       </div>
 
       <!-- Tip Refill Bar -->
@@ -765,28 +844,29 @@
     </div>
   </div>
 
-  <!-- Nickname Save Prompt Modal (triggered on full Restart when player has unsaved points) -->
+  <!-- Nickname Save Prompt Modal (triggered on full Restart or Difficulty switch when player has unsaved points) -->
   <div id="nickModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Save Score Nickname">
     <div class="modal-card" style="max-width:320px;">
       <div style="display:flex; align-items:center; gap:7px; margin-bottom:6px;">
         <span style="font-size:20px;">👑</span>
         <div>
-          <div style="font-size:16px; font-weight:800; color:var(--gold-text);">Save Your Score?</div>
+          <div style="font-size:16px; font-weight:800; color:var(--gold-text);">Save to Global Board?</div>
           <div id="nickModalSub" style="font-size:12px; color:var(--fg-muted); font-family:monospace;">Score: 0 pts • Stage 1</div>
         </div>
       </div>
-      <p style="font-size:12px; color:var(--fg-muted); margin:4px 0 10px; line-height:1.4;">
-        Add your nickname to save your points to the Top 500 scoreboard before restarting.
+      <p id="nickModalDesc" style="font-size:12px; color:var(--fg-muted); margin:4px 0 10px; line-height:1.4;">
+        Add your nickname to publish your score to this level's Top 500 leaderboard.
       </p>
-      <div class="nick-row" style="margin-bottom:10px;">
+      <div class="nick-row" style="margin-bottom:8px;">
         <input id="restartNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Enter nickname…" class="nick-input" />
       </div>
+      <div id="nickAuthFallback" class="is-hidden" style="margin-bottom:8px;"></div>
       <div style="display:flex; flex-direction:column; gap:7px;">
         <button id="btnNickSaveAndRestart" type="button" class="primary-btn" style="background:#d97706; color:#ffffff;">
-          Save Score &amp; Restart
+          Save &amp; Continue
         </button>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <button id="btnNickSkipRestart" type="button" class="secondary-btn">Skip &amp; Restart</button>
+          <button id="btnNickSkipRestart" type="button" class="secondary-btn">Skip</button>
           <button id="btnNickCancel" type="button" class="secondary-btn">Cancel</button>
         </div>
       </div>
@@ -795,12 +875,17 @@
 
   <script>
     const WASM_RAW_B64 = "__WASM_RAW_B64__";
-    const STORAGE_KEY = "blood_dash_scoreboard_v1";
+    const API_BASE_URL = "https://blood-dash-api-627778801869.europe-west2.run.app";
+    const SCORE_API_URL = `${API_BASE_URL}/api/scores`;
+    const CONFIG_API_URL = `${API_BASE_URL}/api/config`;
+    const STORAGE_KEY = "blood_dash_scoreboard_v2";
     const NICK_STORAGE_KEY = "blood_dash_last_nick_v1";
     const THEME_STORAGE_KEY = "blood_dash_theme_v1";
+    const DIFF_STORAGE_KEY = "blood_dash_diff_v1";
     const MAX_STORED_SCORES = 500;
     const TOP_DISPLAY_COUNT = 8;
     const DIR_LABELS = ["UP ↑", "RIGHT →", "DOWN ↓", "LEFT ←"];
+    const DIFF_NAMES = ["Baby", "Easy", "Hard", "Hell"];
 
     // Five curated architectural biomes — ZERO cheap AI purple/magenta!
     // Each biome defines tailored palettes for BOTH Dark mode and Light mode.
@@ -910,6 +995,17 @@
     }
     applyTheme(detectInitialTheme());
 
+    function loadSavedDifficulty() {
+      try {
+        const v = Number(window.localStorage.getItem(DIFF_STORAGE_KEY));
+        if (Number.isInteger(v) && v >= 0 && v <= 3) return v;
+      } catch (_) {}
+      return 1;
+    }
+    function saveDifficultyPref(d) {
+      try { window.localStorage.setItem(DIFF_STORAGE_KEY, String(d)); } catch (_) {}
+    }
+
     // Random Open-Source Free Background Photo per stage (Lorem Picsum -> Unsplash open catalog)
     const bgPhotoEl = document.getElementById("bgPhoto");
     let loadedPhotoKey = "";
@@ -941,10 +1037,20 @@
       return trimmed || "Player";
     }
 
-    // Persistent Top-500 Scoreboard (add-only, no clear)
-    let memScores = [];
+    // 4 Independent Globally Shared Top-500 Scoreboards (Baby / Easy / Hard / Hell)
+    // Config fetched at runtime from Cloud Run API -> zero API keys embedded in GitHub!
+    let memBoards = { 0: [], 1: [], 2: [], 3: [] };
+    let globalBoards = { 0: null, 1: null, 2: null, 3: null };
+    let selectedBoardDiff = loadSavedDifficulty();
+    let cloudStatus = "connecting"; // "live" | "connecting" | "offline"
+    let fbApp = null, fbDb = null, fbAuth = null, fbMod = null;
     let lastUsedNickname = "";
     try { lastUsedNickname = window.localStorage.getItem(NICK_STORAGE_KEY) || ""; } catch (_) {}
+
+    function clampDiff(d) {
+      const n = Number(d);
+      return Number.isInteger(n) && n >= 0 && n <= 3 ? n : 1;
+    }
 
     function setLastNickname(name) {
       lastUsedNickname = cleanNickname(name);
@@ -959,55 +1065,204 @@
       );
     }
 
-    function loadScores() {
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return memScores.slice();
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-        const normalized = parsed
+    function normalizeScoreList(arr, diff) {
+      const d = clampDiff(diff);
+      if (!Array.isArray(arr)) return [];
+      return sortScores(
+        arr
           .filter(e => e && typeof e.score === "number" && e.score > 0)
           .map(e => ({
             id: String(e.id || ""),
             name: cleanNickname(e.name),
             score: Math.floor(e.score),
             stage: Number(e.stage) || 1,
+            difficulty: d,
             ts: Number(e.ts) || 0
-          }));
-        return sortScores(normalized).slice(0, MAX_STORED_SCORES);
+          }))
+      ).slice(0, MAX_STORED_SCORES);
+    }
+
+    function loadAllLocalCaches() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { 0: memBoards[0].slice(), 1: memBoards[1].slice(), 2: memBoards[2].slice(), 3: memBoards[3].slice() };
+        const parsed = JSON.parse(raw);
+        return {
+          0: normalizeScoreList(parsed && parsed[0], 0),
+          1: normalizeScoreList(parsed && parsed[1], 1),
+          2: normalizeScoreList(parsed && parsed[2], 2),
+          3: normalizeScoreList(parsed && parsed[3], 3)
+        };
       } catch (_) {
-        return memScores.slice();
+        return { 0: memBoards[0].slice(), 1: memBoards[1].slice(), 2: memBoards[2].slice(), 3: memBoards[3].slice() };
       }
     }
 
-    function saveScores(list) {
-      const top = sortScores(list.slice()).slice(0, MAX_STORED_SCORES);
-      memScores = top;
-      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(top)); } catch (_) {}
+    function saveLocalBoardCache(diff, list) {
+      const d = clampDiff(diff);
+      const top = normalizeScoreList(list, d);
+      const all = loadAllLocalCaches();
+      all[d] = top;
+      memBoards = all;
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all)); } catch (_) {}
       return top;
+    }
+
+    function getBoardScores(diff) {
+      const d = clampDiff(diff);
+      if (globalBoards[d] !== null) return globalBoards[d];
+      return loadAllLocalCaches()[d];
+    }
+
+    function handleFirestoreError(error, operationType, path) {
+      const u = fbAuth ? fbAuth.currentUser : null;
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType,
+        path,
+        authInfo: {
+          userId: u ? u.uid : null,
+          email: u ? u.email : null,
+          emailVerified: u ? u.emailVerified : null,
+          isAnonymous: u ? u.isAnonymous : null,
+          tenantId: u ? u.tenantId : null,
+          providerInfo: u && Array.isArray(u.providerData)
+            ? u.providerData.map(p => ({ providerId: p.providerId, email: p.email }))
+            : []
+        }
+      };
+      console.error("Firestore Error: ", JSON.stringify(errInfo));
+      return errInfo;
+    }
+
+    async function fetchBoardsFromApi() {
+      try {
+        const r = await fetch(SCORE_API_URL, { method: "GET" });
+        if (!r.ok) return false;
+        const data = await r.json();
+        if (data && data.boards) {
+          for (const d of [0, 1, 2, 3]) {
+            const norm = normalizeScoreList(data.boards[d] || data.boards[String(d)] || [], d);
+            globalBoards[d] = norm;
+            saveLocalBoardCache(d, norm);
+          }
+          cloudStatus = "live";
+          lastHudKey = "";
+          if (scoresOpen) refreshScoresModal();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function initFirebaseBoard() {
+      // 1. Immediately hydrate all 4 scoreboards from the keyless Cloud Run read endpoint
+      await fetchBoardsFromApi();
+
+      // 2. Fetch runtime public Firebase Web config from Cloud Run (keeps GitHub 100% key-free)
+      let fbConfig = null;
+      try {
+        const cfgResp = await fetch(CONFIG_API_URL, { method: "GET" });
+        if (cfgResp.ok) fbConfig = await cfgResp.json();
+      } catch (_) {}
+
+      if (!fbConfig || !fbConfig.projectId) {
+        if (cloudStatus !== "live") cloudStatus = "offline";
+        if (scoresOpen) refreshScoresModal();
+        return;
+      }
+
+      try {
+        const base = "https://www.gstatic.com/firebasejs/11.6.0";
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import(`${base}/firebase-app.js`),
+          import(`${base}/firebase-auth.js`),
+          import(`${base}/firebase-firestore.js`)
+        ]);
+        fbMod = { ...appMod, ...authMod, ...fsMod };
+        fbApp = appMod.initializeApp(fbConfig);
+        fbDb = fbConfig.firestoreDatabaseId
+          ? fsMod.getFirestore(fbApp, fbConfig.firestoreDatabaseId)
+          : fsMod.getFirestore(fbApp);
+        fbAuth = authMod.getAuth(fbApp);
+
+        authMod.onAuthStateChanged(fbAuth, (user) => {
+          if (user && user.displayName && !lastUsedNickname) {
+            setLastNickname(user.displayName);
+          }
+        });
+
+        // Subscribe live to each of the 4 independent difficulty scoreboards
+        for (const diff of [0, 1, 2, 3]) {
+          const path = `leaderboards/${diff}/scores`;
+          const q = fsMod.query(
+            fsMod.collection(fbDb, "leaderboards", String(diff), "scores"),
+            fsMod.orderBy("score", "desc"),
+            fsMod.limit(MAX_STORED_SCORES)
+          );
+          fsMod.onSnapshot(
+            q,
+            (snap) => {
+              const rows = [];
+              snap.forEach((docSnap) => {
+                const d = docSnap.data();
+                rows.push({
+                  id: docSnap.id,
+                  name: d.name,
+                  score: d.score,
+                  stage: d.stage,
+                  difficulty: diff,
+                  ts: d.createdAt && typeof d.createdAt.toMillis === "function" ? d.createdAt.toMillis() : 0
+                });
+              });
+              globalBoards[diff] = normalizeScoreList(rows, diff);
+              saveLocalBoardCache(diff, globalBoards[diff]);
+              cloudStatus = "live";
+              lastHudKey = "";
+              if (scoresOpen) refreshScoresModal();
+            },
+            (err) => {
+              handleFirestoreError(err, "list", path);
+            }
+          );
+        }
+      } catch (_offlineOrBlocked) {
+        if (cloudStatus !== "live") cloudStatus = "offline";
+        if (scoresOpen) refreshScoresModal();
+      }
     }
 
     let currentRunId = "";
     let currentRunSavedScore = 0;
     let currentRunSavedNick = "";
+    let currentRunSavedDocId = "";
 
     function beginNewRunId() {
       currentRunId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       currentRunSavedScore = 0;
       currentRunSavedNick = "";
+      currentRunSavedDocId = "";
     }
 
     function hasUnsavedScore() {
       return latestState.score > 0 && latestState.score > currentRunSavedScore;
     }
 
-    function commitRunScore(nickname) {
+    function renderAuthFallbackLink(containerEl) {
+      if (!containerEl) return;
+      const standalone = new URL(window.location.href);
+      if (standalone.hostname === "127.0.0.1") standalone.hostname = "localhost";
+      containerEl.innerHTML = `<a class="auth-fallback-link" href="${escapeHtml(standalone.toString())}" target="_blank" rel="noopener noreferrer">Open in Browser to Sign In &amp; Save Globally ↗</a>`;
+      containerEl.classList.remove("is-hidden");
+    }
+
+    function commitLocalFallback(nickname) {
       const score = latestState.score;
-      if (score <= 0) return { saved: false, rank: -1 };
+      const diff = clampDiff(latestState.difficulty);
+      if (score <= 0) return { saved: false, rank: -1, cloud: false };
       const nick = cleanNickname(nickname);
       setLastNickname(nick);
-
-      const list = loadScores();
+      const list = loadAllLocalCaches()[diff].slice();
       const existing = list.find(e => e.id === currentRunId);
       if (existing) {
         existing.name = nick;
@@ -1019,37 +1274,136 @@
           name: nick,
           score,
           stage: latestState.stage,
+          difficulty: diff,
           ts: Date.now()
         });
       }
-      const updated = saveScores(list);
+      const updated = saveLocalBoardCache(diff, list);
       currentRunSavedScore = score;
       currentRunSavedNick = nick;
       const idx = updated.findIndex(e => e.id === currentRunId);
-      return { saved: idx >= 0, rank: idx >= 0 ? idx + 1 : -1, nick };
+      return { saved: idx >= 0, rank: idx >= 0 ? idx + 1 : -1, nick, cloud: false };
     }
 
-    function getAllTimeBest() {
-      const list = loadScores();
+    async function commitRunScore(nickname, fallbackLinkContainer) {
+      const score = Math.floor(latestState.score);
+      const diff = clampDiff(latestState.difficulty);
+      if (score <= 0) return { saved: false, rank: -1, cloud: false };
+      const nick = cleanNickname(nickname).replace(/[\x00-\x1F\x7F]+/g, " ").trim() || "Player";
+      setLastNickname(nick);
+      if (fallbackLinkContainer) fallbackLinkContainer.classList.add("is-hidden");
+
+      // Fast client-side Top-500 entry cutoff for THIS difficulty (server also prunes rank 501+)
+      const liveBoard = getBoardScores(diff);
+      if (liveBoard.length >= MAX_STORED_SCORES && score <= liveBoard[MAX_STORED_SCORES - 1].score) {
+        const cutoff = liveBoard[MAX_STORED_SCORES - 1].score;
+        return { saved: false, rank: -1, nick, cloud: false, belowCutoff: true, cutoff };
+      }
+
+      if (!fbAuth || !fbMod) {
+        return commitLocalFallback(nick);
+      }
+
+      // Normalize 127.0.0.1 to localhost before signInWithPopup
+      if (!fbAuth.currentUser && window.location.hostname === "127.0.0.1") {
+        const u = new URL(window.location.href);
+        u.hostname = "localhost";
+        window.location.replace(u.toString());
+        return { saved: false, rank: -1, cloud: false };
+      }
+
+      try {
+        let user = fbAuth.currentUser;
+        if (!user) {
+          if (window.self !== window.top) {
+            renderAuthFallbackLink(fallbackLinkContainer);
+            return commitLocalFallback(nick);
+          }
+          const provider = new fbMod.GoogleAuthProvider();
+          const cred = await fbMod.signInWithPopup(fbAuth, provider);
+          user = cred.user;
+        }
+        const idToken = await user.getIdToken();
+        const resp = await fetch(SCORE_API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${idToken}`
+          },
+          body: JSON.stringify({
+            name: nick,
+            score: Math.min(5000000, Math.max(1, score)),
+            stage: Math.min(500, Math.max(1, Math.floor(latestState.stage || 1))),
+            difficulty: diff
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        if (data.belowCutoff) {
+          return { saved: false, rank: -1, nick, cloud: true, belowCutoff: true, cutoff: data.cutoff || 0 };
+        }
+        const docId = String(data.id || currentRunId);
+        currentRunSavedDocId = docId;
+        currentRunSavedScore = score;
+        currentRunSavedNick = nick;
+
+        const merged = getBoardScores(diff).slice();
+        if (!merged.some(e => e.id === docId)) {
+          merged.push({
+            id: docId,
+            name: nick,
+            score,
+            stage: latestState.stage || 1,
+            difficulty: diff,
+            ts: Date.now()
+          });
+        }
+        globalBoards[diff] = normalizeScoreList(merged, diff);
+        saveLocalBoardCache(diff, globalBoards[diff]);
+        const rank = Number(data.rank) > 0 ? Number(data.rank) : (globalBoards[diff].findIndex(e => e.id === docId) + 1);
+        return { saved: true, rank, nick, cloud: true };
+      } catch (err) {
+        const code = err && err.code ? String(err.code) : "";
+        if (
+          code === "auth/popup-blocked" ||
+          code === "auth/popup-closed-by-user" ||
+          code === "auth/cancelled-popup-request" ||
+          code === "auth/unauthorized-domain"
+        ) {
+          renderAuthFallbackLink(fallbackLinkContainer);
+          return { saved: false, rank: -1, nick, cloud: false, authCanceled: true };
+        }
+        handleFirestoreError(err, "create", `leaderboards/${diff}/scores`);
+        return commitLocalFallback(nick);
+      }
+    }
+
+    function getAllTimeBest(diff) {
+      const list = getBoardScores(diff === undefined ? latestState.difficulty : diff);
       return list.length > 0 ? list[0].score : 0;
     }
 
-    function buildBoardDisplayModel() {
-      const stored = loadScores();
+    function buildBoardDisplayModel(diff) {
+      const d = clampDiff(diff === undefined ? latestState.difficulty : diff);
+      const stored = getBoardScores(d);
       const list = stored.map(e => ({ ...e }));
-      let activeId = currentRunId;
+      const activeId = currentRunSavedDocId || currentRunId;
+      const isCurrentDiff = d === clampDiff(latestState.difficulty);
 
-      if (latestState.score > 0) {
-        const existing = list.find(e => e.id === currentRunId);
+      if (isCurrentDiff && latestState.score > 0) {
+        const existing = list.find(e => e.id === activeId);
         if (existing) {
           existing.score = Math.max(existing.score, latestState.score);
           existing.stage = Math.max(existing.stage || 1, latestState.stage);
         } else {
           list.push({
-            id: currentRunId,
+            id: activeId,
             name: currentRunSavedNick || lastUsedNickname || "You",
             score: latestState.score,
             stage: latestState.stage,
+            difficulty: d,
             ts: Date.now(),
             isLivePreview: true
           });
@@ -1057,9 +1411,9 @@
         sortScores(list);
       }
 
-      const userIdx = latestState.score > 0 ? list.findIndex(e => e.id === activeId) : -1;
+      const userIdx = isCurrentDiff && latestState.score > 0 ? list.findIndex(e => e.id === activeId) : -1;
       const userRank = userIdx >= 0 ? userIdx + 1 : -1;
-      return { list, userIdx, userRank, storedCount: stored.length };
+      return { list, userIdx, userRank, storedCount: stored.length, diff: d };
     }
 
     function renderSingleScoreRow(entry, rank, isCurrentUser) {
@@ -1074,10 +1428,10 @@
       </div>`;
     }
 
-    function renderScoreboardHtml() {
-      const { list, userIdx, userRank } = buildBoardDisplayModel();
+    function renderScoreboardHtml(diff) {
+      const { list, userIdx, userRank, diff: d } = buildBoardDisplayModel(diff);
       if (!list.length) {
-        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">No scores yet — dash through gems &amp; cores to claim #1!</div>`;
+        return `<div style="text-align:center; padding:18px 8px; font-size:12px; color:var(--fg-muted);">No ${DIFF_NAMES[d]} scores yet — dash through stars &amp; cores to claim #1!</div>`;
       }
 
       const topCount = Math.min(TOP_DISPLAY_COUNT, list.length);
@@ -1152,13 +1506,12 @@
       return BigInt(Math.floor(Math.random() * 1e9) + 1) * 2654435761n;
     }
 
-    // Fallback engine (exact mirror of stage.blood + engine.blood v2) used ONLY if a
+    // Fallback engine (exact mirror of stage.blood + engine.blood v4) used ONLY if a
     // strict mobile WebView CSP blocks WebAssembly.instantiate.
     function createJsMirrorEngine() {
-      const GW = 9, GH = 13, CELLS = 117, MAX_HEARTS = 5, START_TIPS = 3, MAX_TIPS = 5, TIP_COST = 150, RETRY_COST = 100;
+      const MAX_HEARTS = 5, START_TIPS = 3, MAX_TIPS = 5, TIP_COST = 150, RETRY_COST = 100;
       const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
-      const idx = (x, y) => y * GW + x;
-      const inB = (x, y) => x >= 0 && x < GW && y >= 0 && y < GH;
+      const dimsForDiff = (d) => d === 0 ? [9, 13] : (d === 1 ? [11, 15] : (d === 2 ? [13, 19] : [15, 21]));
       const manh = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
       const makeRng = (s) => {
         let st = (Number(BigInt(s) & 0xffffffffn) ^ Number((BigInt(s) >> 32n) & 0xffffffffn)) >>> 0;
@@ -1170,14 +1523,16 @@
           chance(p) { return this.below(100) < p; }
         };
       };
-      const solveReach = (tiles, sx, sy) => {
-        const stopD = new Int32Array(CELLS).fill(-1), touchD = new Int32Array(CELLS).fill(-1);
+      const scaleCnt = (base, gw, gh) => Math.max(base, (((base * (gw - 2) * (gh - 2)) / 77) | 0));
+      const solveReach = (tiles, gw, gh, sx, sy) => {
+        const cells = gw * gh, idx = (x, y) => y * gw + x, inB = (x, y) => x >= 0 && x < gw && y >= 0 && y < gh;
+        const stopD = new Int32Array(cells).fill(-1), touchD = new Int32Array(cells).fill(-1);
         const wa = tiles.indexOf(5), wb = tiles.indexOf(6), si = idx(sx, sy);
         if (tiles[si] === 1 || tiles[si] === 2) return { stopD, touchD, stopCount: 0, touchCount: 0, startSafe: 0 };
         stopD[si] = 0; touchD[si] = 0;
         const q = [si]; let head = 0, startSafe = 0;
         while (head < q.length) {
-          const cur = q[head++], cx = cur % GW, cy = (cur / GW) | 0, dist = stopD[cur];
+          const cur = q[head++], cx = cur % gw, cy = (cur / gw) | 0, dist = stopD[cur];
           for (let d = 0; d < 4; d++) {
             let x = cx, y = cy, moved = false, deadly = false; const path = [];
             while (true) {
@@ -1187,8 +1542,8 @@
               if (t === 1) break;
               if (t === 2) { deadly = true; break; }
               x = nx; y = ny; moved = true; path.push(ni);
-              if (t === 5 && wb >= 0) { x = wb % GW; y = (wb / GW) | 0; path.push(wb); break; }
-              if (t === 6 && wa >= 0) { x = wa % GW; y = (wa / GW) | 0; path.push(wa); break; }
+              if (t === 5 && wb >= 0) { x = wb % gw; y = (wb / gw) | 0; path.push(wb); break; }
+              if (t === 6 && wa >= 0) { x = wa % gw; y = (wa / gw) | 0; path.push(wa); break; }
             }
             if (!deadly && moved) {
               if (cur === si) startSafe++;
@@ -1200,15 +1555,16 @@
           }
         }
         let sc = 0, tc = 0;
-        for (let i = 0; i < CELLS; i++) { if (stopD[i] >= 0) sc++; if (touchD[i] >= 0) tc++; }
+        for (let i = 0; i < cells; i++) { if (stopD[i] >= 0) sc++; if (touchD[i] >= 0) tc++; }
         return { stopD, touchD, stopCount: sc, touchCount: tc, startSafe };
       };
-      const hasTrap = (tiles, sx, sy) => {
-        const r = solveReach(tiles, sx, sy), si = idx(sx, sy), wa = tiles.indexOf(5), wb = tiles.indexOf(6);
+      const hasTrap = (tiles, gw, gh, sx, sy) => {
+        const cells = gw * gh, idx = (x, y) => y * gw + x, inB = (x, y) => x >= 0 && x < gw && y >= 0 && y < gh;
+        const r = solveReach(tiles, gw, gh, sx, sy), si = idx(sx, sy), wa = tiles.indexOf(5), wb = tiles.indexOf(6);
         const revSrc = [], revDst = [];
-        for (let i = 0; i < CELLS; i++) {
+        for (let i = 0; i < cells; i++) {
           if (r.stopD[i] < 0) continue;
-          let deg = 0, cx = i % GW, cy = (i / GW) | 0;
+          let deg = 0, cx = i % gw, cy = (i / gw) | 0;
           for (let d = 0; d < 4; d++) {
             let x = cx, y = cy, moved = false, deadly = false;
             while (true) {
@@ -1218,33 +1574,34 @@
               if (t === 1) break;
               if (t === 2) { deadly = true; break; }
               x = nx; y = ny; moved = true;
-              if (t === 5 && wb >= 0) { x = wb % GW; y = (wb / GW) | 0; break; }
-              if (t === 6 && wa >= 0) { x = wa % GW; y = (wa / GW) | 0; break; }
+              if (t === 5 && wb >= 0) { x = wb % gw; y = (wb / gw) | 0; break; }
+              if (t === 6 && wa >= 0) { x = wa % gw; y = (wa / gw) | 0; break; }
             }
             if (!deadly && moved) { deg++; revSrc.push(i); revDst.push(idx(x, y)); }
           }
           if (!deg) return true;
         }
-        const canRet = new Uint8Array(CELLS); canRet[si] = 1;
+        const canRet = new Uint8Array(cells); canRet[si] = 1;
         const q = [si]; let h = 0;
         while (h < q.length) {
           const cur = q[h++];
           for (let e = 0; e < revDst.length; e++) if (revDst[e] === cur && !canRet[revSrc[e]]) { canRet[revSrc[e]] = 1; q.push(revSrc[e]); }
         }
-        for (let i = 0; i < CELLS; i++) if (r.stopD[i] >= 0 && !canRet[i]) return true;
+        for (let i = 0; i < cells; i++) if (r.stopD[i] >= 0 && !canRet[i]) return true;
         return false;
       };
-      const solveHint = (tiles, items, sx, sy, px, py, portalOpen) => {
-        const cbit = new Int32Array(CELLS); let cc = 0;
-        if (!portalOpen) for (let i = 0; i < CELLS; i++) if (items[i] === 2 && cc < 4) cbit[i] = 1 << (cc++);
+      const solveHint = (tiles, items, gw, gh, sx, sy, px, py, portalOpen) => {
+        const cells = gw * gh, idx = (x, y) => y * gw + x, inB = (x, y) => x >= 0 && x < gw && y >= 0 && y < gh;
+        const cbit = new Int32Array(cells); let cc = 0;
+        if (!portalOpen) for (let i = 0; i < cells; i++) if (items[i] === 2 && cc < 4) cbit[i] = 1 << (cc++);
         const full = cc > 0 ? (1 << cc) - 1 : 0, ms = cc > 0 ? (1 << cc) : 1;
-        const dist = new Int32Array(CELLS * ms).fill(-1), fDir = new Int32Array(CELLS * ms).fill(-1), fTgt = new Int32Array(CELLS * ms).fill(-1);
+        const dist = new Int32Array(cells * ms).fill(-1), fDir = new Int32Array(cells * ms).fill(-1), fTgt = new Int32Array(cells * ms).fill(-1);
         const wa = tiles.indexOf(5), wb = tiles.indexOf(6), pi = idx(px, py), si = idx(sx, sy);
         if (tiles[si] === 1 || tiles[si] === 2) return { dir: -1, tx: sx, ty: sy, steps: -1 };
         const s0 = si * ms + cbit[si]; dist[s0] = 0;
         const q = [s0]; let head = 0;
         while (head < q.length) {
-          const st = q[head++], dc = dist[st], cell = (st / ms) | 0, mask = st % ms, cx = cell % GW, cy = (cell / GW) | 0;
+          const st = q[head++], dc = dist[st], cell = (st / ms) | 0, mask = st % ms, cx = cell % gw, cy = (cell / gw) | 0;
           for (let d = 0; d < 4; d++) {
             let x = cx, y = cy, vx = cx, vy = cy, moved = false, deadly = false, nm = mask, won = false;
             while (true) {
@@ -1255,12 +1612,12 @@
               if (t === 2) { deadly = true; break; }
               x = nx; y = ny; vx = nx; vy = ny; moved = true; nm |= cbit[ni];
               if (ni === pi && nm === full) { won = true; break; }
-              if (t === 5 && wb >= 0) { x = wb % GW; y = (wb / GW) | 0; nm |= cbit[wb]; if (wb === pi && nm === full) won = true; break; }
-              if (t === 6 && wa >= 0) { x = wa % GW; y = (wa / GW) | 0; nm |= cbit[wa]; if (wa === pi && nm === full) won = true; break; }
+              if (t === 5 && wb >= 0) { x = wb % gw; y = (wb / gw) | 0; nm |= cbit[wb]; if (wb === pi && nm === full) won = true; break; }
+              if (t === 6 && wa >= 0) { x = wa % gw; y = (wa / gw) | 0; nm |= cbit[wa]; if (wa === pi && nm === full) won = true; break; }
             }
             if (!deadly && moved) {
               const fd = dc === 0 ? d : fDir[st], ft = dc === 0 ? idx(vx, vy) : fTgt[st];
-              if (won) return { dir: fd, tx: ft % GW, ty: (ft / GW) | 0, steps: dc + 1 };
+              if (won) return { dir: fd, tx: ft % gw, ty: (ft / gw) | 0, steps: dc + 1 };
               const ns = idx(x, y) * ms + nm;
               if (dist[ns] < 0) { dist[ns] = dc + 1; fDir[ns] = fd; fTgt[ns] = ft; q.push(ns); }
             }
@@ -1268,161 +1625,316 @@
         }
         return { dir: -1, tx: sx, ty: sy, steps: -1 };
       };
-      const emptyBorder = () => {
-        const t = new Int32Array(CELLS);
-        for (let x = 0; x < GW; x++) { t[idx(x, 0)] = 1; t[idx(x, GH - 1)] = 1; }
-        for (let y = 0; y < GH; y++) { t[idx(0, y)] = 1; t[idx(GW - 1, y)] = 1; }
-        return t;
-      };
-      const generateStage = (runSeed, stageNum) => {
-        const sNum = Math.max(1, stageNum);
-        const sSeed = Number((BigInt(runSeed) ^ BigInt(sNum * 2654435761)) & 0xffffffffn) >>> 0;
-        const theme = ((sNum - 1) + (sSeed % 5)) % 5;
-        const minPar = sNum <= 1 ? 3 : (sNum <= 3 ? 4 : 5);
-        const maxPar = sNum <= 1 ? 5 : (sNum <= 2 ? 6 : (sNum <= 4 ? 7 : 9));
-        const populate = (tiles, sx, sy, wa, wb, rng) => {
-          const reach = solveReach(tiles, sx, sy), si = idx(sx, sy);
-          let bp = 0, bs = -1;
-          for (let i = 0; i < CELLS; i++) {
-            if (i === si || tiles[i] !== 0 || reach.touchD[i] < 1 || reach.touchD[i] > 5) continue;
-            const sc = (6 - Math.abs(reach.touchD[i] - 3)) * 8 + manh(i % GW, (i / GW) | 0, sx, sy) * 2 + rng.range(0, 5);
-            if (sc > bs) { bs = sc; bp = i; }
-          }
-          if (bs < 0) for (let i = 0; i < CELLS; i++) if (i !== si && tiles[i] === 0 && reach.touchD[i] >= 1) { bp = i; break; }
-          const px = bp % GW, py = (bp / GW) | 0; tiles[bp] = 3;
-          if (sNum >= 2) {
-            let pl = 0, tgt = sNum <= 3 ? 1 : 2;
-            for (let k = 0; k < 28 && pl < tgt; k++) {
-              const x = rng.range(1, GW - 1), y = rng.range(1, GH - 1), i = idx(x, y);
-              if ((x === sx && y === sy) || (x === px && y === py) || manh(x, y, sx, sy) <= 2) continue;
-              if (tiles[i] === 0 && reach.touchD[i] >= 1) { tiles[i] = 4; pl++; }
+      const solvePortalFreeScc = (tiles, gw, gh, sx, sy, px, py) => {
+        const cells = gw * gh, idx = (x, y) => y * gw + x, inB = (x, y) => x >= 0 && x < gw && y >= 0 && y < gh;
+        const touch = new Uint8Array(cells), canRet = new Uint8Array(cells);
+        const si = idx(sx, sy), pi = idx(px, py);
+        if (si === pi || tiles[si] === 1 || tiles[si] === 2) return { stop: canRet, touch };
+        const wa = tiles.indexOf(5), wb = tiles.indexOf(6);
+        const fwd = new Uint8Array(cells); fwd[si] = 1;
+        const q = [si], edges = []; let h = 0;
+        while (h < q.length) {
+          const cur = q[h++], cx = cur % gw, cy = (cur / gw) | 0;
+          for (let d = 0; d < 4; d++) {
+            let x = cx, y = cy, moved = false, forb = false;
+            while (true) {
+              const nx = x + DX[d], ny = y + DY[d];
+              if (!inB(nx, ny)) break;
+              const ni = idx(nx, ny), t = tiles[ni];
+              if (t === 1) break;
+              if (t === 2 || ni === pi) { forb = true; break; }
+              x = nx; y = ny; moved = true;
+              if (t === 5 && wb >= 0) { if (wb === pi) { forb = true; break; } x = wb % gw; y = (wb / gw) | 0; break; }
+              if (t === 6 && wa >= 0) { if (wa === pi) { forb = true; break; } x = wa % gw; y = (wa / gw) | 0; break; }
+            }
+            if (!forb && moved) {
+              const ei = idx(x, y);
+              edges.push([cur, ei, d]);
+              if (!fwd[ei]) { fwd[ei] = 1; q.push(ei); }
             }
           }
-          const items = new Int32Array(CELLS), ct = sNum <= 2 ? 2 : (sNum <= 5 ? 3 : 4), cores = [];
+        }
+        canRet[si] = 1; const rq = [si]; let rh = 0;
+        while (rh < rq.length) {
+          const cur = rq[rh++];
+          for (const [u, v] of edges) if (v === cur && !canRet[u]) { canRet[u] = 1; rq.push(u); }
+        }
+        touch[si] = 1;
+        for (const [u, v, d] of edges) {
+          if (canRet[u] && canRet[v]) {
+            let x = u % gw, y = (u / gw) | 0;
+            while (true) {
+              const nx = x + DX[d], ny = y + DY[d];
+              if (!inB(nx, ny)) break;
+              const ni = idx(nx, ny), t = tiles[ni];
+              if (t === 1) break;
+              x = nx; y = ny; touch[ni] = 1;
+              if (t === 5 && wb >= 0) { touch[wb] = 1; break; }
+              if (t === 6 && wa >= 0) { touch[wa] = 1; break; }
+            }
+          }
+        }
+        return { stop: canRet, touch };
+      };
+      const emptyBorder = (gw, gh) => {
+        const t = new Int32Array(gw * gh);
+        for (let x = 0; x < gw; x++) { t[x] = 1; t[(gh - 1) * gw + x] = 1; }
+        for (let y = 0; y < gh; y++) { t[y * gw] = 1; t[y * gw + gw - 1] = 1; }
+        return t;
+      };
+      const generateStage = (runSeed, stageNum, diff = 1) => {
+        const sNum = Math.max(1, stageNum), dLvl = Math.max(0, Math.min(3, diff | 0));
+        const [gw, gh] = dimsForDiff(dLvl);
+        const cells = gw * gh, idx = (x, y) => y * gw + x;
+        const sSeed = Number((BigInt(runSeed) ^ BigInt(dLvl * 0x517cc1b7) ^ BigInt(sNum * 2654435761)) & 0xffffffffn) >>> 0;
+        const theme = ((sNum - 1) + (sSeed % 5)) % 5;
+        const minPar = dLvl === 0 ? 3 : (dLvl === 1 ? (sNum <= 2 ? 4 : 5) : (dLvl === 2 ? (sNum <= 2 ? 5 : 6) : (sNum <= 2 ? 6 : 7)));
+        const maxPar = dLvl === 0 ? 6 : (dLvl === 1 ? (sNum <= 2 ? 7 : 8) : (dLvl === 2 ? (sNum <= 2 ? 9 : 10) : 12));
+        const minTouch = dLvl === 0 ? 24 : (dLvl === 1 ? 36 : (dLvl === 2 ? 54 : 72));
+        const minStop = dLvl === 0 ? 9 : (dLvl === 1 ? 13 : (dLvl === 2 ? 18 : 22));
+        const minGems = dLvl === 0 ? 8 : (dLvl === 1 ? 12 : (dLvl === 2 ? 18 : 24));
+        const okSent = (t) => t === 0 || t === 4;
+        const populate = (tiles, sx, sy, wa, wb, rng) => {
+          const reach = solveReach(tiles, gw, gh, sx, sy), si = idx(sx, sy);
+          const maxPTd = 5 + dLvl, idealPTd = 3 + dLvl;
+          const pCands = [];
+          for (let i = 0; i < cells; i++) {
+            if (i === si || tiles[i] !== 0 || reach.touchD[i] < 1 || reach.touchD[i] > maxPTd) continue;
+            pCands.push({ i, sc: (8 - Math.abs(reach.touchD[i] - idealPTd)) * 8 + manh(i % gw, (i / gw) | 0, sx, sy) * 2 + rng.range(0, 5) });
+          }
+          if (!pCands.length) for (let i = 0; i < cells; i++) if (i !== si && tiles[i] === 0 && reach.touchD[i] >= 1) pCands.push({ i, sc: 1 });
+          pCands.sort((a, b) => b.sc - a.sc);
+          let bp = pCands.length ? pCands[0].i : idx((gw / 2) | 0, gh - 2), bestTot = -1;
+          for (let k = 0; k < Math.min(10, pCands.length); k++) {
+            const ci = pCands[k].i, scc = solvePortalFreeScc(tiles, gw, gh, sx, sy, ci % gw, (ci / gw) | 0);
+            let emp = 0;
+            for (let j = 0; j < cells; j++) if (j !== si && j !== ci && tiles[j] === 0 && scc.touch[j]) emp++;
+            const tot = pCands[k].sc + (emp >= minTouch ? 80 : ((emp * 80) / minTouch) | 0);
+            if (tot > bestTot) { bestTot = tot; bp = ci; }
+          }
+          const px = bp % gw, py = (bp / gw) | 0; tiles[bp] = 3;
+          const pTgt = dLvl === 0 ? 0 : (dLvl === 1 ? (sNum < 3 ? 0 : 1) : (dLvl === 2 ? (sNum <= 2 ? 2 : 3) : (sNum <= 2 ? 3 : 5)));
+          for (let k = 0, pl = 0; k < 48 && pl < pTgt; k++) {
+            const x = rng.range(1, gw - 1), y = rng.range(1, gh - 1), i = idx(x, y);
+            if ((x === sx && y === sy) || (x === px && y === py) || manh(x, y, sx, sy) <= 2) continue;
+            if (tiles[i] === 0 && reach.touchD[i] >= 1) { tiles[i] = 4; pl++; }
+          }
+          const sccTouch = solvePortalFreeScc(tiles, gw, gh, sx, sy, px, py).touch;
+          const items = new Int32Array(cells);
+          const ct = dLvl === 0 ? 2 : (dLvl === 1 ? (sNum <= 2 ? 2 : 3) : (dLvl === 2 ? (sNum <= 2 ? 3 : 4) : 4));
+          const maxCTd = 4 + dLvl, cores = [];
           for (let c = 0; c < ct; c++) {
             let bc = 0, bcs = -1;
-            for (let i = 0; i < CELLS; i++) {
-              if (i === si || i === bp || tiles[i] !== 0 || items[i] !== 0 || reach.touchD[i] < 1 || reach.touchD[i] > 4) continue;
-              let md = Math.min(manh(i % GW, (i / GW) | 0, sx, sy), manh(i % GW, (i / GW) | 0, px, py));
-              for (const ci of cores) md = Math.min(md, manh(i % GW, (i / GW) | 0, ci % GW, (ci / GW) | 0));
-              const sc = md * 8 + (5 - reach.touchD[i]) * 4 + rng.range(0, 6);
+            for (let i = 0; i < cells; i++) {
+              if (i === si || i === bp || tiles[i] !== 0 || items[i] !== 0 || !sccTouch[i] || reach.touchD[i] < 1 || reach.touchD[i] > maxCTd) continue;
+              let md = Math.min(manh(i % gw, (i / gw) | 0, sx, sy), manh(i % gw, (i / gw) | 0, px, py));
+              for (const ci of cores) md = Math.min(md, manh(i % gw, (i / gw) | 0, ci % gw, (ci / gw) | 0));
+              const sc = md * 8 + (maxCTd + 1 - reach.touchD[i]) * 4 + rng.range(0, 6);
               if (sc > bcs) { bcs = sc; bc = i; }
             }
             if (bcs >= 0) { items[bc] = 2; cores.push(bc); }
           }
-          if (sNum >= 2 && rng.chance(50)) {
+          if (((dLvl >= 1 && sNum >= 2) || dLvl === 3) && rng.chance(55)) {
             const cands = [];
-            for (let i = 0; i < CELLS; i++) if (i !== si && i !== bp && tiles[i] === 0 && items[i] === 0 && reach.touchD[i] >= 1) cands.push(i);
+            for (let i = 0; i < cells; i++) if (i !== si && i !== bp && tiles[i] === 0 && items[i] === 0 && sccTouch[i]) cands.push(i);
             if (cands.length) items[cands[rng.below(cands.length)]] = 3;
           }
           const gCands = [];
-          for (let i = 0; i < CELLS; i++) if (i !== si && i !== bp && tiles[i] === 0 && items[i] === 0 && reach.touchD[i] >= 1) gCands.push(i);
-          const gTgt = rng.range(10, 17);
+          for (let i = 0; i < cells; i++) if (i !== si && i !== bp && tiles[i] === 0 && items[i] === 0 && sccTouch[i]) gCands.push(i);
+          const gLo = dLvl === 0 ? 10 : (dLvl === 1 ? 15 : (dLvl === 2 ? 22 : 30));
+          const gHi = dLvl === 0 ? 17 : (dLvl === 1 ? 24 : (dLvl === 2 ? 33 : 45));
+          const gTgt = rng.range(gLo, gHi);
           for (let k = 0; k < gTgt && gCands.length; k++) {
             const p = rng.below(gCands.length); items[gCands[p]] = 1; gCands[p] = gCands[gCands.length - 1]; gCands.pop();
           }
           const sentinels = [];
-          if (sNum >= 2) {
-            const tgt = sNum <= 3 ? 1 : (sNum <= 5 ? 2 : 3), spd = Math.min(3600, 2200 + sNum * 180);
-            const ok = (t) => t === 0 || t === 4;
-            for (let k = 0; k < 48 && sentinels.length < tgt; k++) {
+          const kinds = [];
+          if (dLvl === 1) { if (sNum >= 3) kinds.push(0); if (sNum >= 5) kinds.push(0); }
+          else if (dLvl === 2) { kinds.push(0, 1); if (sNum >= 3) kinds.push(2); if (sNum >= 5) kinds.push(0); }
+          else if (dLvl === 3) { kinds.push(0, 1, 2, 3); if (sNum >= 2) kinds.push(1); if (sNum >= 3) kinds.push(2); if (sNum >= 4) kinds.push(3); }
+          const pSpd = dLvl === 1 ? Math.min(2700, 2000 + sNum * 120) : (dLvl === 2 ? Math.min(4100, 2700 + sNum * 190) : Math.min(5000, 3500 + sNum * 230));
+          const oSpd = ((pSpd * 82) / 100) | 0, hSpd = Math.min(2950, 2150 + sNum * 110);
+          const spawnLane = (kind) => {
+            for (let k = 0; k < 32; k++) {
               const axis = rng.range(0, 2);
               if (axis === 0) {
-                const y = rng.range(1, GH - 1); if (Math.abs(y - sy) <= 1 || y === py || sentinels.some(s => s.axis === 0 && s.fixed === y)) continue;
-                let x0 = rng.range(1, GW - 3), l = x0, r = x0;
-                if (!ok(tiles[idx(x0, y)])) continue;
-                while (l > 1 && ok(tiles[idx(l - 1, y)])) l--;
-                while (r < GW - 2 && ok(tiles[idx(r + 1, y)])) r++;
+                const y = rng.range(1, gh - 1); if (Math.abs(y - sy) <= 1 || y === py || sentinels.some(s => (s.kind <= 1) && s.axis === 0 && s.fixed === y)) continue;
+                let x0 = rng.range(1, gw - 3), l = x0, r = x0;
+                if (!okSent(tiles[idx(x0, y)])) continue;
+                while (l > 1 && okSent(tiles[idx(l - 1, y)])) l--;
+                while (r < gw - 2 && okSent(tiles[idx(r + 1, y)])) r++;
                 if (r - l < 3) continue;
-                const pos = rng.chance(50) ? l * 1000 : r * 1000;
-                sentinels.push({ axis: 0, fixed: y, min: l * 1000, max: r * 1000, pos, dir: pos === l * 1000 ? 1 : -1, spd });
+                const x = rng.chance(50) ? l * 1000 : r * 1000;
+                return { kind, axis: 0, fixed: y, min: l * 1000, max: r * 1000, aux: kind === 1 ? rng.range(150, 550) : 0, x, y: y * 1000, dir: x === l * 1000 ? 1 : -1, spd: pSpd };
               } else {
-                const x = rng.range(1, GW - 1); if (Math.abs(x - sx) <= 1 || x === px || sentinels.some(s => s.axis === 1 && s.fixed === x)) continue;
-                let y0 = rng.range(1, GH - 3), t = y0, b = y0;
-                if (!ok(tiles[idx(x, y0)])) continue;
-                while (t > 1 && ok(tiles[idx(x, t - 1)])) t--;
-                while (b < GH - 2 && ok(tiles[idx(x, b + 1)])) b++;
+                const x = rng.range(1, gw - 1); if (Math.abs(x - sx) <= 1 || x === px || sentinels.some(s => (s.kind <= 1) && s.axis === 1 && s.fixed === x)) continue;
+                let y0 = rng.range(1, gh - 3), t = y0, b = y0;
+                if (!okSent(tiles[idx(x, y0)])) continue;
+                while (t > 1 && okSent(tiles[idx(x, t - 1)])) t--;
+                while (b < gh - 2 && okSent(tiles[idx(x, b + 1)])) b++;
                 if (b - t < 3) continue;
-                const pos = rng.chance(50) ? t * 1000 : b * 1000;
-                sentinels.push({ axis: 1, fixed: x, min: t * 1000, max: b * 1000, pos, dir: pos === t * 1000 ? 1 : -1, spd });
+                const y = rng.chance(50) ? t * 1000 : b * 1000;
+                return { kind, axis: 1, fixed: x, min: t * 1000, max: b * 1000, aux: kind === 1 ? rng.range(150, 550) : 0, x: x * 1000, y, dir: y === t * 1000 ? 1 : -1, spd: pSpd };
               }
             }
+            return null;
+          };
+          for (const k of kinds) {
+            let sp = null;
+            if (k === 2) {
+              for (let a = 0; a < 48; a++) {
+                const bw = rng.range(2, 4), bh = rng.range(2, 4);
+                if (gw - 2 - bw < 2 || gh - 2 - bh < 2) continue;
+                const bx = rng.range(1, gw - 1 - bw), by = rng.range(1, gh - 1 - bh);
+                let ok = true;
+                for (let x = bx; x <= bx + bw && ok; x++) if (!okSent(tiles[idx(x, by)]) || !okSent(tiles[idx(x, by + bh)]) || manh(x, by, sx, sy) <= 2 || manh(x, by + bh, sx, sy) <= 2) ok = false;
+                for (let y = by; y <= by + bh && ok; y++) if (!okSent(tiles[idx(bx, y)]) || !okSent(tiles[idx(bx + bw, y)]) || manh(bx, y, sx, sy) <= 2 || manh(bx + bw, y, sx, sy) <= 2) ok = false;
+                if (ok) { const cw = rng.chance(50) ? 1 : -1; sp = { kind: 2, axis: cw, fixed: bx, min: by, max: bw, aux: bh, x: bx * 1000, y: by * 1000, dir: cw > 0 ? 0 : 3, spd: oSpd }; break; }
+              }
+            } else if (k === 3) {
+              for (let a = 0; a < 48; a++) {
+                const hx = rng.range(1, gw - 1), hy = rng.range(1, gh - 1);
+                if ((hx === px && hy === py) || manh(hx, hy, sx, sy) < 6 || !okSent(tiles[idx(hx, hy)])) continue;
+                let ex = 0; for (let d = 0; d < 4; d++) if (okSent(tiles[idx(hx + DX[d], hy + DY[d])])) ex++;
+                if (ex >= 2) { sp = { kind: 3, axis: 2, fixed: hx, min: hy, max: hx, aux: hy, x: hx * 1000, y: hy * 1000, dir: 0, spd: hSpd }; break; }
+              }
+            } else {
+              sp = spawnLane(k);
+            }
+            if (!sp) sp = spawnLane(dLvl === 3 && rng.chance(50) ? 1 : 0);
+            if (sp) sentinels.push(sp);
           }
-          return { tiles, items, sx, sy, px, py, wa, wb, coresTotal: cores.length, par: 4, theme, stageNum: sNum, seed: sSeed, sentinels };
+          return { gw, gh, tiles, items, sx, sy, px, py, wa, wb, coresTotal: cores.length, par: 4, theme, stageNum: sNum, diff: dLvl, seed: sSeed, sentinels };
         };
-        for (let a = 0; a < 80; a++) {
+        let bestNear = null, bestErr = 999;
+        for (let a = 0; a < 120; a++) {
           const rng = makeRng(BigInt(sSeed) ^ BigInt((a + 1) * 0x9e3779b9));
-          const tiles = emptyBorder(), style = rng.range(0, 4);
+          const tiles = emptyBorder(gw, gh);
+          const style = a < 8 ? ((sNum - 1 + a + (sSeed % 8)) % 8) : rng.range(0, 8);
           if (style === 0) {
-            for (let k = 0, n = rng.range(13, 20); k < n; k++) {
-              const x = rng.range(1, GW - 1), y = rng.range(1, GH - 1); tiles[idx(x, y)] = 1;
-              if (rng.chance(30)) { const d = rng.range(0, 4), nx = x + DX[d], ny = y + DY[d]; if (nx >= 1 && nx < GW - 1 && ny >= 1 && ny < GH - 1) tiles[idx(nx, ny)] = 1; }
+            for (let k = 0, n = rng.range(scaleCnt(13, gw, gh), scaleCnt(20, gw, gh) + 1); k < n; k++) {
+              const x = rng.range(1, gw - 1), y = rng.range(1, gh - 1); tiles[idx(x, y)] = 1;
+              if (rng.chance(32)) { const d = rng.range(0, 4), nx = x + DX[d], ny = y + DY[d]; if (nx >= 1 && nx < gw - 1 && ny >= 1 && ny < gh - 1) tiles[idx(nx, ny)] = 1; }
             }
           } else if (style === 1) {
-            const y1 = rng.range(3, 6), y2 = rng.range(7, 10);
-            for (let x = 1; x < GW - 1; x++) { tiles[idx(x, y1)] = 1; tiles[idx(x, y2)] = 1; }
-            for (let k = 0; k < 3; k++) { tiles[idx(rng.range(1, GW - 1), y1)] = 0; tiles[idx(rng.range(1, GW - 1), y2)] = 0; }
-            for (let k = 0, n = rng.range(7, 12); k < n; k++) tiles[idx(rng.range(1, GW - 1), rng.range(1, GH - 1))] = 1;
-          } else if (style === 2) {
-            for (let x = 2; x < GW - 2; x++) { if (rng.chance(65)) tiles[idx(x, 3)] = 1; if (rng.chance(65)) tiles[idx(x, GH - 4)] = 1; }
-            for (let y = 4; y < GH - 4; y++) { if (rng.chance(55)) tiles[idx(2, y)] = 1; if (rng.chance(55)) tiles[idx(GW - 3, y)] = 1; }
-            for (let k = 0, n = rng.range(6, 11); k < n; k++) tiles[idx(rng.range(1, GW - 1), rng.range(1, GH - 1))] = 1;
-          } else {
-            for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) tiles[idx(x, y)] = 1;
-            let cx = 4, cy = GH - 2; tiles[idx(cx, cy)] = 0;
-            for (let k = 0; k < 32; k++) {
-              const d = rng.range(0, 4), len = rng.range(2, 6);
-              for (let s = 0; s < len; s++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx >= 1 && nx < GW - 1 && ny >= 1 && ny < GH - 1) { cx = nx; cy = ny; tiles[idx(cx, cy)] = 0; } }
+            const nw = gh >= 20 ? 4 : (gh >= 17 ? 3 : 2), band = ((gh - 3) / (nw + 1)) | 0, doors = gw >= 13 ? 4 : 3;
+            for (let w = 0; w < nw; w++) {
+              const y = 2 + (w + 1) * band + rng.range(-1, 2);
+              if (y >= 2 && y < gh - 2) {
+                for (let x = 1; x < gw - 1; x++) tiles[idx(x, y)] = 1;
+                for (let k = 0; k < doors; k++) tiles[idx(rng.range(1, gw - 1), y)] = 0;
+              }
             }
-            for (let k = 0; k < 10; k++) tiles[idx(rng.range(1, GW - 1), rng.range(1, GH - 1))] = 0;
+            for (let k = 0, n = rng.range(scaleCnt(7, gw, gh), scaleCnt(12, gw, gh) + 1); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
+          } else if (style === 2) {
+            for (let x = 2; x < gw - 2; x++) { if (rng.chance(65)) tiles[idx(x, 3)] = 1; if (rng.chance(65)) tiles[idx(x, gh - 4)] = 1; }
+            for (let y = 4; y < gh - 4; y++) { if (rng.chance(55)) tiles[idx(2, y)] = 1; if (rng.chance(55)) tiles[idx(gw - 3, y)] = 1; }
+            if (gw >= 13 && gh >= 17) {
+              for (let x = 4; x < gw - 4; x++) { if (rng.chance(60)) tiles[idx(x, 6)] = 1; if (rng.chance(60)) tiles[idx(x, gh - 7)] = 1; }
+              for (let y = 7; y < gh - 7; y++) { if (rng.chance(55)) tiles[idx(4, y)] = 1; if (rng.chance(55)) tiles[idx(gw - 5, y)] = 1; }
+            }
+            for (let k = 0, n = rng.range(scaleCnt(6, gw, gh), scaleCnt(11, gw, gh) + 1); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
+          } else if (style === 3) {
+            for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) tiles[idx(x, y)] = 1;
+            let cx = (gw / 2) | 0, cy = gh - 2; tiles[idx(cx, cy)] = 0;
+            for (let k = 0, wl = scaleCnt(32, gw, gh); k < wl; k++) {
+              const d = rng.range(0, 4), len = rng.range(2, gw >= 13 ? 8 : 6);
+              for (let s = 0; s < len; s++) { const nx = cx + DX[d], ny = cy + DY[d]; if (nx >= 1 && nx < gw - 1 && ny >= 1 && ny < gh - 1) { cx = nx; cy = ny; tiles[idx(cx, cy)] = 0; } }
+            }
+            for (let k = 0, cd = scaleCnt(10, gw, gh); k < cd; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 0;
+          } else if (style === 4) {
+            const flip = rng.chance(50), off = rng.range(0, 4), steps = ((gh - 3) / 2) | 0, span = gw - 3;
+            for (let s = 0; s < steps; s++) {
+              const x = flip ? (gw - 2) - ((s + off) % span) : 1 + ((s + off) % span), y = 2 + s * 2;
+              if (x >= 1 && x < gw - 1 && y >= 1 && y < gh - 1) { tiles[idx(x, y)] = 1; if (rng.chance(58)) tiles[idx(x + 1 < gw - 1 ? x + 1 : x - 1, y)] = 1; }
+            }
+            for (let k = 0, n = rng.range(scaleCnt(6, gw, gh), scaleCnt(12, gw, gh) + 1); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
+          } else if (style === 5) {
+            const mx = rng.range((gw / 3) | 0, ((gw * 2) / 3) | 0 + 1), my = rng.range((gh / 3) | 0, ((gh * 2) / 3) | 0 + 1);
+            for (let x = 1; x < gw - 1; x++) tiles[idx(x, my)] = 1;
+            for (let y = 1; y < gh - 1; y++) tiles[idx(mx, y)] = 1;
+            const gt = gw >= 13 ? 2 : 1;
+            for (let k = 0; k < gt; k++) {
+              if (mx > 1) tiles[idx(rng.range(1, mx), my)] = 0;
+              if (mx + 1 < gw - 1) tiles[idx(rng.range(mx + 1, gw - 1), my)] = 0;
+              if (my > 1) tiles[idx(mx, rng.range(1, my))] = 0;
+              if (my + 1 < gh - 1) tiles[idx(mx, rng.range(my + 1, gh - 1))] = 0;
+            }
+            if (rng.chance(50)) tiles[idx(mx, my)] = 0;
+            for (let k = 0, n = rng.range(scaleCnt(5, gw, gh), scaleCnt(10, gw, gh) + 1); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
+          } else if (style === 6) {
+            const sl = rng.chance(50);
+            for (let y = 3, r = 0; y < gh - 2; y += 3, r++) {
+              const fl = r % 2 === 0 ? sl : !sl, len = rng.range(((gw - 2) / 2) | 0, gw - 2);
+              for (let k = 0; k < len; k++) { const x = fl ? 1 + k : (gw - 2) - k; if (x >= 1 && x < gw - 1) tiles[idx(x, y)] = 1; }
+              if (rng.chance(50)) tiles[idx(rng.range(2, gw - 2), y)] = 0;
+            }
+            for (let k = 0, n = rng.range(scaleCnt(5, gw, gh), scaleCnt(10, gw, gh) + 1); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
+          } else {
+            const sym = rng.chance(60);
+            for (let k = 0, n = rng.range(scaleCnt(5, gw, gh), scaleCnt(9, gw, gh) + 1); k < n; k++) {
+              const x = rng.range(2, gw - 2), y = rng.range(2, gh - 2); tiles[idx(x, y)] = 1;
+              if (rng.chance(50) && x + 1 < gw - 1) tiles[idx(x + 1, y)] = 1; else if (y + 1 < gh - 1) tiles[idx(x, y + 1)] = 1;
+              if (sym) { const mx = (gw - 1) - x; if (mx >= 1 && mx < gw - 1) tiles[idx(mx, y)] = 1; }
+            }
+            for (let k = 0, n = scaleCnt(3, gw, gh); k < n; k++) tiles[idx(rng.range(1, gw - 1), rng.range(1, gh - 1))] = 1;
           }
-          const cands = [];
-          for (let y = 8; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) if (tiles[idx(x, y)] === 0) cands.push(idx(x, y));
-          const si = cands.length ? cands[rng.below(cands.length)] : idx(4, 11);
-          const sx = si % GW, sy = (si / GW) | 0;
-          const r0 = solveReach(tiles, sx, sy);
-          if (r0.startSafe < 2 || r0.touchCount < 28 || r0.stopCount < 10 || hasTrap(tiles, sx, sy)) continue;
-          const spTgt = sNum <= 1 ? 1 : (sNum <= 3 ? 2 : (sNum <= 6 ? 3 : 4));
-          for (let k = 0, pl = 0; k < 36 && pl < spTgt; k++) {
-            const x = rng.range(1, GW - 1), y = rng.range(1, GH - 1), i = idx(x, y);
+          const cands = [], yLo = ((gh * 60) / 100) | 0;
+          for (let y = yLo; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) if (tiles[idx(x, y)] === 0) cands.push(idx(x, y));
+          const si = cands.length ? cands[rng.below(cands.length)] : idx((gw / 2) | 0, gh - 2);
+          const sx = si % gw, sy = (si / gw) | 0;
+          const r0 = solveReach(tiles, gw, gh, sx, sy);
+          if (r0.startSafe < 2 || r0.touchCount < minTouch + 4 || r0.stopCount < minStop + 1 || hasTrap(tiles, gw, gh, sx, sy)) continue;
+          const spTgt = dLvl === 0 ? 0 : (dLvl === 1 ? (sNum <= 2 ? 1 : (sNum <= 5 ? 2 : 3)) : (dLvl === 2 ? (sNum <= 2 ? 3 : (sNum <= 5 ? 4 : 5)) : (sNum <= 1 ? 5 : (sNum <= 3 ? 6 : 8))));
+          for (let k = 0, pl = 0; k < 64 && pl < spTgt; k++) {
+            const x = rng.range(1, gw - 1), y = rng.range(1, gh - 1), i = idx(x, y);
             if (manh(x, y, sx, sy) <= 2 || tiles[i] !== 0) continue;
             tiles[i] = 2;
-            const rc = solveReach(tiles, sx, sy);
-            if (rc.startSafe >= 2 && rc.touchCount >= 24 && rc.stopCount >= 9 && !hasTrap(tiles, sx, sy)) pl++; else tiles[i] = 0;
+            const rc = solveReach(tiles, gw, gh, sx, sy);
+            if (rc.startSafe >= 2 && rc.touchCount >= minTouch && rc.stopCount >= minStop && !hasTrap(tiles, gw, gh, sx, sy)) pl++; else tiles[i] = 0;
           }
           let wa = -1, wb = -1;
-          if (sNum >= 3 && rng.chance(65)) {
-            const rw = solveReach(tiles, sx, sy), wc = [];
-            for (let i = 0; i < CELLS; i++) if (i !== si && tiles[i] === 0 && rw.stopD[i] >= 1) wc.push(i);
-            for (let k = 0; k < 14 && wc.length >= 4; k++) {
+          const wMin = dLvl === 0 ? 999 : (dLvl === 1 ? 3 : (dLvl === 2 ? 2 : 1));
+          const wPct = dLvl === 0 ? 0 : (dLvl === 1 ? 50 : (dLvl === 2 ? 70 : 80));
+          if (sNum >= wMin && rng.chance(wPct)) {
+            const rw = solveReach(tiles, gw, gh, sx, sy), wc = [];
+            for (let i = 0; i < cells; i++) if (i !== si && tiles[i] === 0 && rw.stopD[i] >= 1) wc.push(i);
+            for (let k = 0; k < 16 && wc.length >= 4; k++) {
               const a0 = wc[rng.below(wc.length)], b0 = wc[rng.below(wc.length)];
-              if (a0 === b0 || manh(a0 % GW, (a0 / GW) | 0, b0 % GW, (b0 / GW) | 0) < 5) continue;
+              if (a0 === b0 || manh(a0 % gw, (a0 / gw) | 0, b0 % gw, (b0 / gw) | 0) < 5 + dLvl) continue;
               tiles[a0] = 5; tiles[b0] = 6;
-              const rc = solveReach(tiles, sx, sy);
-              if (rc.startSafe >= 2 && rc.touchCount >= 24 && rc.stopCount >= 9 && !hasTrap(tiles, sx, sy)) { wa = a0; wb = b0; break; }
+              const rc = solveReach(tiles, gw, gh, sx, sy);
+              if (rc.startSafe >= 2 && rc.touchCount >= minTouch && rc.stopCount >= minStop && !hasTrap(tiles, gw, gh, sx, sy)) { wa = a0; wb = b0; break; }
               tiles[a0] = 0; tiles[b0] = 0;
             }
           }
           const st = populate(tiles, sx, sy, wa, wb, rng);
-          if (st.coresTotal >= 2) {
-            const par = solveHint(st.tiles, st.items, st.sx, st.sy, st.px, st.py, false).steps;
+          let gCnt = 0; for (let i = 0; i < cells; i++) if (st.items[i] === 1) gCnt++;
+          if (st.coresTotal >= 2 && gCnt >= minGems) {
+            const par = solveHint(st.tiles, st.items, gw, gh, st.sx, st.sy, st.px, st.py, false).steps;
             if (par >= minPar && par <= maxPar) { st.par = par; return st; }
+            if (par >= 3 && par <= 14) {
+              const err = par < minPar ? (minPar - par) : (par - maxPar);
+              if (err < bestErr) { bestErr = err; st.par = par; bestNear = st; }
+            }
           }
         }
-        const ft = emptyBorder();
-        for (const [x, y] of [[3, 4], [5, 4], [4, 7], [3, 11]]) ft[idx(x, y)] = 1;
-        ft[idx(4, 11)] = 3;
-        const fi = new Int32Array(CELLS);
-        fi[idx(1, 5)] = 2; fi[idx(5, 1)] = 2;
-        for (const [x, y] of [[1, 8], [1, 3], [3, 1], [7, 4], [7, 8], [6, 11]]) fi[idx(x, y)] = 1;
-        return { tiles: ft, items: fi, sx: 1, sy: 11, px: 4, py: 11, wa: -1, wb: -1, coresTotal: 2, par: 4, theme, stageNum: sNum, seed: sSeed, sentinels: [] };
+        if (bestNear) return bestNear;
+        const ft = emptyBorder(gw, gh), mx = (gw / 2) | 0, my = (gh / 2) | 0;
+        for (const [x, y] of [[mx - 1, 4], [mx + 1, 4], [mx, my], [mx - 1, gh - 2]]) ft[idx(x, y)] = 1;
+        ft[idx(mx, gh - 2)] = 3;
+        const fi = new Int32Array(cells);
+        fi[idx(1, my - 1)] = 2; fi[idx(mx + 1, 1)] = 2;
+        for (let x = 1; x < gw - 1; x++) if (ft[idx(x, 1)] === 0 && fi[idx(x, 1)] === 0) fi[idx(x, 1)] = 1;
+        for (let y = 2; y < gh - 2; y++) { if (ft[idx(1, y)] === 0 && fi[idx(1, y)] === 0) fi[idx(1, y)] = 1; if (ft[idx(gw - 2, y)] === 0 && fi[idx(gw - 2, y)] === 0) fi[idx(gw - 2, y)] = 1; }
+        return { gw, gh, tiles: ft, items: fi, sx: 1, sy: gh - 2, px: mx, py: gh - 2, wa: -1, wb: -1, coresTotal: 2, par: 4, theme, stageNum: sNum, diff: dLvl, seed: sSeed, sentinels: [] };
       };
 
       let g = null;
       const snapBuf = new Int32Array(2048);
       const clearHint = () => { g.hintDir = -1; g.hintSteps = 0; g.hintMs = 0; };
       const loadStage = (n) => {
-        const st = generateStage(g.runSeed, n);
+        const st = generateStage(g.runSeed, n, g.diff);
         g.stageNum = n; g.stage = st; g.status = 0; g.coresCol = 0; g.portalOpen = false;
         g.combo = 1; g.comboMs = 0; g.moves = 0; g.cx = st.sx; g.cy = st.sy;
         g.px = st.sx * 1000; g.py = st.sy * 1000; g.moveDir = -1; g.qDir = -1; g.moving = false;
@@ -1436,24 +1948,30 @@
           g.particles.push({ x, y, vx: g.fxRng.range(-3600, 3601), vy: g.fxRng.range(-3600, 3601), life, max: life, col, sz: g.fxRng.range(90, 210) });
         }
       };
-      const pulsePhase = () => { const t = g.timeMs % 3200; return t < 1700 ? 0 : (t < 2300 ? 1 : 2); };
-      const pulseProg = () => { const t = g.timeMs % 3200; return t < 1700 ? ((t * 1000) / 1700) | 0 : (t < 2300 ? (((t - 1700) * 1000) / 600) | 0 : (((t - 2300) * 1000) / 900) | 0); };
-      const addScore = (pts) => { g.score += pts; if (g.score > g.best) g.best = g.score; };
+      const pulsePeriod = () => g.diff === 2 ? 2600 : (g.diff === 3 ? 2100 : 3200);
+      const pulsePhase = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? 0 : (t < ds ? 1 : 2); };
+      const pulseProg = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? ((t * 1000) / ws) | 0 : (t < ds ? (((t - ws) * 1000) / (ds - ws)) | 0 : (((t - ds) * 1000) / (p - ds)) | 0); };
+      const addScore = (pts) => { const m = g.diff === 0 ? 75 : (g.diff === 1 ? 100 : (g.diff === 2 ? 150 : 200)); const sc = ((pts * m) / 100) | 0; g.score += (sc < 1 && pts > 0) ? 1 : sc; if (g.score > g.best) g.best = g.score; };
+      const dashSpeed = () => g.diff === 0 ? 25000 : (g.diff === 1 ? 28500 : (g.diff === 2 ? 32500 : 36500));
       const hurt = () => {
         if (g.invulnMs > 0 || g.status !== 0) return;
         if (g.hasShield) { g.hasShield = false; g.invulnMs = 950; g.shakeMs = 200; g.sfx |= 128; burst(g.px, g.py, 18, 5); return; }
         g.hearts--; g.combo = 1; g.comboMs = 0; g.shakeMs = 280; g.moving = false; g.qDir = -1; clearHint();
         burst(g.px, g.py, 22, 4);
         if (g.hearts <= 0) { g.hearts = 0; g.status = 2; g.sfx |= 512; }
-        else { g.sfx |= 64; g.invulnMs = 1100; g.cx = g.stage.sx; g.cy = g.stage.sy; g.px = g.cx * 1000; g.py = g.cy * 1000; g.trail = []; burst(g.px, g.py, 10, 0); }
+        else {
+          g.sfx |= 64; g.invulnMs = 1100; g.cx = g.stage.sx; g.cy = g.stage.sy; g.px = g.cx * 1000; g.py = g.cy * 1000; g.trail = [];
+          for (const s of g.stage.sentinels) if (s.kind === 3 && manh((s.x / 1000) | 0, (s.y / 1000) | 0, g.cx, g.cy) <= 4) { s.x = s.fixed * 1000; s.y = s.min * 1000; s.max = s.fixed; s.aux = s.min; }
+          burst(g.px, g.py, 10, 0);
+        }
       };
       const tryStart = (d) => {
-        const nx = g.cx + DX[d], ny = g.cy + DY[d];
-        if (!inB(nx, ny) || g.stage.tiles[idx(nx, ny)] === 1) { g.squashMs = 110; g.squashDir = d; g.sfx |= 2; return false; }
+        const gw = g.stage.gw, gh = g.stage.gh, nx = g.cx + DX[d], ny = g.cy + DY[d];
+        if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) { g.squashMs = 110; g.squashDir = d; g.sfx |= 2; return false; }
         g.moveDir = d; g.moving = true; g.moves++; clearHint(); g.sfx |= 1; return true;
       };
       const enter = (cx, cy) => {
-        g.cx = cx; g.cy = cy; const i = idx(cx, cy), it = g.stage.items[i];
+        const gw = g.stage.gw; g.cx = cx; g.cy = cy; const i = cy * gw + cx, it = g.stage.items[i];
         if (it === 1) { g.stage.items[i] = 0; addScore(10 * g.combo); if (g.combo < 12) g.combo++; g.comboMs = 2400; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
         else if (it === 2) {
           g.stage.items[i] = 0; g.coresCol++; addScore(100 + g.stageNum * 15); if (g.combo < 12) g.combo++; g.comboMs = 2400; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
@@ -1463,19 +1981,20 @@
         if (t === 2 || (t === 4 && pulsePhase() === 2)) { g.px = cx * 1000; g.py = cy * 1000; hurt(); return true; }
         if (t === 3 && g.portalOpen) {
           g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; clearHint();
-          addScore(250 + g.stageNum * 50 + (g.moves <= g.stage.par ? 150 : (g.moves < 16 ? (16 - g.moves) * 10 : 0)));
+          const cap = g.stage.par + 8;
+          addScore(250 + g.stageNum * 50 + (g.moves <= g.stage.par ? 150 : (g.moves < cap ? (cap - g.moves) * 15 : 0)));
           g.status = 1; g.clearMs = 1350; g.sfx |= 32; burst(cx * 1000, cy * 1000, 28, 3); return true;
         }
         if ((t === 5 && g.stage.wb >= 0) || (t === 6 && g.stage.wa >= 0)) {
           const d0 = t === 5 ? g.stage.wb : g.stage.wa;
           burst(cx * 1000, cy * 1000, 12, 6);
-          g.cx = d0 % GW; g.cy = (d0 / GW) | 0; g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.sfx |= 256;
+          g.cx = d0 % gw; g.cy = (d0 / gw) | 0; g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.sfx |= 256;
           burst(g.px, g.py, 14, 6); return true;
         }
         return false;
       };
       return {
-        init(seed) { g = { runSeed: seed, stageNum: 1, status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, fxRng: makeRng(seed) }; loadStage(1); },
+        init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, fxRng: makeRng(seed) }; loadStage(1); },
         swipe(d) { if (g.status === 1) { this.nextStage(); return; } if (g.status === 2) return; if (g.moving) g.qDir = d; else tryStart(d); },
         retryPaid() {
           if (g.status === 1 || g.score < RETRY_COST) return 0;
@@ -1486,11 +2005,12 @@
           return 1;
         },
         newRun(s) { g.runSeed = s; g.score = 0; g.hearts = MAX_HEARTS; g.hasShield = false; g.tips = START_TIPS; loadStage(1); },
+        setDifficulty(d, s) { g.diff = Math.max(0, Math.min(3, d | 0)); this.newRun(s); },
         useTip() {
           if (g.status !== 0 || g.moving) return 0;
           if (g.hintDir >= 0 && g.hintMs > 0) { g.hintMs = 5500; g.sfx |= 1024; return 1; }
           if (g.tips <= 0) return 0;
-          const h = solveHint(g.stage.tiles, g.stage.items, g.cx, g.cy, g.stage.px, g.stage.py, g.portalOpen);
+          const h = solveHint(g.stage.tiles, g.stage.items, g.stage.gw, g.stage.gh, g.cx, g.cy, g.stage.px, g.stage.py, g.portalOpen);
           if (h.dir < 0) return 0;
           g.tips--; g.hintDir = h.dir; g.hintTx = h.tx; g.hintTy = h.ty; g.hintSteps = h.steps; g.hintMs = 5500; g.sfx |= 1024;
           burst(h.tx * 1000, h.ty * 1000, 10, 3);
@@ -1516,11 +2036,12 @@
           };
           if (g.status === 1) { stepFx(); g.clearMs -= dt; if (g.clearMs <= 0) this.nextStage(); return; }
           if (g.status === 2) { stepFx(); return; }
+          const gw = g.stage.gw, gh = g.stage.gh;
           if (g.moving) {
-            let rem = ((25000 * dt) / 1000) | 0;
+            let rem = ((dashSpeed() * dt) / 1000) | 0;
             while (rem > 0 && g.moving && g.status === 0) {
               const dx = DX[g.moveDir], dy = DY[g.moveDir], nx = g.cx + dx, ny = g.cy + dy;
-              if (!inB(nx, ny) || g.stage.tiles[idx(nx, ny)] === 1) {
+              if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) {
                 g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.squashMs = 160; g.squashDir = g.moveDir;
                 if (g.shakeMs < 75) g.shakeMs = 75; g.sfx |= 2; burst(g.px + dx * 350, g.py + dy * 350, 6, 0);
                 if (g.qDir >= 0) { const q = g.qDir; g.qDir = -1; tryStart(q); }
@@ -1531,20 +2052,56 @@
               else { g.px += dx * rem; g.py += dy * rem; rem = 0; }
             }
           }
-          if (g.status === 0 && !g.moving && g.stage.tiles[idx(g.cx, g.cy)] === 4 && pulsePhase() === 2) hurt();
+          if (g.status === 0 && !g.moving && g.stage.tiles[g.cy * gw + g.cx] === 4 && pulsePhase() === 2) hurt();
           for (const s of g.stage.sentinels) {
-            const np = s.pos + s.dir * (((s.spd * dt) / 1000) | 0);
-            if (np >= s.max) { s.pos = s.max; s.dir = -1; } else if (np <= s.min) { s.pos = s.min; s.dir = 1; } else s.pos = np;
+            if (s.kind === 0) {
+              const d = ((s.spd * dt) / 1000) | 0;
+              let np = (s.axis === 0 ? s.x : s.y) + s.dir * d;
+              if (np >= s.max) { np = s.max; s.dir = -1; } else if (np <= s.min) { np = s.min; s.dir = 1; }
+              if (s.axis === 0) s.x = np; else s.y = np;
+            } else if (s.kind === 1) {
+              if (s.aux > 0) s.aux = Math.max(0, s.aux - dt);
+              else {
+                const d = ((((s.spd * 21) / 10) * dt) / 1000) | 0;
+                let np = (s.axis === 0 ? s.x : s.y) + s.dir * d;
+                if (np >= s.max) { np = s.max; s.dir = -1; s.aux = 620; } else if (np <= s.min) { np = s.min; s.dir = 1; s.aux = 620; }
+                if (s.axis === 0) s.x = np; else s.y = np;
+              }
+            } else if (s.kind === 2) {
+              const d = ((s.spd * dt) / 1000) | 0, x0 = s.fixed * 1000, y0 = s.min * 1000, x1 = (s.fixed + s.max) * 1000, y1 = (s.min + s.aux) * 1000, cw = s.axis > 0;
+              if (s.dir === 0) { s.x += cw ? d : -d; if (cw && s.x >= x1) { s.x = x1; s.dir = 1; } else if (!cw && s.x <= x0) { s.x = x0; s.dir = 3; } }
+              else if (s.dir === 1) { s.y += cw ? d : -d; if (cw && s.y >= y1) { s.y = y1; s.dir = 2; } else if (!cw && s.y <= y0) { s.y = y0; s.dir = 0; } }
+              else if (s.dir === 2) { s.x += cw ? -d : d; if (cw && s.x <= x0) { s.x = x0; s.dir = 3; } else if (!cw && s.x >= x1) { s.x = x1; s.dir = 1; } }
+              else { s.y += cw ? -d : d; if (cw && s.y <= y0) { s.y = y0; s.dir = 0; } else if (!cw && s.y >= y1) { s.y = y1; s.dir = 2; } }
+            } else {
+              const tx = s.max * 1000, ty = s.aux * 1000, d = ((s.spd * dt) / 1000) | 0, dxm = tx - s.x, dym = ty - s.y;
+              if (Math.abs(dxm) + Math.abs(dym) <= d) {
+                s.x = tx; s.y = ty;
+                const cx = s.max, cy = s.aux, rev = (s.axis + 2) % 4;
+                let bd = -1, bs = 999999;
+                for (let dd = 0; dd < 4; dd++) {
+                  const kx = cx + DX[dd], ky = cy + DY[dd];
+                  if (kx < 0 || kx >= gw || ky < 0 || ky >= gh) continue;
+                  const t = g.stage.tiles[ky * gw + kx];
+                  if (t !== 0 && t !== 4 && t !== 3) continue;
+                  const sc = manh(kx, ky, g.cx, g.cy) * 10 + (dd === rev ? 14 : 0);
+                  if (sc < bs) { bs = sc; bd = dd; }
+                }
+                if (bd >= 0) { s.axis = bd; s.max = cx + DX[bd]; s.aux = cy + DY[bd]; s.dir = 1; } else s.dir = 0;
+              } else {
+                if (dxm > 0) s.x += d; else if (dxm < 0) s.x -= d; else if (dym > 0) s.y += d; else if (dym < 0) s.y -= d;
+                s.dir = 1;
+              }
+            }
             if (g.status === 0 && g.invulnMs === 0) {
-              const sx = s.axis === 0 ? s.pos : s.fixed * 1000, sy = s.axis === 0 ? s.fixed * 1000 : s.pos;
-              const dx = g.px - sx, dy = g.py - sy; if (dx * dx + dy * dy < 540 * 540) hurt();
+              const dx = g.px - s.x, dy = g.py - s.y; if (dx * dx + dy * dy < 540 * 540) hurt();
             }
           }
           stepFx();
         },
         snapshot() {
-          const o = snapBuf;
-          o[0] = 2; o[1] = GW; o[2] = GH; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
+          const o = snapBuf, gw = g.stage.gw, gh = g.stage.gh, cells = gw * gh;
+          o[0] = 4; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
           o[6] = g.score; o[7] = g.best; o[8] = g.hearts; o[9] = MAX_HEARTS; o[10] = g.hasShield ? 1 : 0;
           o[11] = g.coresCol; o[12] = g.stage.coresTotal; o[13] = g.portalOpen ? 1 : 0; o[14] = g.combo;
           o[15] = g.comboMs; o[16] = g.moves; o[17] = g.px; o[18] = g.py; o[19] = g.moveDir; o[20] = g.moving ? 1 : 0;
@@ -1553,12 +2110,16 @@
           o[30] = g.sfx; o[31] = g.clearMs; o[32] = g.stage.par;
           o[33] = g.tips; o[34] = TIP_COST; o[35] = RETRY_COST;
           o[36] = g.hintMs > 0 ? g.hintDir : -1; o[37] = g.hintTx; o[38] = g.hintTy; o[39] = g.hintSteps;
+          o[40] = g.diff;
           g.sfx = 0;
-          let p = 40;
-          for (let i = 0; i < CELLS; i++) o[p++] = g.stage.tiles[i];
-          for (let i = 0; i < CELLS; i++) o[p++] = g.stage.items[i];
+          let p = 41;
+          for (let i = 0; i < cells; i++) o[p++] = g.stage.tiles[i];
+          for (let i = 0; i < cells; i++) o[p++] = g.stage.items[i];
           o[p++] = g.stage.sentinels.length;
-          for (const s of g.stage.sentinels) { o[p++] = s.axis === 0 ? s.pos : s.fixed * 1000; o[p++] = s.axis === 0 ? s.fixed * 1000 : s.pos; o[p++] = s.axis; o[p++] = s.dir; }
+          for (const s of g.stage.sentinels) {
+            o[p++] = s.x; o[p++] = s.y; o[p++] = s.kind; o[p++] = s.axis;
+            o[p++] = (s.kind === 1 && s.aux > 0) || (s.kind === 3 && s.dir > 0) ? 1 : 0;
+          }
           o[p++] = g.particles.length;
           for (const pt of g.particles) { o[p++] = pt.x; o[p++] = pt.y; o[p++] = ((pt.life * 1000) / pt.max) | 0; o[p++] = pt.col; o[p++] = pt.sz; }
           o[p++] = g.trail.length;
@@ -1593,6 +2154,8 @@
     const overNickBox = document.getElementById("overNickBox");
     const overNickInput = document.getElementById("overNickInput");
     const overNickSaved = document.getElementById("overNickSaved");
+    const overAuthFallback = document.getElementById("overAuthFallback");
+    const nickAuthFallback = document.getElementById("nickAuthFallback");
     const dpadEl = document.getElementById("dpad");
     const padToggleBtn = document.getElementById("btnPadToggle");
     const btnTip = document.getElementById("btnTip");
@@ -1602,14 +2165,26 @@
     const btnContinuePaid = document.getElementById("btnContinuePaid");
     const continueMainText = document.getElementById("continueMainText");
     const continueCostPill = document.getElementById("continueCostPill");
+    const diffButtons = Array.from(document.querySelectorAll("#diffBar .diff-btn"));
+    const boardTabButtons = Array.from(document.querySelectorAll("#boardTabs .diff-btn"));
 
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
     let lastStatus = -1;
     let lastHudKey = "";
     let lastSeedHex = "00000";
-    let latestState = { score: 0, stage: 1, tips: 3, tipCost: 150, retryCost: 100 };
+    let currentGridW = 9;
+    let currentGridH = 13;
+    let latestState = { score: 0, stage: 1, difficulty: loadSavedDifficulty(), tips: 3, tipCost: 150, retryCost: 100 };
+    let pendingAction = null; // null | { type: "restart" } | { type: "diff", diff: number }
     let toastTimer = null;
+
+    function syncDiffButtons(activeDiff) {
+      for (const btn of diffButtons) {
+        btn.classList.toggle("active", Number(btn.dataset.diff) === activeDiff);
+      }
+    }
+    syncDiffButtons(latestState.difficulty);
 
     function isAnyModalOpen() {
       return scoresOpen || nickModalOpen;
@@ -1619,7 +2194,7 @@
       toastText.textContent = msg;
       toastBanner.classList.remove("is-hidden");
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { toastBanner.classList.add("is-hidden"); }, 2000);
+      toastTimer = setTimeout(() => { toastBanner.classList.add("is-hidden"); }, 2200);
     }
 
     function syncBoardSize() {
@@ -1630,12 +2205,14 @@
       const rect = stageArea.getBoundingClientRect();
       const availW = Math.max(200, Math.floor(rect.width));
       const availH = Math.max(280, Math.floor(rect.height));
+      const gw = Math.max(1, currentGridW);
+      const gh = Math.max(1, currentGridH);
 
-      let targetW = Math.min(availW, Math.floor((availH * 9) / 13));
-      let targetH = Math.floor((targetW * 13) / 9);
+      let targetW = Math.min(availW, Math.floor((availH * gw) / gh));
+      let targetH = Math.floor((targetW * gh) / gw);
       if (targetH > availH) {
         targetH = availH;
-        targetW = Math.floor((targetH * 9) / 13);
+        targetW = Math.floor((targetH * gw) / gh);
       }
 
       if (boardWrap.style.width !== targetW + "px") boardWrap.style.width = targetW + "px";
@@ -1663,17 +2240,28 @@
     }
 
     function refreshScoresModal() {
-      const { storedCount } = buildBoardDisplayModel();
-      document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} saved • ${engineLabel}`;
+      const tabDiff = clampDiff(selectedBoardDiff);
+      for (const btn of boardTabButtons) {
+        const isAct = Number(btn.dataset.boardDiff) === tabDiff;
+        btn.classList.toggle("active", isAct);
+        btn.setAttribute("aria-selected", isAct ? "true" : "false");
+      }
+      const { storedCount } = buildBoardDisplayModel(tabDiff);
+      const statusTxt = cloudStatus === "live"
+        ? "Global Live"
+        : (cloudStatus === "connecting" ? "Syncing…" : "Local Cache");
+      document.getElementById("scoreBoardTitle").textContent = `Top 8 • ${DIFF_NAMES[tabDiff]}`;
+      document.getElementById("scoreMeta").textContent = `${storedCount}/${MAX_STORED_SCORES} • ${statusTxt} • ${engineLabel}`;
       document.getElementById("modalTipsVal").textContent = `${latestState.tips}/5`;
       const mb = document.getElementById("btnModalBuyTip");
       mb.textContent = latestState.tips >= 5 ? "Tips Full (5/5)" : `+1 Tip (-${latestState.tipCost} pts)`;
       mb.disabled = latestState.tips >= 5 || latestState.score < latestState.tipCost;
       mb.style.opacity = mb.disabled ? "0.45" : "1";
-      scoreList.innerHTML = renderScoreboardHtml();
+      scoreList.innerHTML = renderScoreboardHtml(tabDiff);
     }
 
     function openScoresModal() {
+      selectedBoardDiff = clampDiff(latestState.difficulty);
       scoresOpen = true;
       refreshScoresModal();
       scoreModal.classList.remove("is-hidden");
@@ -1683,41 +2271,64 @@
       scoreModal.classList.add("is-hidden");
     }
 
-    function openNickRestartModal() {
+    function openNickActionModal(action) {
+      pendingAction = action;
       closeScoresModal();
       nickModalOpen = true;
+      const diffName = DIFF_NAMES[latestState.difficulty] || "Easy";
       document.getElementById("nickModalSub").textContent =
-        `Score: ${latestState.score.toLocaleString()} pts • Stage ${latestState.stage}`;
+        `Score: ${latestState.score.toLocaleString()} pts • Stage ${latestState.stage} (${diffName})`;
+      document.getElementById("nickModalDesc").textContent = action.type === "diff"
+        ? `Save your score to the global Top 500 board before switching to ${DIFF_NAMES[action.diff]}?`
+        : "Add your nickname to publish your score to the shared Top 500 leaderboard before restarting.";
+      document.getElementById("btnNickSaveAndRestart").textContent = action.type === "diff"
+        ? `Save & Switch to ${DIFF_NAMES[action.diff]}`
+        : "Save Score & Restart";
+      document.getElementById("btnNickSkipRestart").textContent = action.type === "diff" ? "Skip & Switch" : "Skip & Restart";
       restartNickInput.value = currentRunSavedNick || lastUsedNickname || "";
+      nickAuthFallback.classList.add("is-hidden");
       nickModal.classList.remove("is-hidden");
       setTimeout(() => { try { restartNickInput.focus(); } catch (_) {} }, 40);
     }
 
     function closeNickRestartModal() {
       nickModalOpen = false;
+      pendingAction = null;
       nickModal.classList.add("is-hidden");
     }
 
-    function executeFreshRestart() {
-      if (!engine) return;
+    function executePendingAction(action) {
+      if (!engine || !action) return;
       ensureAudio();
       closeNickRestartModal();
       closeScoresModal();
       beginNewRunId();
-      engine.newRun(randomSeed64());
+      if (action.type === "diff") {
+        saveDifficultyPref(action.diff);
+        engine.setDifficulty(action.diff, randomSeed64());
+        syncDiffButtons(action.diff);
+        showToast(`Difficulty: ${DIFF_NAMES[action.diff]}`);
+      } else {
+        engine.newRun(randomSeed64());
+      }
       lastHudKey = "";
     }
 
     function requestFreshRestart() {
       if (!engine) return;
-      if (hasUnsavedScore()) {
-        openNickRestartModal();
-      } else {
-        executeFreshRestart();
-      }
+      const act = { type: "restart" };
+      if (hasUnsavedScore()) openNickActionModal(act);
+      else executePendingAction(act);
     }
 
-    // Window close / unload handling: warn on unsaved score & auto-persist on pagehide
+    function requestDifficultyChange(diff) {
+      if (!engine || diff === latestState.difficulty) return;
+      const act = { type: "diff", diff };
+      if (hasUnsavedScore()) openNickActionModal(act);
+      else executePendingAction(act);
+    }
+
+    // Window close / unload handling: warn on unsaved score & cache locally on pagehide
     window.addEventListener("beforeunload", (e) => {
       if (hasUnsavedScore()) {
         e.preventDefault();
@@ -1726,7 +2337,7 @@
     });
     window.addEventListener("pagehide", () => {
       if (hasUnsavedScore()) {
-        commitRunScore(overNickInput.value || restartNickInput.value || lastUsedNickname || "Player");
+        commitLocalFallback(overNickInput.value || restartNickInput.value || lastUsedNickname || "Player");
       }
     });
 
@@ -1735,7 +2346,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, #scoreModal, #nickModal, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #diffBar, #scoreModal, #nickModal, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -1796,6 +2407,19 @@
       });
     });
 
+    // Difficulty switcher
+    for (const btn of diffButtons) {
+      btn.addEventListener("click", () => requestDifficultyChange(Number(btn.dataset.diff)));
+    }
+
+    // Scoreboard modal difficulty tabs (view all 4 independent boards in the same window)
+    for (const btn of boardTabButtons) {
+      btn.addEventListener("click", () => {
+        selectedBoardDiff = clampDiff(btn.dataset.boardDiff);
+        refreshScoresModal();
+      });
+    }
+
     // Theme toggle
     document.getElementById("btnTheme").addEventListener("click", () => {
       applyTheme(currentTheme === "dark" ? "light" : "dark");
@@ -1828,18 +2452,34 @@
     btnRetry.addEventListener("click", doPaidRetry);
     btnContinuePaid.addEventListener("click", doPaidRetry);
 
-    // Game Over inline nickname save
-    function saveFromGameOver() {
-      if (latestState.score <= 0) return;
-      const res = commitRunScore(overNickInput.value);
-      if (res.saved) {
-        overNickSaved.textContent = `✓ Saved as ${res.nick} — Rank #${res.rank}!`;
-        overNickSaved.classList.remove("is-hidden");
-        lastHudKey = "";
-        showToast(`Saved #${res.rank} (${res.nick})`);
+    // Game Over inline nickname save (publishes to global Firestore leaderboard)
+    const btnOverSaveNick = document.getElementById("btnOverSaveNick");
+    async function saveFromGameOver() {
+      if (latestState.score <= 0 || btnOverSaveNick.disabled) return;
+      btnOverSaveNick.disabled = true;
+      btnOverSaveNick.textContent = "…";
+      try {
+        const res = await commitRunScore(overNickInput.value, overAuthFallback);
+        if (res.saved) {
+          overNickSaved.textContent = res.cloud
+            ? `✓ Saved globally as ${res.nick} — Rank #${res.rank}!`
+            : `✓ Saved locally as ${res.nick} — Rank #${res.rank}`;
+          overNickSaved.classList.remove("is-hidden");
+          lastHudKey = "";
+          showToast(`Saved #${res.rank} (${res.nick})`);
+        } else if (res.belowCutoff) {
+          overNickSaved.textContent = `Outside Top 500 (need > ${res.cutoff.toLocaleString()} pts)`;
+          overNickSaved.classList.remove("is-hidden");
+          showToast(`Outside Top 500`);
+        } else if (res.authCanceled) {
+          showToast("Sign in with Google to publish globally");
+        }
+      } finally {
+        btnOverSaveNick.disabled = false;
+        btnOverSaveNick.textContent = "Save";
       }
     }
-    document.getElementById("btnOverSaveNick").addEventListener("click", saveFromGameOver);
+    btnOverSaveNick.addEventListener("click", saveFromGameOver);
     overNickInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); saveFromGameOver(); }
     });
@@ -1849,21 +2489,32 @@
     document.getElementById("btnNewRunOver").addEventListener("click", requestFreshRestart);
     document.getElementById("btnModalNewRun").addEventListener("click", requestFreshRestart);
 
-    // Nickname restart modal buttons
-    document.getElementById("btnNickSaveAndRestart").addEventListener("click", () => {
-      const res = commitRunScore(restartNickInput.value);
-      executeFreshRestart();
-      if (res.saved) showToast(`Saved #${res.rank} (${res.nick})`);
-    });
-    restartNickInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const res = commitRunScore(restartNickInput.value);
-        executeFreshRestart();
+    // Nickname action modal buttons (Restart or Difficulty switch)
+    const btnNickSave = document.getElementById("btnNickSaveAndRestart");
+    async function confirmNickSaveAndProceed() {
+      if (btnNickSave.disabled) return;
+      const act = pendingAction || { type: "restart" };
+      btnNickSave.disabled = true;
+      try {
+        const res = await commitRunScore(restartNickInput.value, nickAuthFallback);
+        if (res.authCanceled) {
+          showToast("Sign in with Google or tap Skip");
+          return;
+        }
+        executePendingAction(act);
         if (res.saved) showToast(`Saved #${res.rank} (${res.nick})`);
+        else if (res.belowCutoff) showToast(`Outside Top 500 (need > ${res.cutoff.toLocaleString()} pts)`);
+      } finally {
+        btnNickSave.disabled = false;
       }
+    }
+    btnNickSave.addEventListener("click", confirmNickSaveAndProceed);
+    restartNickInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); confirmNickSaveAndProceed(); }
     });
-    document.getElementById("btnNickSkipRestart").addEventListener("click", executeFreshRestart);
+    document.getElementById("btnNickSkipRestart").addEventListener("click", () => {
+      executePendingAction(pendingAction || { type: "restart" });
+    });
     document.getElementById("btnNickCancel").addEventListener("click", closeNickRestartModal);
     nickModal.addEventListener("click", (e) => { if (e.target === nickModal) closeNickRestartModal(); });
 
@@ -1945,17 +2596,19 @@
       const seedLo = snap[28] >>> 0, sfxFlags = snap[30], parMoves = snap[32];
       const tips = snap[33], tipCost = snap[34], retryCost = snap[35];
       const hintDir = snap[36], hintTx = snap[37], hintTy = snap[38], hintSteps = snap[39];
+      const difficulty = snap[0] >= 3 ? snap[40] : 1;
 
-      latestState = { score, stage: stageNum, tips, tipCost, retryCost };
+      latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost };
       playSfx(sfxFlags, combo);
 
       lastSeedHex = (seedLo & 0xFFFFF).toString(16).toUpperCase().padStart(5, "0");
       loadStagePhoto(stageNum, lastSeedHex);
       const bestAllTime = Math.max(score, sessionBest, getAllTimeBest());
 
-      const hudKey = `${currentTheme}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${hintDir}|${hintSteps}|${currentRunSavedScore}`;
+      const hudKey = `${currentTheme}|${difficulty}|${stageNum}|${themeIdx}|${score}|${bestAllTime}|${hearts}|${hasShield}|${coresCol}|${coresTot}|${portalOpen}|${moves}|${parMoves}|${combo}|${lastSeedHex}|${status}|${tips}|${hintDir}|${hintSteps}|${currentRunSavedScore}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
+        syncDiffButtons(difficulty);
         const badge = document.getElementById("stageBadge");
         badge.textContent = `STAGE ${stageNum}`;
         badge.style.backgroundColor = biomeDef.accent;
@@ -2000,7 +2653,7 @@
         if (status === 1) {
           document.getElementById("clearTitle").textContent = `Stage ${stageNum} Clear!`;
           const parNote = moves <= parMoves ? "★ PAR ACHIEVED!" : `Par: ${parMoves}`;
-          document.getElementById("clearStats").textContent = `Moves: ${moves} • ${parNote}`;
+          document.getElementById("clearStats").textContent = `${DIFF_NAMES[difficulty]} • Moves: ${moves} • ${parNote}`;
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
         if (status === 2) {
@@ -2014,14 +2667,20 @@
             document.getElementById("overTag").textContent = isTop ? "👑 NEW #1 RECORD!" : "Out of Lives";
             document.getElementById("overTag").style.color = isTop ? "#d97706" : "#e11d48";
             document.getElementById("overStats").innerHTML =
-              `<div>Stage <b>${stageNum}</b> • Score <b>${score.toLocaleString()}</b>${userRank > 0 ? ` • Rank <b>#${userRank}</b>` : ""}</div>`;
+              `<div>${DIFF_NAMES[difficulty]} • Stage <b>${stageNum}</b> • Score <b>${score.toLocaleString()}</b>${userRank > 0 ? ` • Rank <b>#${userRank}</b>` : ""}</div>`;
             overNickBox.classList.toggle("is-hidden", score <= 0);
             overNickInput.value = currentRunSavedNick || lastUsedNickname || "";
             overNickSaved.classList.add("is-hidden");
+            overAuthFallback.classList.add("is-hidden");
           }
         }
       }
 
+      if (gw !== currentGridW || gh !== currentGridH) {
+        currentGridW = gw;
+        currentGridH = gh;
+        syncBoardSize();
+      }
       const W = canvas.width, H = canvas.height, cellW = W / gw, cellH = H / gh, tSec = timeMs / 1000;
       ctx.save();
       ctx.clearRect(0, 0, W, H);
@@ -2045,7 +2704,7 @@
       for (let x = 1; x < gw; x++) { ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, H); ctx.stroke(); }
       for (let y = 1; y < gh; y++) { ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(W, y * cellH); ctx.stroke(); }
 
-      const tilesBase = 40, itemsBase = tilesBase + gw * gh;
+      const tilesBase = snap[0] >= 3 ? 41 : 40, itemsBase = tilesBase + gw * gh;
 
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
@@ -2191,17 +2850,91 @@
 
       let pos = itemsBase + gw * gh;
       const nSent = snap[pos++];
+      const sentStride = snap[0] >= 4 ? 5 : 4;
       for (let s = 0; s < nSent; s++) {
-        const sx = (snap[pos] / 1000 + 0.5) * cellW, sy = (snap[pos + 1] / 1000 + 0.5) * cellH; pos += 4;
-        const r = cellW * 0.30;
-        ctx.save(); ctx.translate(sx, sy);
-        const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
-        sg.addColorStop(0, "rgba(225,29,72,0.50)"); sg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
-        ctx.rotate(tSec * 7); ctx.fillStyle = pal.hazard; ctx.beginPath();
-        for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, rd = k % 2 === 0 ? r : r * 0.62; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = isLight ? "#fff" : "#111"; ctx.beginPath(); ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2); ctx.fill();
+        const sx = (snap[pos] / 1000 + 0.5) * cellW;
+        const sy = (snap[pos + 1] / 1000 + 0.5) * cellH;
+        const kind = sentStride >= 5 ? snap[pos + 2] : 0;
+        const sAxis = sentStride >= 5 ? snap[pos + 3] : snap[pos + 2];
+        const sState = sentStride >= 5 ? snap[pos + 4] : 0;
+        pos += sentStride;
+        const r = cellW * 0.32;
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        if (kind === 1) {
+          // ENEMY_CHARGER: Amber Striker (telegraphs charge-up with pulsing ring & jitter before lunging!)
+          const charging = sState === 1;
+          if (charging) {
+            ctx.translate((Math.sin(tSec * 55 + s) * cellW * 0.04), (Math.cos(tSec * 48 + s) * cellH * 0.04));
+            const ringR = r * (1.2 + 0.35 * Math.sin(tSec * 18));
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = Math.max(1.8, cellW * 0.06);
+            ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+          }
+          const cg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.6);
+          cg.addColorStop(0, charging ? "rgba(245,158,11,0.68)" : "rgba(234,88,12,0.52)");
+          cg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(sAxis === 0 ? 0 : Math.PI / 2);
+          ctx.fillStyle = charging ? "#fbbf24" : "#ea580c";
+          ctx.beginPath();
+          ctx.moveTo(r * 1.18, 0); ctx.lineTo(0, -r * 0.82); ctx.lineTo(-r * 1.18, 0); ctx.lineTo(0, r * 0.82);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = isLight ? "#fffbeb" : "#18181b";
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+        } else if (kind === 2) {
+          // ENEMY_ORBITER: Teal/Cyan Ring Drone patrolling a rectangular loop
+          const og = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.55);
+          og.addColorStop(0, "rgba(6,182,212,0.52)"); og.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(tSec * (sAxis > 0 ? 4.5 : -4.5));
+          ctx.strokeStyle = "#06b6d4";
+          ctx.lineWidth = Math.max(2, cellW * 0.065);
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "#22d3ee";
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) / 2;
+            ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88, r * 0.24, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = isLight ? "#083344" : "#f0fdfa";
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.45); ctx.lineTo(r * 0.45, 0); ctx.lineTo(0, r * 0.45); ctx.lineTo(-r * 0.45, 0);
+          ctx.closePath(); ctx.fill();
+        } else if (kind === 3) {
+          // ENEMY_HUNTER: Crimson-Obsidian Seeker that tracks player along corridors
+          const pulse = 1 + 0.1 * Math.sin(tSec * 10 + s);
+          ctx.scale(pulse, pulse);
+          const hg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.75);
+          hg.addColorStop(0, "rgba(220,38,38,0.62)"); hg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isLight ? "#7f1d1d" : "#18181b";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = Math.max(2, cellW * 0.065);
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4 + Math.PI / 8;
+            const rd = k % 2 === 0 ? r * 1.1 : r * 0.66;
+            k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Glowing tracking eye looking along movement direction
+          const lookDx = sAxis === 1 ? 1 : (sAxis === 3 ? -1 : 0);
+          const lookDy = sAxis === 2 ? 1 : (sAxis === 0 ? -1 : 0);
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath(); ctx.arc(lookDx * r * 0.22, lookDy * r * 0.22, r * 0.28, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath(); ctx.arc(lookDx * r * 0.28, lookDy * r * 0.28, r * 0.13, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // ENEMY_PATROL: Classic Crimson Sawblade
+          const sg = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
+          sg.addColorStop(0, "rgba(225,29,72,0.50)"); sg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(tSec * 7); ctx.fillStyle = pal.hazard; ctx.beginPath();
+          for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, rd = k % 2 === 0 ? r : r * 0.62; k === 0 ? ctx.moveTo(Math.cos(a) * rd, Math.sin(a) * rd) : ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); }
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = isLight ? "#fff" : "#111"; ctx.beginPath(); ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -2281,7 +3014,9 @@
     async function boot() {
       syncBoardSize();
       beginNewRunId();
+      initFirebaseBoard();
       const seed = randomSeed64();
+      const initialDiff = loadSavedDifficulty();
       try {
         const bin = atob(WASM_RAW_B64);
         const wasmBytes = new Uint8Array(bin.length);
@@ -2294,11 +3029,15 @@
         if (!snapPtr) throw new Error("blood_alloc failed");
         const handle = w.game_new(seed);
         if (!handle) throw new Error("game_new failed");
+        if (initialDiff !== 1 && w.game_set_difficulty) {
+          w.game_set_difficulty(handle, initialDiff, seed);
+        }
         engine = {
           swipe: (d) => w.game_swipe(handle, d),
           step: (dt) => w.game_step(handle, dt),
           retryPaid: () => w.game_retry_paid(handle),
           newRun: (s) => w.game_new_run(handle, s),
+          setDifficulty: (d, s) => w.game_set_difficulty(handle, d, s),
           useTip: () => w.game_use_tip(handle),
           buyTip: () => w.game_buy_tip(handle),
           nextStage: () => w.game_next_stage(handle),
@@ -2310,10 +3049,11 @@
         engineLabel = "Blood v0.0.26 → WASM";
       } catch (_wasmBlocked) {
         const mirror = createJsMirrorEngine();
-        mirror.init(seed);
+        mirror.init(seed, initialDiff);
         engine = mirror;
         engineLabel = "Blood Engine (Mobile CSP)";
       }
+      syncDiffButtons(initialDiff);
       loadOverlay.classList.add("is-hidden");
       requestAnimationFrame(loop);
     }

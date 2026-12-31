@@ -52,6 +52,15 @@ pub fn game_new_run(handle: u64, new_seed: u64) -> i32 {
     } ?? 0
 }
 
+/// Switches difficulty (`0=Baby, 1=Easy, 2=Hard, 3=Hell`) and starts a fresh run from Stage 1.
+@export("game_set_difficulty")
+pub fn game_set_difficulty(handle: u64, diff: i32, new_seed: u64) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.set_difficulty(diff, new_seed)
+        1
+    } ?? 0
+}
+
 /// Activates the live BFS Tip Engine from the player's current tile.
 @export("game_use_tip")
 pub fn game_use_tip(handle: u64) -> i32 {
@@ -102,11 +111,11 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     out.push_str("Blood Dash — Stage 1 (seed 42, PAR=")
     out.push_i64(st.par_moves.to_i64())
     out.push_str(")\n")
-    for y in 0..GRID_H.to_u64() {
-        for x in 0..GRID_W.to_u64() {
+    for y in 0..st.height.to_u64() {
+        for x in 0..st.width.to_u64() {
             let xi = x.to_i32()
             let yi = y.to_i32()
-            let i = cell_idx(xi, yi)
+            let i = cell_idx(st.width, xi, yi)
             let ch = if xi == st.start_x && yi == st.start_y {
                 "@"
             } else if st.tiles[i] == TILE_WALL {

@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "ScoreEntry": {
+      "title": "ScoreEntry",
+      "description": "An immutable, public arcade leaderboard entry written exclusively by the authenticated Cloud Run API (no PII or UID exposed).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Public player nickname shown on the leaderboard.",
+          "maxLength": 16
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final run score points (1 to 5,000,000)."
+        },
+        "stage": {
+          "type": "integer",
+          "description": "Stage number reached (1 to 500)."
+        },
+        "difficulty": {
+          "type": "integer",
+          "description": "Difficulty level (0=Baby, 1=Easy, 2=Hard, 3=Hell)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the score was recorded."
+        }
+      },
+      "required": ["name", "score", "stage", "difficulty", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leaderboards/{difficulty}/scores/{scoreId}": {
+      "schema": "ScoreEntry",
+      "description": "Per-difficulty globally shared Top-500 leaderboard (difficulty in 0..3; client read-only bounded list <= 500; server writes and prunes rank 501+)."
+    }
+  }
+}

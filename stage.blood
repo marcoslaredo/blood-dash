@@ -1,9 +1,5 @@
 namespace blood_dash
 
-pub const GRID_W: i32 = 9
-pub const GRID_H: i32 = 13
-pub const GRID_CELLS: u64 = 117
-
 pub const TILE_EMPTY: i32 = 0
 pub const TILE_WALL: i32 = 1
 pub const TILE_SPIKE: i32 = 2
@@ -22,6 +18,37 @@ pub const DIR_RIGHT: i32 = 1
 pub const DIR_DOWN: i32 = 2
 pub const DIR_LEFT: i32 = 3
 
+pub const DIFF_BABY: i32 = 0
+pub const DIFF_EASY: i32 = 1
+pub const DIFF_HARD: i32 = 2
+pub const DIFF_HELL: i32 = 3
+
+pub const ENEMY_PATROL: i32 = 0
+pub const ENEMY_CHARGER: i32 = 1
+pub const ENEMY_ORBITER: i32 = 2
+pub const ENEMY_HUNTER: i32 = 3
+
+pub fn clamp_difficulty(d: i32) -> i32 {
+    if d < DIFF_BABY {
+        DIFF_BABY
+    } else if d > DIFF_HELL {
+        DIFF_HELL
+    } else {
+        d
+    }
+}
+
+/// Grid dimensions scale up with difficulty so blocks get smaller and stages get richer:
+/// Baby: 9x13, Easy: 11x15, Hard: 13x19, Hell: 15x21.
+pub fn grid_dims_for_difficulty(diff: i32) -> (i32, i32) {
+    match clamp_difficulty(diff) {
+        0 => (9, 13)
+        1 => (11, 15)
+        2 => (13, 19)
+        _ => (15, 21)
+    }
+}
+
 pub fn dir_dx(d: i32) -> i32 {
     match d {
         1 => 1
@@ -38,20 +65,20 @@ pub fn dir_dy(d: i32) -> i32 {
     }
 }
 
-pub fn cell_idx(x: i32, y: i32) -> u64 {
-    (y * GRID_W + x).to_u64()
+pub fn cell_idx(gw: i32, x: i32, y: i32) -> u64 {
+    (y * gw + x).to_u64()
 }
 
-pub fn idx_x(idx: u64) -> i32 {
-    idx.to_i32() % GRID_W
+pub fn idx_x(gw: i32, idx: u64) -> i32 {
+    idx.to_i32() % gw
 }
 
-pub fn idx_y(idx: u64) -> i32 {
-    idx.to_i32() / GRID_W
+pub fn idx_y(gw: i32, idx: u64) -> i32 {
+    idx.to_i32() / gw
 }
 
-pub fn in_bounds(x: i32, y: i32) -> bool {
-    x >= 0 && x < GRID_W && y >= 0 && y < GRID_H
+pub fn in_bounds(gw: i32, gh: i32, x: i32, y: i32) -> bool {
+    x >= 0 && x < gw && y >= 0 && y < gh
 }
 
 pub fn abs_i32(v: i32) -> i32 {
@@ -64,16 +91,21 @@ pub fn manhattan(ax: i32, ay: i32, bx: i32, by: i32) -> i32 {
 
 @derive(Copy, Eq)
 pub struct Sentinel {
+    pub kind: i32
     pub axis: i32
     pub fixed: i32
     pub min_pos: i32
     pub max_pos: i32
-    pub pos_milli: i32
+    pub aux: i32
+    pub x_milli: i32
+    pub y_milli: i32
     pub vel_dir: i32
     pub speed_milli: i32
 }
 
 pub struct StageData {
+    pub width: i32
+    pub height: i32
     pub tiles: Vec<i32>
     pub items: Vec<i32>
     pub start_x: i32
@@ -86,6 +118,7 @@ pub struct StageData {
     pub par_moves: i32
     pub theme: i32
     pub stage_num: i32
+    pub difficulty: i32
     pub seed: u64
     pub sentinels: Vec<Sentinel>
 }
@@ -107,21 +140,22 @@ pub struct HintResult {
 }
 
 priv fn find_tile(tiles: Vec<i32>, target: i32) -> i32 {
-    for i in 0..GRID_CELLS {
+    for i in 0..tiles.len() {
         if tiles[i] == target { return i.to_i32() }
     }
     -1
 }
 
-/// Exact slide-graph BFS solver from `(sx, sy)`.
-pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
-    let stop_dist: Vec<i32> = Vec.filled(GRID_CELLS, -1)
-    let touch_dist: Vec<i32> = Vec.filled(GRID_CELLS, -1)
+/// Exact slide-graph BFS solver from `(sx, sy)` on a `gw x gh` board.
+pub fn solve_reachability(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32) -> ReachInfo {
+    let cells = (gw * gh).to_u64()
+    let stop_dist: Vec<i32> = Vec.filled(cells, -1)
+    let touch_dist: Vec<i32> = Vec.filled(cells, -1)
     let queue: Vec<u64> = []
     let warp_a = find_tile(tiles, TILE_WARP_A)
     let warp_b = find_tile(tiles, TILE_WARP_B)
 
-    let start_i = cell_idx(sx, sy)
+    let start_i = cell_idx(gw, sx, sy)
     if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
         return ReachInfo {
             stop_dist: move stop_dist
@@ -142,8 +176,8 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
     while head < queue.len() {
         let cur = queue[head]
         head += 1
-        let cx = idx_x(cur)
-        let cy = idx_y(cur)
+        let cx = idx_x(gw, cur)
+        let cy = idx_y(gw, cur)
         let dist = stop_dist[cur]
 
         for d in 0..4 {
@@ -159,8 +193,8 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
             while true {
                 let nx = x + dx
                 let ny = y + dy
-                if !in_bounds(nx, ny) { break }
-                let ni = cell_idx(nx, ny)
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
                 if t == TILE_WALL { break }
                 if t == TILE_SPIKE {
@@ -173,15 +207,15 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
                 path.push(ni)
                 if t == TILE_WARP_A && warp_b >= 0 {
                     let wi = warp_b.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     path.push(wi)
                     break
                 }
                 if t == TILE_WARP_B && warp_a >= 0 {
                     let wi = warp_a.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     path.push(wi)
                     break
                 }
@@ -198,7 +232,7 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
                         touch_dist[pi] = next_d
                     }
                 }
-                let end_i = cell_idx(x, y)
+                let end_i = cell_idx(gw, x, y)
                 if stop_dist[end_i] < 0 {
                     stop_dist[end_i] = next_d
                     queue.push(end_i)
@@ -209,7 +243,7 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
 
     let stop_count: i32 = 0
     let touch_count: i32 = 0
-    for i in 0..GRID_CELLS {
+    for i in 0..cells {
         if stop_dist[i] >= 0 { stop_count += 1 }
         if touch_dist[i] >= 0 { touch_count += 1 }
     }
@@ -223,23 +257,24 @@ pub fn solve_reachability(tiles: Vec<i32>, sx: i32, sy: i32) -> ReachInfo {
     }
 }
 
-/// Checks in O(V+E) via a single reverse-graph BFS that NO reachable stopping tile is a one-way
-/// dead-end trap: every reachable stopping tile must be able to safely return to `(sx, sy)`.
-pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
-    let reach = solve_reachability(tiles, sx, sy)
-    let start_i = cell_idx(sx, sy)
+/// Checks via a reverse-graph BFS that NO reachable stopping tile is a one-way dead-end trap:
+/// every reachable stopping tile must be able to safely return to `(sx, sy)`.
+pub fn has_dead_end_trap(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32) -> bool {
+    let cells = (gw * gh).to_u64()
+    let reach = solve_reachability(tiles, gw, gh, sx, sy)
+    let start_i = cell_idx(gw, sx, sy)
     let warp_a = find_tile(tiles, TILE_WARP_A)
     let warp_b = find_tile(tiles, TILE_WARP_B)
 
-    // Build reverse edge lists only for reachable stopping nodes (max 4 outgoing edges per node)
+    let rev_head: Vec<i32> = Vec.filled(cells, -1)
     let rev_src: Vec<u64> = []
-    let rev_dst: Vec<u64> = []
-    let out_deg: Vec<i32> = Vec.filled(GRID_CELLS, 0)
+    let rev_next: Vec<i32> = []
+    let out_deg: Vec<i32> = Vec.filled(cells, 0)
 
-    for i in 0..GRID_CELLS {
+    for i in 0..cells {
         if reach.stop_dist[i] < 0 { continue }
-        let cx = idx_x(i)
-        let cy = idx_y(i)
+        let cx = idx_x(gw, i)
+        let cy = idx_y(gw, i)
         for d in 0..4 {
             let dir = d.to_i32()
             let dx = dir_dx(dir)
@@ -251,8 +286,8 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
             while true {
                 let nx = x + dx
                 let ny = y + dy
-                if !in_bounds(nx, ny) { break }
-                let ni = cell_idx(nx, ny)
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
                 if t == TILE_WALL { break }
                 if t == TILE_SPIKE {
@@ -264,21 +299,24 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
                 moved = true
                 if t == TILE_WARP_A && warp_b >= 0 {
                     let wi = warp_b.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     break
                 }
                 if t == TILE_WARP_B && warp_a >= 0 {
                     let wi = warp_a.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     break
                 }
             }
             if !deadly && moved {
                 out_deg[i] += 1
+                let dst = cell_idx(gw, x, y)
+                let ei = rev_src.len().to_i32()
                 rev_src.push(i)
-                rev_dst.push(cell_idx(x, y))
+                rev_next.push(rev_head[dst])
+                rev_head[dst] = ei
             }
         }
         if out_deg[i] == 0 {
@@ -286,8 +324,7 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
         }
     }
 
-    // Reverse BFS from start_i: every reachable stopping node must be able to return to start_i
-    let can_return: Vec<bool> = Vec.filled(GRID_CELLS, false)
+    let can_return: Vec<bool> = Vec.filled(cells, false)
     let q: Vec<u64> = []
     can_return[start_i] = true
     q.push(start_i)
@@ -295,18 +332,19 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
     while head < q.len() {
         let cur = q[head]
         head += 1
-        for e in 0..rev_dst.len() {
-            if rev_dst[e] == cur {
-                let pred = rev_src[e]
-                if !can_return[pred] {
-                    can_return[pred] = true
-                    q.push(pred)
-                }
+        let e = rev_head[cur]
+        while e >= 0 {
+            let eu = e.to_u64()
+            let pred = rev_src[eu]
+            if !can_return[pred] {
+                can_return[pred] = true
+                q.push(pred)
             }
+            e = rev_next[eu]
         }
     }
 
-    for i in 0..GRID_CELLS {
+    for i in 0..cells {
         if reach.stop_dist[i] >= 0 && !can_return[i] {
             return true
         }
@@ -314,23 +352,179 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, sx: i32, sy: i32) -> bool {
     false
 }
 
-/// Live BFS Tip Engine: given current position `(cx, cy)` and remaining `items` on the board,
-/// finds the exact shortest safe swipe sequence to collect all remaining Energy Cores and
-/// reach the Exit Portal. Returns the first move `(dir, target_x, target_y, steps_left)`.
+pub struct PortalFreeScc {
+    pub stop: Vec<bool>
+    pub touch: Vec<bool>
+}
+
+/// Computes the portal-free strongly connected component of `(sx, sy)` when `(px, py)` is forbidden.
+/// Any collectible placed where `touch[i]` is true can ALWAYS be collected in any order—even after
+/// all cores are collected and the portal is open—and still return to `(sx, sy)` to exit cleanly.
+pub fn solve_portal_free_scc(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, px: i32, py: i32) -> PortalFreeScc {
+    let cells = (gw * gh).to_u64()
+    let scc_touch: Vec<bool> = Vec.filled(cells, false)
+    let can_ret: Vec<bool> = Vec.filled(cells, false)
+    let start_i = cell_idx(gw, sx, sy)
+    let portal_i = cell_idx(gw, px, py)
+    if start_i == portal_i || tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+        return PortalFreeScc { stop: move can_ret, touch: move scc_touch }
+    }
+
+    let warp_a = find_tile(tiles, TILE_WARP_A)
+    let warp_b = find_tile(tiles, TILE_WARP_B)
+
+    let fwd: Vec<bool> = Vec.filled(cells, false)
+    let q: Vec<u64> = []
+    let rev_head: Vec<i32> = Vec.filled(cells, -1)
+    let rev_next: Vec<i32> = []
+    let edge_src: Vec<u64> = []
+    let edge_dst: Vec<u64> = []
+    let edge_dir: Vec<i32> = []
+
+    fwd[start_i] = true
+    q.push(start_i)
+
+    let head: u64 = 0
+    while head < q.len() {
+        let cur = q[head]
+        head += 1
+        let cx = idx_x(gw, cur)
+        let cy = idx_y(gw, cur)
+
+        for d in 0..4 {
+            let dir = d.to_i32()
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = cx
+            let y = cy
+            let moved = false
+            let forbidden = false
+
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                if t == TILE_SPIKE || ni == portal_i {
+                    forbidden = true
+                    break
+                }
+                x = nx
+                y = ny
+                moved = true
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    let wi = warp_b.to_u64()
+                    if wi == portal_i {
+                        forbidden = true
+                        break
+                    }
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    let wi = warp_a.to_u64()
+                    if wi == portal_i {
+                        forbidden = true
+                        break
+                    }
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    break
+                }
+            }
+
+            if !forbidden && moved {
+                let end_i = cell_idx(gw, x, y)
+                let ei = edge_src.len().to_i32()
+                edge_src.push(cur)
+                edge_dst.push(end_i)
+                edge_dir.push(dir)
+                rev_next.push(rev_head[end_i])
+                rev_head[end_i] = ei
+                if !fwd[end_i] {
+                    fwd[end_i] = true
+                    q.push(end_i)
+                }
+            }
+        }
+    }
+
+    let rq: Vec<u64> = []
+    can_ret[start_i] = true
+    rq.push(start_i)
+    let rhead: u64 = 0
+    while rhead < rq.len() {
+        let cur = rq[rhead]
+        rhead += 1
+        let e = rev_head[cur]
+        while e >= 0 {
+            let eu = e.to_u64()
+            let pred = edge_src[eu]
+            if !can_ret[pred] {
+                can_ret[pred] = true
+                rq.push(pred)
+            }
+            e = rev_next[eu]
+        }
+    }
+
+    scc_touch[start_i] = true
+    for e in 0..edge_src.len() {
+        let u = edge_src[e]
+        let v = edge_dst[e]
+        if can_ret[u] && can_ret[v] {
+            let dir = edge_dir[e]
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = idx_x(gw, u)
+            let y = idx_y(gw, u)
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                x = nx
+                y = ny
+                scc_touch[ni] = true
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    scc_touch[warp_b.to_u64()] = true
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    scc_touch[warp_a.to_u64()] = true
+                    break
+                }
+            }
+        }
+    }
+
+    PortalFreeScc { stop: move can_ret, touch: move scc_touch }
+}
+
+/// Live BFS Tip Engine: finds the exact shortest safe swipe sequence to collect all remaining
+/// Energy Cores and reach the Exit Portal.
 pub fn solve_next_hint(
     tiles: Vec<i32>,
     items: Vec<i32>,
+    gw: i32,
+    gh: i32,
     cx_start: i32,
     cy_start: i32,
     px: i32,
     py: i32,
     portal_open: bool
 ) -> HintResult {
+    let cells = (gw * gh).to_u64()
     let no_hint = HintResult { dir: -1, target_x: cx_start, target_y: cy_start, steps_left: -1 }
-    let core_bit: Vec<i32> = Vec.filled(GRID_CELLS, 0)
+    let core_bit: Vec<i32> = Vec.filled(cells, 0)
     let core_count: i32 = 0
     if !portal_open {
-        for i in 0..GRID_CELLS {
+        for i in 0..cells {
             if items[i] == ITEM_CORE && core_count < 4 {
                 core_bit[i] = 1 << core_count
                 core_count += 1
@@ -339,15 +533,15 @@ pub fn solve_next_hint(
     }
     let full_mask: i32 = if core_count > 0 { (1 << core_count) - 1 } else { 0 }
     let mask_states: u64 = if core_count > 0 { (1 << core_count).to_u64() } else { 1 }
-    let total_states: u64 = GRID_CELLS * mask_states
+    let total_states: u64 = cells * mask_states
     let dist: Vec<i32> = Vec.filled(total_states, -1)
     let first_dir: Vec<i32> = Vec.filled(total_states, -1)
     let first_target: Vec<i32> = Vec.filled(total_states, -1)
     let warp_a = find_tile(tiles, TILE_WARP_A)
     let warp_b = find_tile(tiles, TILE_WARP_B)
-    let portal_i = cell_idx(px, py)
+    let portal_i = cell_idx(gw, px, py)
 
-    let start_i = cell_idx(cx_start, cy_start)
+    let start_i = cell_idx(gw, cx_start, cy_start)
     if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
         return no_hint
     }
@@ -368,8 +562,8 @@ pub fn solve_next_hint(
         let d_cur = dist[state]
         let cell = state / mask_states
         let mask = (state % mask_states).to_i32()
-        let cx = idx_x(cell)
-        let cy = idx_y(cell)
+        let cx = idx_x(gw, cell)
+        let cy = idx_y(gw, cell)
 
         for d in 0..4 {
             let dir = d.to_i32()
@@ -387,8 +581,8 @@ pub fn solve_next_hint(
             while true {
                 let nx = x + dx
                 let ny = y + dy
-                if !in_bounds(nx, ny) { break }
-                let ni = cell_idx(nx, ny)
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
                 if t == TILE_WALL { break }
                 if t == TILE_SPIKE {
@@ -407,16 +601,16 @@ pub fn solve_next_hint(
                 }
                 if t == TILE_WARP_A && warp_b >= 0 {
                     let wi = warp_b.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     nmask = nmask | core_bit[wi]
                     if wi == portal_i && nmask == full_mask { won = true }
                     break
                 }
                 if t == TILE_WARP_B && warp_a >= 0 {
                     let wi = warp_a.to_u64()
-                    x = idx_x(wi)
-                    y = idx_y(wi)
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
                     nmask = nmask | core_bit[wi]
                     if wi == portal_i && nmask == full_mask { won = true }
                     break
@@ -425,17 +619,17 @@ pub fn solve_next_hint(
 
             if !deadly && moved {
                 let f_dir = if d_cur == 0 { dir } else { first_dir[state] }
-                let f_tgt = if d_cur == 0 { cell_idx(stop_visual_x, stop_visual_y).to_i32() } else { first_target[state] }
+                let f_tgt = if d_cur == 0 { cell_idx(gw, stop_visual_x, stop_visual_y).to_i32() } else { first_target[state] }
                 if won {
                     let ti = f_tgt.to_u64()
                     return HintResult {
                         dir: f_dir
-                        target_x: idx_x(ti)
-                        target_y: idx_y(ti)
+                        target_x: idx_x(gw, ti)
+                        target_y: idx_y(gw, ti)
                         steps_left: d_cur + 1
                     }
                 }
-                let end_cell = cell_idx(x, y)
+                let end_cell = cell_idx(gw, x, y)
                 let next_state = end_cell * mask_states + nmask.to_u64()
                 if dist[next_state] < 0 {
                     dist[next_state] = d_cur + 1
@@ -450,128 +644,270 @@ pub fn solve_next_hint(
 }
 
 /// Exact state-space BFS proving a full non-softlocking tour exists from Start -> all Cores -> Portal.
-/// Returns optimal `par_moves` (`>= 1`), or `-1` if unsolvable.
 pub fn solve_full_stage_par(
     tiles: Vec<i32>,
     items: Vec<i32>,
+    gw: i32,
+    gh: i32,
     sx: i32,
     sy: i32,
     px: i32,
     py: i32
 ) -> i32 {
-    let h = solve_next_hint(tiles, items, sx, sy, px, py, false)
+    let h = solve_next_hint(tiles, items, gw, gh, sx, sy, px, py, false)
     h.steps_left
 }
 
-priv fn make_empty_bordered() -> Vec<i32> {
-    let tiles: Vec<i32> = Vec.filled(GRID_CELLS, TILE_EMPTY)
-    for x in 0..GRID_W.to_u64() {
+priv fn make_empty_bordered(gw: i32, gh: i32) -> Vec<i32> {
+    let cells = (gw * gh).to_u64()
+    let tiles: Vec<i32> = Vec.filled(cells, TILE_EMPTY)
+    for x in 0..gw.to_u64() {
         let xi = x.to_i32()
-        tiles[cell_idx(xi, 0)] = TILE_WALL
-        tiles[cell_idx(xi, GRID_H - 1)] = TILE_WALL
+        tiles[cell_idx(gw, xi, 0)] = TILE_WALL
+        tiles[cell_idx(gw, xi, gh - 1)] = TILE_WALL
     }
-    for y in 0..GRID_H.to_u64() {
+    for y in 0..gh.to_u64() {
         let yi = y.to_i32()
-        tiles[cell_idx(0, yi)] = TILE_WALL
-        tiles[cell_idx(GRID_W - 1, yi)] = TILE_WALL
+        tiles[cell_idx(gw, 0, yi)] = TILE_WALL
+        tiles[cell_idx(gw, gw - 1, yi)] = TILE_WALL
     }
     tiles
 }
 
-priv fn build_style_pillars(mut tiles: Vec<i32>, mut rng: Rng) {
-    let count = rng.next_range_i32(13, 20)
+priv fn scale_count(base: i32, gw: i32, gh: i32) -> i32 {
+    let int_area = (gw - 2) * (gh - 2)
+    let scaled = (base * int_area) / 77
+    if scaled < base { base } else { scaled }
+}
+
+priv fn build_style_pillars(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let lo = scale_count(13, gw, gh)
+    let hi = scale_count(20, gw, gh)
+    let count = rng.next_range_i32(lo, hi + 1)
     for _ in 0..count.to_u64() {
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
-        tiles[cell_idx(x, y)] = TILE_WALL
-        if rng.chance(30) {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+        if rng.chance(32) {
             let d = rng.next_range_i32(0, 4)
             let nx = x + dir_dx(d)
             let ny = y + dir_dy(d)
-            if nx >= 1 && nx < GRID_W - 1 && ny >= 1 && ny < GRID_H - 1 {
-                tiles[cell_idx(nx, ny)] = TILE_WALL
+            if nx >= 1 && nx < gw - 1 && ny >= 1 && ny < gh - 1 {
+                tiles[cell_idx(gw, nx, ny)] = TILE_WALL
             }
         }
     }
 }
 
-priv fn build_style_chambers(mut tiles: Vec<i32>, mut rng: Rng) {
-    let y1 = rng.next_range_i32(3, 6)
-    let y2 = rng.next_range_i32(7, 10)
-    for x in 1..(GRID_W - 1).to_u64() {
-        let xi = x.to_i32()
-        tiles[cell_idx(xi, y1)] = TILE_WALL
-        tiles[cell_idx(xi, y2)] = TILE_WALL
-    }
-    for _ in 0..3 {
-        tiles[cell_idx(rng.next_range_i32(1, GRID_W - 1), y1)] = TILE_EMPTY
-        tiles[cell_idx(rng.next_range_i32(1, GRID_W - 1), y2)] = TILE_EMPTY
-    }
-    let extras = rng.next_range_i32(7, 12)
-    for _ in 0..extras.to_u64() {
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
-        tiles[cell_idx(x, y)] = TILE_WALL
-    }
-}
-
-priv fn build_style_ring(mut tiles: Vec<i32>, mut rng: Rng) {
-    for x in 2..(GRID_W - 2).to_u64() {
-        let xi = x.to_i32()
-        if rng.chance(65) { tiles[cell_idx(xi, 3)] = TILE_WALL }
-        if rng.chance(65) { tiles[cell_idx(xi, GRID_H - 4)] = TILE_WALL }
-    }
-    for y in 4..(GRID_H - 4).to_u64() {
-        let yi = y.to_i32()
-        if rng.chance(55) { tiles[cell_idx(2, yi)] = TILE_WALL }
-        if rng.chance(55) { tiles[cell_idx(GRID_W - 3, yi)] = TILE_WALL }
-    }
-    let extras = rng.next_range_i32(6, 11)
-    for _ in 0..extras.to_u64() {
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
-        tiles[cell_idx(x, y)] = TILE_WALL
-    }
-}
-
-priv fn build_style_cavern(mut tiles: Vec<i32>, mut rng: Rng) {
-    for y in 1..(GRID_H - 1).to_u64() {
-        for x in 1..(GRID_W - 1).to_u64() {
-            tiles[cell_idx(x.to_i32(), y.to_i32())] = TILE_WALL
+priv fn build_style_chambers(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let num_walls: i32 = if gh >= 20 { 4 } else if gh >= 17 { 3 } else { 2 }
+    let band = (gh - 3) / (num_walls + 1)
+    let doors: u64 = if gw >= 13 { 4 } else { 3 }
+    for w in 0..num_walls.to_u64() {
+        let base_y = 2 + (w.to_i32() + 1) * band
+        let y = base_y + rng.next_range_i32(-1, 2)
+        if y >= 2 && y < gh - 2 {
+            for x in 1..(gw - 1).to_u64() {
+                tiles[cell_idx(gw, x.to_i32(), y)] = TILE_WALL
+            }
+            for _ in 0..doors {
+                tiles[cell_idx(gw, rng.next_range_i32(1, gw - 1), y)] = TILE_EMPTY
+            }
         }
     }
-    let cx = GRID_W / 2
-    let cy = GRID_H - 2
-    tiles[cell_idx(cx, cy)] = TILE_EMPTY
-    for _ in 0..32 {
+    let extras = rng.next_range_i32(scale_count(7, gw, gh), scale_count(12, gw, gh) + 1)
+    for _ in 0..extras.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+    }
+}
+
+priv fn build_style_ring(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    for x in 2..(gw - 2).to_u64() {
+        let xi = x.to_i32()
+        if rng.chance(65) { tiles[cell_idx(gw, xi, 3)] = TILE_WALL }
+        if rng.chance(65) { tiles[cell_idx(gw, xi, gh - 4)] = TILE_WALL }
+    }
+    for y in 4..(gh - 4).to_u64() {
+        let yi = y.to_i32()
+        if rng.chance(55) { tiles[cell_idx(gw, 2, yi)] = TILE_WALL }
+        if rng.chance(55) { tiles[cell_idx(gw, gw - 3, yi)] = TILE_WALL }
+    }
+    // Second concentric inner ring on Hard & Hell boards
+    if gw >= 13 && gh >= 17 {
+        for x in 4..(gw - 4).to_u64() {
+            let xi = x.to_i32()
+            if rng.chance(60) { tiles[cell_idx(gw, xi, 6)] = TILE_WALL }
+            if rng.chance(60) { tiles[cell_idx(gw, xi, gh - 7)] = TILE_WALL }
+        }
+        for y in 7..(gh - 7).to_u64() {
+            let yi = y.to_i32()
+            if rng.chance(55) { tiles[cell_idx(gw, 4, yi)] = TILE_WALL }
+            if rng.chance(55) { tiles[cell_idx(gw, gw - 5, yi)] = TILE_WALL }
+        }
+    }
+    let extras = rng.next_range_i32(scale_count(6, gw, gh), scale_count(11, gw, gh) + 1)
+    for _ in 0..extras.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+    }
+}
+
+priv fn build_style_cavern(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    for y in 1..(gh - 1).to_u64() {
+        for x in 1..(gw - 1).to_u64() {
+            tiles[cell_idx(gw, x.to_i32(), y.to_i32())] = TILE_WALL
+        }
+    }
+    let cx = gw / 2
+    let cy = gh - 2
+    tiles[cell_idx(gw, cx, cy)] = TILE_EMPTY
+    let walks = scale_count(32, gw, gh)
+    let max_run = if gw >= 13 { 8 } else { 6 }
+    for _ in 0..walks.to_u64() {
         let d = rng.next_range_i32(0, 4)
         let dx = dir_dx(d)
         let dy = dir_dy(d)
-        let len = rng.next_range_i32(2, 6)
+        let len = rng.next_range_i32(2, max_run)
         for _ in 0..len.to_u64() {
             let nx = cx + dx
             let ny = cy + dy
-            if nx >= 1 && nx < GRID_W - 1 && ny >= 1 && ny < GRID_H - 1 {
+            if nx >= 1 && nx < gw - 1 && ny >= 1 && ny < gh - 1 {
                 cx = nx
                 cy = ny
-                tiles[cell_idx(cx, cy)] = TILE_EMPTY
+                tiles[cell_idx(gw, cx, cy)] = TILE_EMPTY
             } else {
                 break
             }
         }
     }
-    for _ in 0..10 {
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
-        tiles[cell_idx(x, y)] = TILE_EMPTY
+    let clear_dots = scale_count(10, gw, gh)
+    for _ in 0..clear_dots.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_EMPTY
     }
 }
 
-priv fn pick_start(tiles: Vec<i32>, mut rng: Rng) -> (i32, i32) {
+priv fn build_style_staircase(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let flip = rng.chance(50)
+    let offset = rng.next_range_i32(0, 4)
+    let steps = (gh - 3) / 2
+    let span = gw - 3
+    for step in 0..steps.to_u64() {
+        let s = step.to_i32()
+        let x = if flip { (gw - 2) - ((s + offset) % span) } else { 1 + ((s + offset) % span) }
+        let y = 2 + s * 2
+        if x >= 1 && x < gw - 1 && y >= 1 && y < gh - 1 {
+            tiles[cell_idx(gw, x, y)] = TILE_WALL
+            if rng.chance(58) {
+                let x2 = if x + 1 < gw - 1 { x + 1 } else { x - 1 }
+                tiles[cell_idx(gw, x2, y)] = TILE_WALL
+            }
+        }
+    }
+    let extras = rng.next_range_i32(scale_count(6, gw, gh), scale_count(12, gw, gh) + 1)
+    for _ in 0..extras.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+    }
+}
+
+priv fn build_style_quadrants(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let mx = rng.next_range_i32(gw / 3, (gw * 2) / 3 + 1)
+    let my = rng.next_range_i32(gh / 3, (gh * 2) / 3 + 1)
+    for x in 1..(gw - 1).to_u64() {
+        tiles[cell_idx(gw, x.to_i32(), my)] = TILE_WALL
+    }
+    for y in 1..(gh - 1).to_u64() {
+        tiles[cell_idx(gw, mx, y.to_i32())] = TILE_WALL
+    }
+    // Open gates in all 4 arms of the cross (2 per arm on bigger grids)
+    let gates: u64 = if gw >= 13 { 2 } else { 1 }
+    for _ in 0..gates {
+        if mx > 1 { tiles[cell_idx(gw, rng.next_range_i32(1, mx), my)] = TILE_EMPTY }
+        if mx + 1 < gw - 1 { tiles[cell_idx(gw, rng.next_range_i32(mx + 1, gw - 1), my)] = TILE_EMPTY }
+        if my > 1 { tiles[cell_idx(gw, mx, rng.next_range_i32(1, my))] = TILE_EMPTY }
+        if my + 1 < gh - 1 { tiles[cell_idx(gw, mx, rng.next_range_i32(my + 1, gh - 1))] = TILE_EMPTY }
+    }
+    if rng.chance(50) { tiles[cell_idx(gw, mx, my)] = TILE_EMPTY }
+    let extras = rng.next_range_i32(scale_count(5, gw, gh), scale_count(10, gw, gh) + 1)
+    for _ in 0..extras.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+    }
+}
+
+priv fn build_style_slalom(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let start_left = rng.chance(50)
+    let y = 3
+    let r: i32 = 0
+    while y < gh - 2 {
+        let from_left = if r % 2 == 0 { start_left } else { !start_left }
+        let min_len = (gw - 2) / 2
+        let max_len = gw - 3
+        let len = rng.next_range_i32(min_len, max_len + 1)
+        for k in 0..len.to_u64() {
+            let x = if from_left { 1 + k.to_i32() } else { (gw - 2) - k.to_i32() }
+            if x >= 1 && x < gw - 1 {
+                tiles[cell_idx(gw, x, y)] = TILE_WALL
+            }
+        }
+        if rng.chance(50) {
+            let gx = rng.next_range_i32(2, gw - 2)
+            tiles[cell_idx(gw, gx, y)] = TILE_EMPTY
+        }
+        y += 3
+        r += 1
+    }
+    let extras = rng.next_range_i32(scale_count(5, gw, gh), scale_count(10, gw, gh) + 1)
+    for _ in 0..extras.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y2 = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y2)] = TILE_WALL
+    }
+}
+
+priv fn build_style_islands(mut tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) {
+    let sym = rng.chance(60)
+    let lo = scale_count(5, gw, gh)
+    let hi = scale_count(9, gw, gh)
+    let islands = rng.next_range_i32(lo, hi + 1)
+    for _ in 0..islands.to_u64() {
+        let x = rng.next_range_i32(2, gw - 2)
+        let y = rng.next_range_i32(2, gh - 2)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+        let horiz = rng.chance(50)
+        if horiz && x + 1 < gw - 1 {
+            tiles[cell_idx(gw, x + 1, y)] = TILE_WALL
+        } else if !horiz && y + 1 < gh - 1 {
+            tiles[cell_idx(gw, x, y + 1)] = TILE_WALL
+        }
+        if sym {
+            let mx = (gw - 1) - x
+            if mx >= 1 && mx < gw - 1 {
+                tiles[cell_idx(gw, mx, y)] = TILE_WALL
+            }
+        }
+    }
+    let asym = scale_count(3, gw, gh)
+    for _ in 0..asym.to_u64() {
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
+        tiles[cell_idx(gw, x, y)] = TILE_WALL
+    }
+}
+
+priv fn pick_start(tiles: Vec<i32>, gw: i32, gh: i32, mut rng: Rng) -> (i32, i32) {
+    let y_lo = (gh * 60) / 100
     let candidates: Vec<u64> = []
-    for y in 8..(GRID_H - 1).to_u64() {
-        for x in 1..(GRID_W - 1).to_u64() {
-            let idx = cell_idx(x.to_i32(), y.to_i32())
+    for y in y_lo.to_u64()..(gh - 1).to_u64() {
+        for x in 1..(gw - 1).to_u64() {
+            let idx = cell_idx(gw, x.to_i32(), y.to_i32())
             if tiles[idx] == TILE_EMPTY {
                 candidates.push(idx)
             }
@@ -579,38 +915,57 @@ priv fn pick_start(tiles: Vec<i32>, mut rng: Rng) -> (i32, i32) {
     }
     if !candidates.is_empty() {
         let chosen = candidates[rng.next_below(candidates.len())]
-        return (idx_x(chosen), idx_y(chosen))
+        return (idx_x(gw, chosen), idx_y(gw, chosen))
     }
-    for i in 0..GRID_CELLS {
+    let cells = (gw * gh).to_u64()
+    for i in 0..cells {
         if tiles[i] == TILE_EMPTY {
-            return (idx_x(i), idx_y(i))
+            return (idx_x(gw, i), idx_y(gw, i))
         }
     }
-    (4, 11)
+    (gw / 2, gh - 2)
 }
 
-priv fn place_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut rng: Rng) {
-    let target_spikes: i32 = if stage_num <= 1 {
-        1
-    } else if stage_num <= 3 {
-        2
-    } else if stage_num <= 6 {
-        3
-    } else {
-        4
+priv fn min_touch_for_diff(diff: i32) -> i32 {
+    match diff {
+        0 => 24
+        1 => 36
+        2 => 52
+        _ => 60
     }
+}
+
+priv fn min_stop_for_diff(diff: i32) -> i32 {
+    match diff {
+        0 => 9
+        1 => 13
+        2 => 16
+        _ => 18
+    }
+}
+
+priv fn place_spikes(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, stage_num: i32, difficulty: i32, mut rng: Rng) {
+    let target_spikes: i32 = match difficulty {
+        0 => 0
+        1 => if stage_num <= 2 { 1 } else if stage_num <= 5 { 2 } else { 3 }
+        2 => if stage_num <= 2 { 3 } else if stage_num <= 5 { 4 } else { 5 }
+        _ => if stage_num <= 1 { 5 } else if stage_num <= 3 { 6 } else { 8 }
+    }
+    if target_spikes <= 0 { return }
+    let min_t = min_touch_for_diff(difficulty)
+    let min_s = min_stop_for_diff(difficulty)
     let placed: i32 = 0
-    for _ in 0..36 {
+    for _ in 0..64 {
         if placed >= target_spikes { break }
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
         if manhattan(x, y, sx, sy) <= 2 { continue }
-        let idx = cell_idx(x, y)
+        let idx = cell_idx(gw, x, y)
         if tiles[idx] != TILE_EMPTY { continue }
 
         tiles[idx] = TILE_SPIKE
-        let reach = solve_reachability(tiles, sx, sy)
-        if reach.start_safe_dirs >= 2 && reach.touch_count >= 24 && reach.stop_count >= 9 && !has_dead_end_trap(tiles, sx, sy) {
+        let reach = solve_reachability(tiles, gw, gh, sx, sy)
+        if reach.start_safe_dirs >= 2 && reach.touch_count >= min_t && reach.stop_count >= min_s && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
             placed += 1
         } else {
             tiles[idx] = TILE_EMPTY
@@ -618,30 +973,46 @@ priv fn place_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut 
     }
 }
 
-priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut rng: Rng) -> (i32, i32) {
-    if stage_num < 3 || !rng.chance(65) {
+priv fn place_warps(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, stage_num: i32, difficulty: i32, mut rng: Rng) -> (i32, i32) {
+    let min_stage: i32 = match difficulty {
+        0 => 999
+        1 => 3
+        2 => 2
+        _ => 1
+    }
+    let warp_pct: u64 = match difficulty {
+        0 => 0
+        1 => 50
+        2 => 70
+        _ => 80
+    }
+    if stage_num < min_stage || !rng.chance(warp_pct) {
         return (-1, -1)
     }
-    let reach = solve_reachability(tiles, sx, sy)
+    let cells = (gw * gh).to_u64()
+    let min_t = min_touch_for_diff(difficulty)
+    let min_s = min_stop_for_diff(difficulty)
+    let reach = solve_reachability(tiles, gw, gh, sx, sy)
     let candidates: Vec<u64> = []
-    let start_i = cell_idx(sx, sy)
-    for i in 0..GRID_CELLS {
+    let start_i = cell_idx(gw, sx, sy)
+    for i in 0..cells {
         if i != start_i && tiles[i] == TILE_EMPTY && reach.stop_dist[i] >= 1 {
             candidates.push(i)
         }
     }
     if candidates.len() < 4 { return (-1, -1) }
 
-    for _ in 0..14 {
+    let min_sep = 5 + difficulty
+    for _ in 0..16 {
         let a = candidates[rng.next_below(candidates.len())]
         let b = candidates[rng.next_below(candidates.len())]
         if a == b { continue }
-        if manhattan(idx_x(a), idx_y(a), idx_x(b), idx_y(b)) < 5 { continue }
+        if manhattan(idx_x(gw, a), idx_y(gw, a), idx_x(gw, b), idx_y(gw, b)) < min_sep { continue }
 
         tiles[a] = TILE_WARP_A
         tiles[b] = TILE_WARP_B
-        let check = solve_reachability(tiles, sx, sy)
-        if check.start_safe_dirs >= 2 && check.touch_count >= 24 && check.stop_count >= 9 && !has_dead_end_trap(tiles, sx, sy) {
+        let check = solve_reachability(tiles, gw, gh, sx, sy)
+        if check.start_safe_dirs >= 2 && check.touch_count >= min_t && check.stop_count >= min_s && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
             return (a.to_i32(), b.to_i32())
         }
         tiles[a] = TILE_EMPTY
@@ -650,18 +1021,23 @@ priv fn place_warps(mut tiles: Vec<i32>, sx: i32, sy: i32, stage_num: i32, mut r
     (-1, -1)
 }
 
-priv fn place_pulse_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i32, stage_num: i32, mut rng: Rng) {
-    if stage_num < 2 { return }
-    let target: i32 = if stage_num <= 3 { 1 } else { 2 }
-    let reach = solve_reachability(tiles, sx, sy)
+priv fn place_pulse_spikes(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, px: i32, py: i32, stage_num: i32, difficulty: i32, mut rng: Rng) {
+    let target: i32 = match difficulty {
+        0 => 0
+        1 => if stage_num < 3 { 0 } else { 1 }
+        2 => if stage_num <= 2 { 2 } else { 3 }
+        _ => if stage_num <= 2 { 3 } else { 5 }
+    }
+    if target <= 0 { return }
+    let reach = solve_reachability(tiles, gw, gh, sx, sy)
     let placed: i32 = 0
-    for _ in 0..28 {
+    for _ in 0..48 {
         if placed >= target { break }
-        let x = rng.next_range_i32(1, GRID_W - 1)
-        let y = rng.next_range_i32(1, GRID_H - 1)
+        let x = rng.next_range_i32(1, gw - 1)
+        let y = rng.next_range_i32(1, gh - 1)
         if (x == sx && y == sy) || (x == px && y == py) { continue }
         if manhattan(x, y, sx, sy) <= 2 { continue }
-        let idx = cell_idx(x, y)
+        let idx = cell_idx(gw, x, y)
         if tiles[idx] == TILE_EMPTY && reach.touch_dist[idx] >= 1 {
             tiles[idx] = TILE_PULSE_SPIKE
             placed += 1
@@ -669,168 +1045,390 @@ priv fn place_pulse_spikes(mut tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i
     }
 }
 
-priv fn spawn_sentinels(tiles: Vec<i32>, sx: i32, sy: i32, px: i32, py: i32, stage_num: i32, mut rng: Rng) -> Vec<Sentinel> {
-    let out: Vec<Sentinel> = []
-    if stage_num < 2 { return out }
-    let target: i32 = if stage_num <= 3 {
-        1
-    } else if stage_num <= 5 {
-        2
-    } else {
-        3
-    }
-    let speed = 2200 + (stage_num * 180)
-    let capped_speed = if speed > 3600 { 3600 } else { speed }
+priv fn is_sentinel_clear(t: i32) -> bool {
+    t == TILE_EMPTY || t == TILE_PULSE_SPIKE
+}
 
-    for _ in 0..48 {
-        if out.len().to_i32() >= target { break }
+priv fn sentinel_lane_taken(sentinels: Vec<Sentinel>, axis: i32, fixed: i32) -> bool {
+    for i in 0..sentinels.len() {
+        let s = sentinels[i]
+        if (s.kind == ENEMY_PATROL || s.kind == ENEMY_CHARGER) && s.axis == axis && s.fixed == fixed {
+            return true
+        }
+    }
+    false
+}
+
+priv fn try_spawn_lane_enemy(
+    tiles: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    sx: i32,
+    sy: i32,
+    px: i32,
+    py: i32,
+    kind: i32,
+    speed: i32,
+    existing: Vec<Sentinel>,
+    mut rng: Rng
+) -> Option<Sentinel> {
+    for _ in 0..32 {
         let axis = rng.next_range_i32(0, 2)
         if axis == 0 {
-            let y = rng.next_range_i32(1, GRID_H - 1)
+            let y = rng.next_range_i32(1, gh - 1)
             if abs_i32(y - sy) <= 1 || y == py { continue }
-            let start_x = rng.next_range_i32(1, GRID_W - 3)
+            let start_x = rng.next_range_i32(1, gw - 3)
             let left = start_x
             let right = start_x
-            if !is_sentinel_clear(tiles[cell_idx(start_x, y)]) { continue }
-            while left > 1 && is_sentinel_clear(tiles[cell_idx(left - 1, y)]) {
+            if !is_sentinel_clear(tiles[cell_idx(gw, start_x, y)]) { continue }
+            while left > 1 && is_sentinel_clear(tiles[cell_idx(gw, left - 1, y)]) {
                 left -= 1
             }
-            while right < GRID_W - 2 && is_sentinel_clear(tiles[cell_idx(right + 1, y)]) {
+            while right < gw - 2 && is_sentinel_clear(tiles[cell_idx(gw, right + 1, y)]) {
                 right += 1
             }
             if right - left < 3 { continue }
-            if sentinel_row_taken(out, 0, y) { continue }
-            let init_pos = if rng.chance(50) { left * 1000 } else { right * 1000 }
-            let vel = if init_pos == left * 1000 { 1 } else { -1 }
-            out.push(Sentinel {
+            if sentinel_lane_taken(existing, 0, y) { continue }
+            let init_x = if rng.chance(50) { left * 1000 } else { right * 1000 }
+            let vel = if init_x == left * 1000 { 1 } else { -1 }
+            return .Some(Sentinel {
+                kind
                 axis: 0
                 fixed: y
                 min_pos: left * 1000
                 max_pos: right * 1000
-                pos_milli: init_pos
+                aux: if kind == ENEMY_CHARGER { rng.next_range_i32(150, 550) } else { 0 }
+                x_milli: init_x
+                y_milli: y * 1000
                 vel_dir: vel
-                speed_milli: capped_speed
+                speed_milli: speed
             })
         } else {
-            let x = rng.next_range_i32(1, GRID_W - 1)
+            let x = rng.next_range_i32(1, gw - 1)
             if abs_i32(x - sx) <= 1 || x == px { continue }
-            let start_y = rng.next_range_i32(1, GRID_H - 3)
+            let start_y = rng.next_range_i32(1, gh - 3)
             let top = start_y
             let bot = start_y
-            if !is_sentinel_clear(tiles[cell_idx(x, start_y)]) { continue }
-            while top > 1 && is_sentinel_clear(tiles[cell_idx(x, top - 1)]) {
+            if !is_sentinel_clear(tiles[cell_idx(gw, x, start_y)]) { continue }
+            while top > 1 && is_sentinel_clear(tiles[cell_idx(gw, x, top - 1)]) {
                 top -= 1
             }
-            while bot < GRID_H - 2 && is_sentinel_clear(tiles[cell_idx(x, bot + 1)]) {
+            while bot < gh - 2 && is_sentinel_clear(tiles[cell_idx(gw, x, bot + 1)]) {
                 bot += 1
             }
             if bot - top < 3 { continue }
-            if sentinel_row_taken(out, 1, x) { continue }
-            let init_pos = if rng.chance(50) { top * 1000 } else { bot * 1000 }
-            let vel = if init_pos == top * 1000 { 1 } else { -1 }
-            out.push(Sentinel {
+            if sentinel_lane_taken(existing, 1, x) { continue }
+            let init_y = if rng.chance(50) { top * 1000 } else { bot * 1000 }
+            let vel = if init_y == top * 1000 { 1 } else { -1 }
+            return .Some(Sentinel {
+                kind
                 axis: 1
                 fixed: x
                 min_pos: top * 1000
                 max_pos: bot * 1000
-                pos_milli: init_pos
+                aux: if kind == ENEMY_CHARGER { rng.next_range_i32(150, 550) } else { 0 }
+                x_milli: x * 1000
+                y_milli: init_y
                 vel_dir: vel
-                speed_milli: capped_speed
+                speed_milli: speed
             })
+        }
+    }
+    .None
+}
+
+priv fn orbiter_loop_clear(tiles: Vec<i32>, gw: i32, bx: i32, by: i32, bw: i32, bh: i32, sx: i32, sy: i32) -> bool {
+    for x in bx.to_u64()..=(bx + bw).to_u64() {
+        let xi = x.to_i32()
+        if !is_sentinel_clear(tiles[cell_idx(gw, xi, by)]) { return false }
+        if !is_sentinel_clear(tiles[cell_idx(gw, xi, by + bh)]) { return false }
+        if manhattan(xi, by, sx, sy) <= 2 || manhattan(xi, by + bh, sx, sy) <= 2 { return false }
+    }
+    for y in by.to_u64()..=(by + bh).to_u64() {
+        let yi = y.to_i32()
+        if !is_sentinel_clear(tiles[cell_idx(gw, bx, yi)]) { return false }
+        if !is_sentinel_clear(tiles[cell_idx(gw, bx + bw, yi)]) { return false }
+        if manhattan(bx, yi, sx, sy) <= 2 || manhattan(bx + bw, yi, sx, sy) <= 2 { return false }
+    }
+    true
+}
+
+priv fn try_spawn_orbiter(
+    tiles: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    sx: i32,
+    sy: i32,
+    speed: i32,
+    existing: Vec<Sentinel>,
+    mut rng: Rng
+) -> Option<Sentinel> {
+    for _ in 0..48 {
+        let bw = rng.next_range_i32(2, 4)
+        let bh = rng.next_range_i32(2, 4)
+        if gw - 2 - bw < 2 || gh - 2 - bh < 2 { continue }
+        let bx = rng.next_range_i32(1, gw - 1 - bw)
+        let by = rng.next_range_i32(1, gh - 1 - bh)
+        let overlap = for i in 0..existing.len() {
+            let e = existing[i]
+            if e.kind == ENEMY_ORBITER && abs_i32(e.fixed - bx) <= 2 && abs_i32(e.min_pos - by) <= 2 {
+                break true
+            }
+        } else {
+            false
+        }
+        if overlap { continue }
+        if !orbiter_loop_clear(tiles, gw, bx, by, bw, bh, sx, sy) { continue }
+        let cw = if rng.chance(50) { 1 } else { -1 }
+        return .Some(Sentinel {
+            kind: ENEMY_ORBITER
+            axis: cw
+            fixed: bx
+            min_pos: by
+            max_pos: bw
+            aux: bh
+            x_milli: bx * 1000
+            y_milli: by * 1000
+            vel_dir: if cw > 0 { 0 } else { 3 }
+            speed_milli: speed
+        })
+    }
+    .None
+}
+
+priv fn try_spawn_hunter(
+    tiles: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    sx: i32,
+    sy: i32,
+    px: i32,
+    py: i32,
+    speed: i32,
+    existing: Vec<Sentinel>,
+    mut rng: Rng
+) -> Option<Sentinel> {
+    for _ in 0..48 {
+        let hx = rng.next_range_i32(1, gw - 1)
+        let hy = rng.next_range_i32(1, gh - 1)
+        if (hx == px && hy == py) || manhattan(hx, hy, sx, sy) < 6 { continue }
+        if !is_sentinel_clear(tiles[cell_idx(gw, hx, hy)]) { continue }
+        // Require at least 2 clear neighbor cells so hunter can navigate freely
+        let exits: i32 = 0
+        for d in 0..4 {
+            let nx = hx + dir_dx(d.to_i32())
+            let ny = hy + dir_dy(d.to_i32())
+            if in_bounds(gw, gh, nx, ny) && is_sentinel_clear(tiles[cell_idx(gw, nx, ny)]) {
+                exits += 1
+            }
+        }
+        if exits < 2 { continue }
+        let too_close = for i in 0..existing.len() {
+            let e = existing[i]
+            if e.kind == ENEMY_HUNTER && manhattan(e.fixed, e.min_pos, hx, hy) < 4 {
+                break true
+            }
+        } else {
+            false
+        }
+        if too_close { continue }
+        return .Some(Sentinel {
+            kind: ENEMY_HUNTER
+            axis: DIR_DOWN
+            fixed: hx
+            min_pos: hy
+            max_pos: hx
+            aux: hy
+            x_milli: hx * 1000
+            y_milli: hy * 1000
+            vel_dir: 0
+            speed_milli: speed
+        })
+    }
+    .None
+}
+
+priv fn spawn_sentinels(
+    tiles: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    sx: i32,
+    sy: i32,
+    px: i32,
+    py: i32,
+    stage_num: i32,
+    difficulty: i32,
+    mut rng: Rng
+) -> Vec<Sentinel> {
+    let out: Vec<Sentinel> = []
+    if difficulty == DIFF_BABY { return out }
+
+    let desired_kinds: Vec<i32> = []
+    if difficulty == DIFF_EASY {
+        if stage_num >= 3 { desired_kinds.push(ENEMY_PATROL) }
+        if stage_num >= 5 { desired_kinds.push(ENEMY_PATROL) }
+    } else if difficulty == DIFF_HARD {
+        desired_kinds.push(ENEMY_PATROL)
+        desired_kinds.push(ENEMY_CHARGER)
+        if stage_num >= 3 { desired_kinds.push(ENEMY_ORBITER) }
+        if stage_num >= 5 { desired_kinds.push(ENEMY_PATROL) }
+    } else {
+        // HELL: higher count AND full 4-archetype enemy variety (Patrol, Charger, Orbiter, Hunter)
+        desired_kinds.push(ENEMY_PATROL)
+        desired_kinds.push(ENEMY_CHARGER)
+        desired_kinds.push(ENEMY_ORBITER)
+        desired_kinds.push(ENEMY_HUNTER)
+        desired_kinds.push(ENEMY_CHARGER)
+        if stage_num >= 2 { desired_kinds.push(ENEMY_ORBITER) }
+        if stage_num >= 3 { desired_kinds.push(ENEMY_HUNTER) }
+    }
+
+    let patrol_speed: i32 = match difficulty {
+        1 => if 2000 + stage_num * 120 > 2700 { 2700 } else { 2000 + stage_num * 120 }
+        2 => if 2700 + stage_num * 190 > 4100 { 4100 } else { 2700 + stage_num * 190 }
+        _ => if 3500 + stage_num * 230 > 5000 { 5000 } else { 3500 + stage_num * 230 }
+    }
+    let orbiter_speed: i32 = (patrol_speed * 82) / 100
+    let hunter_speed: i32 = if 2150 + stage_num * 110 > 2950 { 2950 } else { 2150 + stage_num * 110 }
+
+    for i in 0..desired_kinds.len() {
+        let k = desired_kinds[i]
+        let spawned = if k == ENEMY_ORBITER {
+            try_spawn_orbiter(tiles, gw, gh, sx, sy, orbiter_speed, out, mut rng)
+        } else if k == ENEMY_HUNTER {
+            try_spawn_hunter(tiles, gw, gh, sx, sy, px, py, hunter_speed, out, mut rng)
+        } else {
+            try_spawn_lane_enemy(tiles, gw, gh, sx, sy, px, py, k, patrol_speed, out, mut rng)
+        }
+        if spawned is .Some(s) {
+            out.push(s)
+        } else {
+            // Fallback to a corridor patrol/charger if tight geometry prevented an orbiter loop
+            let fb_kind = if difficulty == DIFF_HELL && rng.chance(50) { ENEMY_CHARGER } else { ENEMY_PATROL }
+            let fb = try_spawn_lane_enemy(tiles, gw, gh, sx, sy, px, py, fb_kind, patrol_speed, out, mut rng)
+            if fb is .Some(s2) {
+                out.push(s2)
+            }
         }
     }
     out
 }
 
-priv fn is_sentinel_clear(t: i32) -> bool {
-    t == TILE_EMPTY || t == TILE_PULSE_SPIKE
-}
-
-priv fn sentinel_row_taken(sentinels: Vec<Sentinel>, axis: i32, fixed: i32) -> bool {
-    for i in 0..sentinels.len() {
-        let s = sentinels[i]
-        if s.axis == axis && s.fixed == fixed { return true }
-    }
-    false
-}
-
 priv fn populate_objectives(
     move tiles: Vec<i32>,
+    gw: i32,
+    gh: i32,
     sx: i32,
     sy: i32,
     stage_num: i32,
+    difficulty: i32,
     theme: i32,
     seed: u64,
     warp_a: i32,
     warp_b: i32,
     mut rng: Rng
 ) -> StageData {
-    let reach = solve_reachability(tiles, sx, sy)
-    let start_i = cell_idx(sx, sy)
+    let cells = (gw * gh).to_u64()
+    let reach = solve_reachability(tiles, gw, gh, sx, sy)
+    let start_i = cell_idx(gw, sx, sy)
+    let max_portal_td = 5 + difficulty
+    let ideal_portal_td = 3 + difficulty
 
-    // Pick Portal on a clear reachable tile (prefer 2..4 swipes away so routes stay readable)
-    let best_portal: u64 = 0
-    let best_score: i32 = -1
-    for i in 0..GRID_CELLS {
+    let cand_cells: Vec<u64> = []
+    let cand_base: Vec<i32> = []
+    for i in 0..cells {
         if i == start_i { continue }
         if tiles[i] != TILE_EMPTY { continue }
         let td = reach.touch_dist[i]
-        if td < 1 || td > 5 { continue }
-        let px = idx_x(i)
-        let py = idx_y(i)
+        if td < 1 || td > max_portal_td { continue }
+        let px = idx_x(gw, i)
+        let py = idx_y(gw, i)
         let dist_bonus = manhattan(px, py, sx, sy)
-        let sc = (6 - abs_i32(td - 3)) * 8 + dist_bonus * 2 + rng.next_range_i32(0, 5)
-        if sc > best_score {
-            best_score = sc
-            best_portal = i
-        }
+        let sc = (8 - abs_i32(td - ideal_portal_td)) * 8 + dist_bonus * 2 + rng.next_range_i32(0, 5)
+        cand_cells.push(i)
+        cand_base.push(sc)
     }
-    // Fallback if all reachable empty tiles were >5 swipes
-    if best_score < 0 {
-        for i in 0..GRID_CELLS {
+    if cand_cells.is_empty() {
+        for i in 0..cells {
             if i != start_i && tiles[i] == TILE_EMPTY && reach.touch_dist[i] >= 1 {
-                best_portal = i
-                best_score = 1
-                break
+                cand_cells.push(i)
+                cand_base.push(1)
             }
         }
     }
-    let portal_x = idx_x(best_portal)
-    let portal_y = idx_y(best_portal)
+
+    let best_portal: u64 = 0
+    let best_total_score: i32 = -1
+    let used: Vec<bool> = Vec.filled(cand_cells.len(), false)
+    let checks: u64 = if cand_cells.len() < 10 { cand_cells.len() } else { 10 }
+    let scc_goal = min_touch_for_diff(difficulty)
+    for _ in 0..checks {
+        let pick_idx: u64 = 0
+        let pick_base: i32 = -1
+        for k in 0..cand_cells.len() {
+            if !used[k] && cand_base[k] > pick_base {
+                pick_base = cand_base[k]
+                pick_idx = k
+            }
+        }
+        if pick_base < 0 { break }
+        used[pick_idx] = true
+        let ci = cand_cells[pick_idx]
+        let scc = solve_portal_free_scc(tiles, gw, gh, sx, sy, idx_x(gw, ci), idx_y(gw, ci))
+        let scc_empty: i32 = 0
+        for j in 0..cells {
+            if j != start_i && j != ci && tiles[j] == TILE_EMPTY && scc.touch[j] {
+                scc_empty += 1
+            }
+        }
+        let scc_bonus = if scc_empty >= scc_goal { 80 } else { (scc_empty * 80) / scc_goal }
+        let total_sc = pick_base + scc_bonus
+        if total_sc > best_total_score {
+            best_total_score = total_sc
+            best_portal = ci
+        }
+    }
+
+    let portal_x = idx_x(gw, best_portal)
+    let portal_y = idx_y(gw, best_portal)
     tiles[best_portal] = TILE_PORTAL
 
-    place_pulse_spikes(mut tiles, sx, sy, portal_x, portal_y, stage_num, mut rng)
+    place_pulse_spikes(mut tiles, gw, gh, sx, sy, portal_x, portal_y, stage_num, difficulty, mut rng)
 
-    let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
+    let scc_res = solve_portal_free_scc(tiles, gw, gh, sx, sy, portal_x, portal_y)
+    let scc_touch = scc_res.touch
 
-    let core_target: i32 = if stage_num <= 2 {
-        2
-    } else if stage_num <= 5 {
-        3
-    } else {
-        4
+    let items: Vec<i32> = Vec.filled(cells, ITEM_NONE)
+
+    let core_target: i32 = match difficulty {
+        0 => 2
+        1 => if stage_num <= 2 { 2 } else { 3 }
+        2 => if stage_num <= 2 { 3 } else { 4 }
+        _ => 4
     }
+    let max_core_td = 4 + difficulty
     let chosen_cores: Vec<u64> = []
     for _ in 0..core_target.to_u64() {
         let best_c: u64 = 0
         let best_c_score: i32 = -1
-        for i in 0..GRID_CELLS {
+        for i in 0..cells {
             if i == start_i || i == best_portal { continue }
             if tiles[i] != TILE_EMPTY { continue }
             if items[i] != ITEM_NONE { continue }
+            if !scc_touch[i] { continue }
             let td = reach.touch_dist[i]
-            if td < 1 || td > 4 { continue }
-            let cx = idx_x(i)
-            let cy = idx_y(i)
+            if td < 1 || td > max_core_td { continue }
+            let cx = idx_x(gw, i)
+            let cy = idx_y(gw, i)
             let min_d = manhattan(cx, cy, sx, sy)
             let pd = manhattan(cx, cy, portal_x, portal_y)
             if pd < min_d { min_d = pd }
             for k in 0..chosen_cores.len() {
                 let ci = chosen_cores[k]
-                let d = manhattan(cx, cy, idx_x(ci), idx_y(ci))
+                let d = manhattan(cx, cy, idx_x(gw, ci), idx_y(gw, ci))
                 if d < min_d { min_d = d }
             }
-            let sc = min_d * 8 + (5 - td) * 4 + rng.next_range_i32(0, 6)
+            let sc = min_d * 8 + (max_core_td + 1 - td) * 4 + rng.next_range_i32(0, 6)
             if sc > best_c_score {
                 best_c_score = sc
                 best_c = i
@@ -842,11 +1440,11 @@ priv fn populate_objectives(
         }
     }
 
-    // Optional Shield on Stage 2+
-    if stage_num >= 2 && rng.chance(50) {
+    let allow_shield = (difficulty >= DIFF_EASY && stage_num >= 2) || difficulty == DIFF_HELL
+    if allow_shield && rng.chance(55) {
         let shield_cands: Vec<u64> = []
-        for i in 0..GRID_CELLS {
-            if i != start_i && i != best_portal && tiles[i] == TILE_EMPTY && items[i] == ITEM_NONE && reach.touch_dist[i] >= 1 {
+        for i in 0..cells {
+            if i != start_i && i != best_portal && tiles[i] == TILE_EMPTY && items[i] == ITEM_NONE && scc_touch[i] {
                 shield_cands.push(i)
             }
         }
@@ -856,11 +1454,23 @@ priv fn populate_objectives(
         }
     }
 
-    // Scatter Bonus Gems on reachable floor cells
-    let gem_target = rng.next_range_i32(10, 17)
+    // Stars (ITEM_GEM) scale up clearly with difficulty & grid size, strictly inside portal-free SCC
+    let gem_lo: i32 = match difficulty {
+        0 => 10
+        1 => 15
+        2 => 22
+        _ => 30
+    }
+    let gem_hi: i32 = match difficulty {
+        0 => 17
+        1 => 24
+        2 => 33
+        _ => 45
+    }
+    let gem_target = rng.next_range_i32(gem_lo, gem_hi)
     let gem_cands: Vec<u64> = []
-    for i in 0..GRID_CELLS {
-        if i != start_i && i != best_portal && tiles[i] == TILE_EMPTY && items[i] == ITEM_NONE && reach.touch_dist[i] >= 1 {
+    for i in 0..cells {
+        if i != start_i && i != best_portal && tiles[i] == TILE_EMPTY && items[i] == ITEM_NONE && scc_touch[i] {
             gem_cands.push(i)
         }
     }
@@ -875,9 +1485,11 @@ priv fn populate_objectives(
         gem_cands.truncate(last)
     }
 
-    let sentinels = spawn_sentinels(tiles, sx, sy, portal_x, portal_y, stage_num, mut rng)
+    let sentinels = spawn_sentinels(tiles, gw, gh, sx, sy, portal_x, portal_y, stage_num, difficulty, mut rng)
 
     StageData {
+        width: gw
+        height: gh
         tiles: move tiles
         items: move items
         start_x: sx
@@ -890,100 +1502,161 @@ priv fn populate_objectives(
         par_moves: 0
         theme
         stage_num
+        difficulty
         seed
         sentinels: move sentinels
     }
 }
 
-/// Hand-crafted guaranteed-solvable fallback (par = 4, zero dead-end traps).
-/// Route from (1, 11): Up -> (1, 1) [Core1], Right -> (7, 1) [Core2], Down -> (7, 11), Left -> (4, 11) [Portal].
-priv fn build_fallback_stage(seed: u64, stage_num: i32, theme: i32) -> StageData {
-    let tiles = make_empty_bordered()
-    tiles[cell_idx(3, 4)] = TILE_WALL
-    tiles[cell_idx(5, 4)] = TILE_WALL
-    tiles[cell_idx(4, 7)] = TILE_WALL
-    tiles[cell_idx(3, 11)] = TILE_WALL
-    tiles[cell_idx(4, 11)] = TILE_PORTAL
-    let items: Vec<i32> = Vec.filled(GRID_CELLS, ITEM_NONE)
-    items[cell_idx(1, 5)] = ITEM_CORE
-    items[cell_idx(5, 1)] = ITEM_CORE
-    items[cell_idx(1, 8)] = ITEM_GEM
-    items[cell_idx(1, 3)] = ITEM_GEM
-    items[cell_idx(3, 1)] = ITEM_GEM
-    items[cell_idx(7, 4)] = ITEM_GEM
-    items[cell_idx(7, 8)] = ITEM_GEM
-    items[cell_idx(6, 11)] = ITEM_GEM
-    let par = solve_full_stage_par(tiles, items, 1, 11, 4, 11)
+/// Guaranteed-solvable fallback matching the difficulty's exact `(gw, gh)` dimensions.
+priv fn build_fallback_stage(seed: u64, stage_num: i32, difficulty: i32, theme: i32) -> StageData {
+    let dims = grid_dims_for_difficulty(difficulty)
+    let gw = dims.0
+    let gh = dims.1
+    let cells = (gw * gh).to_u64()
+    let tiles = make_empty_bordered(gw, gh)
+    let mid_x = gw / 2
+    let mid_y = gh / 2
+    tiles[cell_idx(gw, mid_x - 1, 4)] = TILE_WALL
+    tiles[cell_idx(gw, mid_x + 1, 4)] = TILE_WALL
+    tiles[cell_idx(gw, mid_x, mid_y)] = TILE_WALL
+    tiles[cell_idx(gw, mid_x - 1, gh - 2)] = TILE_WALL
+    tiles[cell_idx(gw, mid_x, gh - 2)] = TILE_PORTAL
+    let items: Vec<i32> = Vec.filled(cells, ITEM_NONE)
+    items[cell_idx(gw, 1, mid_y - 1)] = ITEM_CORE
+    items[cell_idx(gw, mid_x + 1, 1)] = ITEM_CORE
+    let gx: i32 = 1
+    while gx < gw - 1 {
+        let i_top = cell_idx(gw, gx, 1)
+        if tiles[i_top] == TILE_EMPTY && items[i_top] == ITEM_NONE {
+            items[i_top] = ITEM_GEM
+        }
+        gx += 1
+    }
+    let gy: i32 = 2
+    while gy < gh - 2 {
+        let i_l = cell_idx(gw, 1, gy)
+        let i_r = cell_idx(gw, gw - 2, gy)
+        if tiles[i_l] == TILE_EMPTY && items[i_l] == ITEM_NONE { items[i_l] = ITEM_GEM }
+        if tiles[i_r] == TILE_EMPTY && items[i_r] == ITEM_NONE { items[i_r] = ITEM_GEM }
+        gy += 1
+    }
+    let par = solve_full_stage_par(tiles, items, gw, gh, 1, gh - 2, mid_x, gh - 2)
     StageData {
+        width: gw
+        height: gh
         tiles: move tiles
         items: move items
         start_x: 1
-        start_y: 11
-        portal_x: 4
-        portal_y: 11
+        start_y: gh - 2
+        portal_x: mid_x
+        portal_y: gh - 2
         warp_a_idx: -1
         warp_b_idx: -1
         cores_total: 2
         par_moves: par
         theme
         stage_num
+        difficulty
         seed
         sentinels: []
     }
 }
 
-/// Generates a guaranteed-solvable, dead-end-free, readable procedural stage from `(run_seed, stage_num)`.
-pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
+/// Generates a guaranteed-solvable, dead-end-free stage at the chosen difficulty (`0=Baby, 1=Easy, 2=Hard, 3=Hell`).
+pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty: i32) -> StageData {
     let safe_stage = if stage_num < 1 { 1 } else { stage_num }
-    let stage_seed = mix_seed(run_seed, safe_stage.to_u64(), 0)
+    let diff = clamp_difficulty(difficulty)
+    let dims = grid_dims_for_difficulty(diff)
+    let gw = dims.0
+    let gh = dims.1
+    let cells = (gw * gh).to_u64()
+    let stage_seed = mix_seed(run_seed ^ (diff.to_u64() * 0x517C_C1B7), safe_stage.to_u64(), 0)
     let theme = ((safe_stage - 1) + (stage_seed % 5).to_i32()) % 5
 
-    // Readable difficulty curve: easy to grasp early, deeper puzzles later — never obscure 13-move mazes!
-    let min_par: i32 = if safe_stage <= 1 { 3 } else if safe_stage <= 3 { 4 } else { 5 }
-    let max_par: i32 = if safe_stage <= 1 { 5 } else if safe_stage <= 2 { 6 } else if safe_stage <= 4 { 7 } else { 9 }
+    let min_par: i32 = match diff {
+        0 => 3
+        1 => if safe_stage <= 2 { 4 } else { 5 }
+        2 => if safe_stage <= 2 { 5 } else { 6 }
+        _ => if safe_stage <= 2 { 6 } else { 7 }
+    }
+    let max_par: i32 = match diff {
+        0 => 6
+        1 => if safe_stage <= 2 { 7 } else { 8 }
+        2 => if safe_stage <= 2 { 9 } else { 10 }
+        _ => 12
+    }
+    let min_gems_req: i32 = match diff {
+        0 => 8
+        1 => 12
+        2 => 18
+        _ => 24
+    }
+    let min_t = min_touch_for_diff(diff)
+    let min_s = min_stop_for_diff(diff)
 
-    for attempt in 0..80 {
-        let s = mix_seed(run_seed, safe_stage.to_u64(), attempt + 1)
+    let best_near: Option<StageData> = .None
+    let best_err: i32 = 999
+
+    for attempt in 0..120 {
+        let s = mix_seed(stage_seed, safe_stage.to_u64(), attempt + 1)
         let rng = Rng.from_seed(s)
-        let tiles = make_empty_bordered()
-        let style = rng.next_range_i32(0, 4)
+        let tiles = make_empty_bordered(gw, gh)
+        let style = if attempt < 8 {
+            ((safe_stage - 1) + attempt.to_i32() + (stage_seed % 8).to_i32()) % 8
+        } else {
+            rng.next_range_i32(0, 8)
+        }
         match style {
-            0 => build_style_pillars(mut tiles, mut rng)
-            1 => build_style_chambers(mut tiles, mut rng)
-            2 => build_style_ring(mut tiles, mut rng)
-            _ => build_style_cavern(mut tiles, mut rng)
+            0 => build_style_pillars(mut tiles, gw, gh, mut rng)
+            1 => build_style_chambers(mut tiles, gw, gh, mut rng)
+            2 => build_style_ring(mut tiles, gw, gh, mut rng)
+            3 => build_style_cavern(mut tiles, gw, gh, mut rng)
+            4 => build_style_staircase(mut tiles, gw, gh, mut rng)
+            5 => build_style_quadrants(mut tiles, gw, gh, mut rng)
+            6 => build_style_slalom(mut tiles, gw, gh, mut rng)
+            _ => build_style_islands(mut tiles, gw, gh, mut rng)
         }
 
-        let start = pick_start(tiles, mut rng)
+        let start = pick_start(tiles, gw, gh, mut rng)
         let sx = start.0
         let sy = start.1
-        let reach = solve_reachability(tiles, sx, sy)
-        if reach.start_safe_dirs < 2 || reach.touch_count < 28 || reach.stop_count < 10 {
+        let reach = solve_reachability(tiles, gw, gh, sx, sy)
+        if reach.start_safe_dirs < 2 || reach.touch_count < min_t + 4 || reach.stop_count < min_s + 1 {
             continue
         }
-        if has_dead_end_trap(tiles, sx, sy) {
+        if has_dead_end_trap(tiles, gw, gh, sx, sy) {
             continue
         }
 
-        place_spikes(mut tiles, sx, sy, safe_stage, mut rng)
-        let warps = place_warps(mut tiles, sx, sy, safe_stage, mut rng)
-        let final_reach = solve_reachability(tiles, sx, sy)
-        if final_reach.touch_count >= 24 && final_reach.stop_count >= 9 && final_reach.start_safe_dirs >= 2 && !has_dead_end_trap(tiles, sx, sy) {
+        place_spikes(mut tiles, gw, gh, sx, sy, safe_stage, diff, mut rng)
+        let warps = place_warps(mut tiles, gw, gh, sx, sy, safe_stage, diff, mut rng)
+        let final_reach = solve_reachability(tiles, gw, gh, sx, sy)
+        if final_reach.touch_count >= min_t && final_reach.stop_count >= min_s && final_reach.start_safe_dirs >= 2 && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
             let st = populate_objectives(
                 move tiles,
+                gw,
+                gh,
                 sx,
                 sy,
                 safe_stage,
+                diff,
                 theme,
                 stage_seed,
                 warps.0,
                 warps.1,
                 mut rng
             )
-            if st.cores_total >= 2 {
+            let gem_count: i32 = 0
+            for i in 0..cells {
+                if st.items[i] == ITEM_GEM { gem_count += 1 }
+            }
+            if st.cores_total >= 2 && gem_count >= min_gems_req {
                 let par = solve_full_stage_par(
                     st.tiles,
                     st.items,
+                    gw,
+                    gh,
                     st.start_x,
                     st.start_y,
                     st.portal_x,
@@ -992,9 +1665,25 @@ pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
                 if par >= min_par && par <= max_par {
                     return StageData { par_moves: par, ..st }
                 }
+                if par >= 3 && par <= 18 {
+                    let err = if par < min_par { min_par - par } else { par - max_par }
+                    if err < best_err {
+                        best_err = err
+                        best_near = .Some(StageData { par_moves: par, ..st })
+                    }
+                }
             }
         }
     }
 
-    build_fallback_stage(stage_seed, safe_stage, theme)
+    if best_near is .Some(found) {
+        return found
+    }
+
+    build_fallback_stage(stage_seed, safe_stage, diff, theme)
+}
+
+/// Generates a stage at default `DIFF_EASY` difficulty.
+pub fn generate_stage(run_seed: u64, stage_num: i32) -> StageData {
+    generate_stage_with_difficulty(run_seed, stage_num, DIFF_EASY)
 }

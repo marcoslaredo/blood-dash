@@ -1,62 +1,194 @@
 namespace blood_dash
 
 priv fn assert_stage_valid(st: StageData) {
+    let gw = st.width
+    let gh = st.height
+    let cells = (gw * gh).to_u64()
+    let expected = grid_dims_for_difficulty(st.difficulty)
+    assert gw == expected.0
+    assert gh == expected.1
+    assert st.tiles.len() == cells
+    assert st.items.len() == cells
+
     // 1. Outer border is solid walls
-    for x in 0..GRID_W.to_u64() {
+    for x in 0..gw.to_u64() {
         let xi = x.to_i32()
-        assert st.tiles[cell_idx(xi, 0)] == TILE_WALL
-        assert st.tiles[cell_idx(xi, GRID_H - 1)] == TILE_WALL
+        assert st.tiles[cell_idx(gw, xi, 0)] == TILE_WALL
+        assert st.tiles[cell_idx(gw, xi, gh - 1)] == TILE_WALL
     }
-    for y in 0..GRID_H.to_u64() {
+    for y in 0..gh.to_u64() {
         let yi = y.to_i32()
-        assert st.tiles[cell_idx(0, yi)] == TILE_WALL
-        assert st.tiles[cell_idx(GRID_W - 1, yi)] == TILE_WALL
+        assert st.tiles[cell_idx(gw, 0, yi)] == TILE_WALL
+        assert st.tiles[cell_idx(gw, gw - 1, yi)] == TILE_WALL
     }
 
     // 2. Start is interior and safe
-    assert st.start_x >= 1 && st.start_x < GRID_W - 1
-    assert st.start_y >= 1 && st.start_y < GRID_H - 1
-    let start_i = cell_idx(st.start_x, st.start_y)
+    assert st.start_x >= 1 && st.start_x < gw - 1
+    assert st.start_y >= 1 && st.start_y < gh - 1
+    let start_i = cell_idx(gw, st.start_x, st.start_y)
     assert st.tiles[start_i] == TILE_EMPTY
 
     // 3. Portal exists and is unique
-    let portal_i = cell_idx(st.portal_x, st.portal_y)
+    let portal_i = cell_idx(gw, st.portal_x, st.portal_y)
     assert st.tiles[portal_i] == TILE_PORTAL
     let portal_count: i32 = 0
-    for i in 0..GRID_CELLS {
+    for i in 0..cells {
         if st.tiles[i] == TILE_PORTAL { portal_count += 1 }
     }
     assert portal_count == 1
 
     // 4. Zero one-way dead-end traps anywhere reachable
-    assert !has_dead_end_trap(st.tiles, st.start_x, st.start_y)
+    assert !has_dead_end_trap(st.tiles, gw, gh, st.start_x, st.start_y)
 
     // 5. Exact state-space BFS proves a readable, softlock-free tour exists
-    let par = solve_full_stage_par(st.tiles, st.items, st.start_x, st.start_y, st.portal_x, st.portal_y)
+    let par = solve_full_stage_par(st.tiles, st.items, gw, gh, st.start_x, st.start_y, st.portal_x, st.portal_y)
     assert par >= 3
-    assert par <= 9
+    assert par <= 18
     assert par == st.par_moves
 
     let core_count: i32 = 0
-    for i in 0..GRID_CELLS {
-        if st.items[i] == ITEM_CORE { core_count += 1 }
+    let gem_count: i32 = 0
+    let scc = solve_portal_free_scc(st.tiles, gw, gh, st.start_x, st.start_y, st.portal_x, st.portal_y)
+    for i in 0..cells {
+        if st.items[i] == ITEM_CORE {
+            core_count += 1
+            assert scc.touch[i]
+        } else if st.items[i] == ITEM_GEM {
+            gem_count += 1
+            assert scc.touch[i]
+        } else if st.items[i] == ITEM_SHIELD {
+            assert scc.touch[i]
+        }
     }
     assert core_count == st.cores_total
     assert core_count >= 2
+    let min_gems: i32 = match st.difficulty {
+        0 => 8
+        1 => 12
+        2 => 18
+        _ => 24
+    }
+    assert gem_count >= min_gems
 }
 
-/// Property test: across random seeds and depths, EVERY generated stage is guaranteed solvable,
-/// dead-end-free, AND following `solve_next_hint` step-by-step literally clears the stage!
+/// Finds the first swipe direction of a shortest portal-free safe slide sequence from `(cx_start, cy_start)`
+/// that touches at least one remaining `ITEM_GEM` and ends at a cell inside `scc_stop`.
+priv fn find_next_star_move(
+    tiles: Vec<i32>,
+    items: Vec<i32>,
+    gw: i32,
+    gh: i32,
+    cx_start: i32,
+    cy_start: i32,
+    px: i32,
+    py: i32,
+    scc_stop: Vec<bool>
+) -> i32 {
+    let cells = (gw * gh).to_u64()
+    let start_i = cell_idx(gw, cx_start, cy_start)
+    let portal_i = cell_idx(gw, px, py)
+    let warp_a: i32 = -1
+    let warp_b: i32 = -1
+    for i in 0..cells {
+        if tiles[i] == TILE_WARP_A { warp_a = i.to_i32() }
+        if tiles[i] == TILE_WARP_B { warp_b = i.to_i32() }
+    }
+    let dist: Vec<i32> = Vec.filled(cells, -1)
+    let first_dir: Vec<i32> = Vec.filled(cells, -1)
+    let q: Vec<u64> = []
+    dist[start_i] = 0
+    q.push(start_i)
+    let head: u64 = 0
+    while head < q.len() {
+        let cur = q[head]
+        head += 1
+        let d_cur = dist[cur]
+        let cx = idx_x(gw, cur)
+        let cy = idx_y(gw, cur)
+        for d in 0..4 {
+            let dir = d.to_i32()
+            let dx = dir_dx(dir)
+            let dy = dir_dy(dir)
+            let x = cx
+            let y = cy
+            let moved = false
+            let forbidden = false
+            let hit_gem = false
+            while true {
+                let nx = x + dx
+                let ny = y + dy
+                if !in_bounds(gw, gh, nx, ny) { break }
+                let ni = cell_idx(gw, nx, ny)
+                let t = tiles[ni]
+                if t == TILE_WALL { break }
+                if t == TILE_SPIKE || ni == portal_i {
+                    forbidden = true
+                    break
+                }
+                x = nx
+                y = ny
+                moved = true
+                if items[ni] == ITEM_GEM { hit_gem = true }
+                if t == TILE_WARP_A && warp_b >= 0 {
+                    let wi = warp_b.to_u64()
+                    if wi == portal_i {
+                        forbidden = true
+                        break
+                    }
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    if items[wi] == ITEM_GEM { hit_gem = true }
+                    break
+                }
+                if t == TILE_WARP_B && warp_a >= 0 {
+                    let wi = warp_a.to_u64()
+                    if wi == portal_i {
+                        forbidden = true
+                        break
+                    }
+                    x = idx_x(gw, wi)
+                    y = idx_y(gw, wi)
+                    if items[wi] == ITEM_GEM { hit_gem = true }
+                    break
+                }
+            }
+            if !forbidden && moved {
+                let end_i = cell_idx(gw, x, y)
+                if !scc_stop[end_i] { continue }
+                let f_dir = if d_cur == 0 { dir } else { first_dir[cur] }
+                if hit_gem { return f_dir }
+                if dist[end_i] < 0 {
+                    dist[end_i] = d_cur + 1
+                    first_dir[end_i] = f_dir
+                    q.push(end_i)
+                }
+            }
+        }
+    }
+    -1
+}
+
+/// Property test: across random seeds, depths, and ALL 4 difficulty levels (Baby/Easy/Hard/Hell),
+/// EVERY generated stage is guaranteed solvable, dead-end-free, AND solved end-to-end by the Tip Engine!
 test "property: every random stage is solved end-to-end by the Tip Engine" (seed: u64, mut random: std.Tape) {
     let run_seed = random.pick(1_000_000) + seed * 7919 + 1
     let depth = (random.pick(8) + 1).to_i32()
-    let st = generate_stage(run_seed, depth)
+    let diff = random.pick(4).to_i32()
+    let st = generate_stage_with_difficulty(run_seed, depth, diff)
     assert_stage_valid(st)
 
-    // Now simulate playing the stage by following solve_next_hint step-by-step (with sentinels/pulse cleared for pure path proof)
+    if diff == DIFF_BABY {
+        assert st.sentinels.is_empty()
+        for i in 0..st.tiles.len() {
+            assert st.tiles[i] != TILE_SPIKE
+            assert st.tiles[i] != TILE_PULSE_SPIKE
+        }
+    }
+
     let g = Game.new(run_seed)
+    g.difficulty = diff
     g.stage_num = depth
-    g.stage = generate_stage(run_seed, depth)
+    g.stage = move st
     g.stage.sentinels.clear()
     g.cell_x = g.stage.start_x
     g.cell_y = g.stage.start_y
@@ -69,11 +201,12 @@ test "property: every random stage is solved end-to-end by the Tip Engine" (seed
     let max_steps = g.stage.par_moves + 2
     for _ in 0..max_steps.to_u64() {
         if g.status == STATUS_STAGE_CLEAR { break }
-        // Keep time in safe pulse phase (t = 100ms) while proving the geometric path
         g.time_ms = 100
         let h = solve_next_hint(
             g.stage.tiles,
             g.stage.items,
+            g.stage.width,
+            g.stage.height,
             g.cell_x,
             g.cell_y,
             g.stage.portal_x,
@@ -82,7 +215,7 @@ test "property: every random stage is solved end-to-end by the Tip Engine" (seed
         )
         assert h.dir >= 0
         g.swipe(h.dir)
-        for _ in 0..40 {
+        for _ in 0..55 {
             g.time_ms = 100
             g.step(20)
             if !g.is_moving || g.status == STATUS_STAGE_CLEAR { break }
@@ -91,10 +224,146 @@ test "property: every random stage is solved end-to-end by the Tip Engine" (seed
     assert g.status == STATUS_STAGE_CLEAR
 }
 
+/// Property test: across random seeds, depths, and ALL 4 difficulties, it is ALWAYS possible to
+/// collect 100% of optional stars (ITEM_GEM) in a single life without triggering the portal early,
+/// and THEN clear the stage!
+test "property: player can collect 100% of stars and still clear every random stage" (seed: u64, mut random: std.Tape) {
+    let run_seed = random.pick(1_000_000) + seed * 6151 + 7
+    let depth = (random.pick(8) + 1).to_i32()
+    let diff = random.pick(4).to_i32()
+    let g = Game.new(run_seed)
+    g.difficulty = diff
+    g.stage_num = depth
+    g.stage = generate_stage_with_difficulty(run_seed, depth, diff)
+    g.stage.sentinels.clear()
+    g.cell_x = g.stage.start_x
+    g.cell_y = g.stage.start_y
+    g.player_x_milli = g.cell_x * 1000
+    g.player_y_milli = g.cell_y * 1000
+    g.cores_collected = 0
+    g.portal_open = false
+    g.status = STATUS_PLAYING
+
+    let gw = g.stage.width
+    let gh = g.stage.height
+    let cells = (gw * gh).to_u64()
+    let scc = solve_portal_free_scc(
+        g.stage.tiles,
+        gw,
+        gh,
+        g.stage.start_x,
+        g.stage.start_y,
+        g.stage.portal_x,
+        g.stage.portal_y
+    )
+
+    // Phase 1: Collect every single star (ITEM_GEM) without entering the portal or losing a heart
+    for _ in 0..320 {
+        let rem_gems: i32 = 0
+        for i in 0..cells {
+            if g.stage.items[i] == ITEM_GEM { rem_gems += 1 }
+        }
+        if rem_gems == 0 { break }
+        let dir = find_next_star_move(
+            g.stage.tiles,
+            g.stage.items,
+            gw,
+            gh,
+            g.cell_x,
+            g.cell_y,
+            g.stage.portal_x,
+            g.stage.portal_y,
+            scc.stop
+        )
+        assert dir >= 0
+        g.time_ms = 100
+        g.swipe(dir)
+        for _ in 0..55 {
+            g.time_ms = 100
+            g.step(20)
+            if !g.is_moving || g.status != STATUS_PLAYING { break }
+        }
+        assert g.status == STATUS_PLAYING
+        assert g.hearts == MAX_HEARTS
+    }
+
+    let final_gems: i32 = 0
+    for i in 0..cells {
+        if g.stage.items[i] == ITEM_GEM { final_gems += 1 }
+    }
+    assert final_gems == 0
+
+    // Phase 2: Now collect any remaining cores and exit cleanly via solve_next_hint
+    for _ in 0..50 {
+        if g.status == STATUS_STAGE_CLEAR { break }
+        g.time_ms = 100
+        let h = solve_next_hint(
+            g.stage.tiles,
+            g.stage.items,
+            gw,
+            gh,
+            g.cell_x,
+            g.cell_y,
+            g.stage.portal_x,
+            g.stage.portal_y,
+            g.portal_open
+        )
+        assert h.dir >= 0
+        g.swipe(h.dir)
+        for _ in 0..55 {
+            g.time_ms = 100
+            g.step(20)
+            if !g.is_moving || g.status == STATUS_STAGE_CLEAR { break }
+        }
+    }
+    assert g.status == STATUS_STAGE_CLEAR
+    assert g.hearts == MAX_HEARTS
+}
+
+test "grid size, blocks, stars, and Hell enemy variety scale with difficulty" {
+    let s_baby = generate_stage_with_difficulty(1001, 3, DIFF_BABY)
+    let s_easy = generate_stage_with_difficulty(1001, 3, DIFF_EASY)
+    let s_hard = generate_stage_with_difficulty(1001, 3, DIFF_HARD)
+    let s_hell = generate_stage_with_difficulty(1001, 3, DIFF_HELL)
+
+    assert s_baby.width == 9 && s_baby.height == 13
+    assert s_easy.width == 11 && s_easy.height == 15
+    assert s_hard.width == 13 && s_hard.height == 19
+    assert s_hell.width == 15 && s_hell.height == 21
+
+    assert s_baby.sentinels.is_empty()
+    assert s_hell.sentinels.len() >= 5
+
+    // Verify Hell spawns multiple distinct enemy archetypes and all update cleanly
+    let seen_kinds: Vec<bool> = Vec.filled(4, false)
+    for i in 0..s_hell.sentinels.len() {
+        let k = s_hell.sentinels[i].kind
+        assert k >= 0 && k < 4
+        seen_kinds[k.to_u64()] = true
+    }
+    let kind_count: i32 = 0
+    for k in 0..4 {
+        if seen_kinds[k] { kind_count += 1 }
+    }
+    assert kind_count >= 3
+
+    // Step a Hell game for 2 seconds to exercise Patrol, Charger, Orbiter, and Hunter AI
+    let g = Game.new(1001)
+    g.set_difficulty(DIFF_HELL, 1001)
+    g.status = STATUS_STAGE_CLEAR
+    g.advance_next_stage()
+    g.status = STATUS_STAGE_CLEAR
+    g.advance_next_stage()
+    for _ in 0..100 {
+        g.step(20)
+    }
+}
+
 test "player starts with 5 lives and 3 tips" {
     let g = Game.new(42)
     assert g.hearts == 5
     assert g.tips == 3
+    assert g.difficulty == DIFF_EASY
 }
 
 test "tip engine consumes a tip and refills with earned points" {
@@ -105,14 +374,10 @@ test "tip engine consumes a tip and refills with earned points" {
     assert g.hint_dir >= 0
     assert g.hint_steps_left == g.stage.par_moves
 
-    // Calling use_tip again while already showing refreshes for free without spending a tip
     assert g.use_tip()
     assert g.tips == 2
-
-    // Cannot buy tip without enough points
     assert !g.buy_tip()
 
-    // With enough earned points, buying a tip deducts TIP_COST and increments tips
     g.score = 200
     assert g.buy_tip()
     assert g.tips == 3
@@ -121,7 +386,6 @@ test "tip engine consumes a tip and refills with earned points" {
 
 test "paid retry costs earned points and continues on the EXACT same failed stage" {
     let g = Game.new(777)
-    // Advance to Stage 3
     g.status = STATUS_STAGE_CLEAR
     g.advance_next_stage()
     g.status = STATUS_STAGE_CLEAR
@@ -131,12 +395,10 @@ test "paid retry costs earned points and continues on the EXACT same failed stag
     let stage3_portal_x = g.stage.portal_x
     let stage3_portal_y = g.stage.portal_y
 
-    // Simulate Game Over on Stage 3 with 250 earned points
     g.hearts = 0
     g.status = STATUS_GAME_OVER
     g.score = 250
 
-    // Paid retry continues at Stage 3 (NOT Stage 1!), keeps exact same layout, costs 100 pts, restores 5 lives
     assert g.retry_same_stage()
     assert g.status == STATUS_PLAYING
     assert g.stage_num == 3
@@ -146,26 +408,34 @@ test "paid retry costs earned points and continues on the EXACT same failed stag
     assert g.hearts == 5
     assert g.score == 250 - RETRY_COST
 
-    // Paid retry with insufficient points is refused
     g.score = 50
     assert !g.retry_same_stage()
     assert g.score == 50
 }
 
-test "wasm exports expose 5 lives, tips, paid retry, and snapshot v2" {
+test "wasm exports expose dynamic grids, 5 lives, tips, difficulty switching, paid retry, and snapshot v4" {
     let h = game_new(2026)
     assert h != 0
-    let buf: Vec<i32> = Vec.filled(1024, 0)
-    let written = game_snapshot(h, mut buf.items.slice_mut(0, 1024))
-    assert written >= 276
-    assert buf[0] == 2
+    let buf: Vec<i32> = Vec.filled(2048, 0)
+    let written = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
+    assert written >= 41 + 165 * 2
+    assert buf[0] == 4
+    assert buf[1] == 11
+    assert buf[2] == 15
     assert buf[8] == 5
     assert buf[9] == 5
     assert buf[33] == 3
     assert buf[34] == TIP_COST
     assert buf[35] == RETRY_COST
+    assert buf[40] == DIFF_EASY
+    assert game_set_difficulty(h, DIFF_HELL, 9999) == 1
+    let w_hell = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
+    assert w_hell >= 41 + 315 * 2
+    assert buf[1] == 15
+    assert buf[2] == 21
+    assert buf[40] == DIFF_HELL
     assert game_use_tip(h) == 1
-    let _ = game_snapshot(h, mut buf.items.slice_mut(0, 1024))
+    let _ = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
     assert buf[33] == 2
     assert buf[36] >= 0
     assert game_free(h) == 1

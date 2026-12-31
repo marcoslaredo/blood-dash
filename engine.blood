@@ -31,13 +31,11 @@ pub const MAX_TIPS: i32 = 5
 pub const TIP_COST: i32 = 150
 pub const RETRY_COST: i32 = 100
 
-const DASH_SPEED_MILLI: i32 = 25000
 const PULSE_PERIOD_MS: i32 = 3200
-const PULSE_WARN_START_MS: i32 = 1700
-const PULSE_DEADLY_START_MS: i32 = 2300
 const COMBO_WINDOW_MS: i32 = 2400
 const CLEAR_WAIT_MS: i32 = 1350
 const HINT_DURATION_MS: i32 = 5500
+const CHARGER_PAUSE_MS: i32 = 620
 const MAX_PARTICLES: u64 = 48
 const MAX_TRAIL: u64 = 14
 
@@ -63,6 +61,7 @@ pub struct TrailDot {
 pub struct Game {
     pub run_seed: u64
     pub stage_num: i32
+    pub difficulty: i32
     pub status: i32
     pub stage: StageData
     pub score: i32
@@ -103,12 +102,13 @@ pub struct Game {
 
 pub fn Game.new(seed: u64) -> Game {
     let actual_seed = if seed == 0 { 0x517C_C1B7_2722_0A95 } else { seed }
-    let st = generate_stage(actual_seed, 1)
+    let st = generate_stage_with_difficulty(actual_seed, 1, DIFF_EASY)
     let sx = st.start_x
     let sy = st.start_y
     Game {
         run_seed: actual_seed
         stage_num: 1
+        difficulty: DIFF_EASY
         status: STATUS_PLAYING
         stage: move st
         score: 0
@@ -154,8 +154,17 @@ priv fn Game.clear_hint(mut g: Game) {
     g.hint_timer_ms = 0
 }
 
+priv fn Game.dash_speed_milli(g: Game) -> i32 {
+    match g.difficulty {
+        0 => 25000
+        1 => 28500
+        2 => 32500
+        _ => 36500
+    }
+}
+
 priv fn Game.load_stage(mut g: Game, stage_num: i32) {
-    let st = generate_stage(g.run_seed, stage_num)
+    let st = generate_stage_with_difficulty(g.run_seed, stage_num, g.difficulty)
     let sx = st.start_x
     let sy = st.start_y
     g.stage_num = stage_num
@@ -185,9 +194,13 @@ priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     g.spawn_burst(sx * 1000, sy * 1000, 12, COLOR_PLAYER)
 }
 
+/// Switches difficulty (`0=Baby, 1=Easy, 2=Hard, 3=Hell`) and starts a fresh run from Stage 1.
+pub fn Game.set_difficulty(mut g: Game, diff: i32, new_seed: u64) {
+    g.difficulty = clamp_difficulty(diff)
+    g.new_run(new_seed)
+}
+
 /// Paid retry/continue on the EXACT SAME stage where the player failed (or is currently playing).
-/// Costs `RETRY_COST` earned points (`100`). Restores all 5 lives when continuing from Game Over.
-/// Returns `true` if paid & continued, `false` if not enough earned points.
 pub fn Game.retry_same_stage(mut g: Game) -> bool {
     if g.status == STATUS_STAGE_CLEAR { return false }
     if g.score < RETRY_COST { return false }
@@ -228,8 +241,6 @@ pub fn Game.new_random_stage(mut g: Game, new_seed: u64) {
 }
 
 /// Activates the live BFS Tip Engine from the player's current cell and remaining objectives.
-/// If a tip is already visible for this standing position, refreshes its timer for free.
-/// Returns `1` on success, `0` if out of tips or currently moving / not playing.
 pub fn Game.use_tip(mut g: Game) -> bool {
     if g.status != STATUS_PLAYING || g.is_moving { return false }
     if g.hint_dir >= 0 && g.hint_timer_ms > 0 {
@@ -241,6 +252,8 @@ pub fn Game.use_tip(mut g: Game) -> bool {
     let h = solve_next_hint(
         g.stage.tiles,
         g.stage.items,
+        g.stage.width,
+        g.stage.height,
         g.cell_x,
         g.cell_y,
         g.stage.portal_x,
@@ -298,11 +311,22 @@ priv fn Game.spawn_burst(mut g: Game, x_milli: i32, y_milli: i32, count: i32, co
     }
 }
 
+priv fn Game.pulse_period_ms(g: Game) -> i32 {
+    match g.difficulty {
+        2 => 2600
+        3 => 2100
+        _ => PULSE_PERIOD_MS
+    }
+}
+
 priv fn Game.pulse_phase(g: Game) -> i32 {
-    let t = g.time_ms % PULSE_PERIOD_MS
-    if t < PULSE_WARN_START_MS {
+    let period = g.pulse_period_ms()
+    let warn_s = (period * 53) / 100
+    let dead_s = (period * 72) / 100
+    let t = g.time_ms % period
+    if t < warn_s {
         0
-    } else if t < PULSE_DEADLY_START_MS {
+    } else if t < dead_s {
         1
     } else {
         2
@@ -310,18 +334,28 @@ priv fn Game.pulse_phase(g: Game) -> i32 {
 }
 
 priv fn Game.pulse_progress_milli(g: Game) -> i32 {
-    let t = g.time_ms % PULSE_PERIOD_MS
-    if t < PULSE_WARN_START_MS {
-        (t * 1000) / PULSE_WARN_START_MS
-    } else if t < PULSE_DEADLY_START_MS {
-        ((t - PULSE_WARN_START_MS) * 1000) / (PULSE_DEADLY_START_MS - PULSE_WARN_START_MS)
+    let period = g.pulse_period_ms()
+    let warn_s = (period * 53) / 100
+    let dead_s = (period * 72) / 100
+    let t = g.time_ms % period
+    if t < warn_s {
+        (t * 1000) / warn_s
+    } else if t < dead_s {
+        ((t - warn_s) * 1000) / (dead_s - warn_s)
     } else {
-        ((t - PULSE_DEADLY_START_MS) * 1000) / (PULSE_PERIOD_MS - PULSE_DEADLY_START_MS)
+        ((t - dead_s) * 1000) / (period - dead_s)
     }
 }
 
 priv fn Game.add_score(mut g: Game, pts: i32) {
-    g.score += pts
+    let mult_pct: i32 = match g.difficulty {
+        0 => 75
+        1 => 100
+        2 => 150
+        _ => 200
+    }
+    let scaled = (pts * mult_pct) / 100
+    g.score += if scaled < 1 && pts > 0 { 1 } else { scaled }
     if g.score > g.best_score {
         g.best_score = g.score
     }
@@ -329,10 +363,12 @@ priv fn Game.add_score(mut g: Game, pts: i32) {
 
 priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     if dir < 0 || dir > 3 { return false }
+    let gw = g.stage.width
+    let gh = g.stage.height
     let nx = g.cell_x + dir_dx(dir)
     let ny = g.cell_y + dir_dy(dir)
-    if !in_bounds(nx, ny) { return false }
-    if g.stage.tiles[cell_idx(nx, ny)] == TILE_WALL {
+    if !in_bounds(gw, gh, nx, ny) { return false }
+    if g.stage.tiles[cell_idx(gw, nx, ny)] == TILE_WALL {
         g.squash_ms = 110
         g.squash_dir = dir
         g.sfx_flags = g.sfx_flags | SFX_WALL
@@ -394,14 +430,32 @@ priv fn Game.damage_player(mut g: Game) {
         g.player_x_milli = g.cell_x * 1000
         g.player_y_milli = g.cell_y * 1000
         g.trail.clear()
+        // Reset nearby Hunters to their spawn point so they never spawn-camp the player
+        for i in 0..g.stage.sentinels.len() {
+            let s = g.stage.sentinels[i]
+            if s.kind == ENEMY_HUNTER {
+                let hx = s.x_milli / 1000
+                let hy = s.y_milli / 1000
+                if manhattan(hx, hy, g.cell_x, g.cell_y) <= 4 {
+                    g.stage.sentinels[i] = Sentinel {
+                        x_milli: s.fixed * 1000
+                        y_milli: s.min_pos * 1000
+                        max_pos: s.fixed
+                        aux: s.min_pos
+                        ..s
+                    }
+                }
+            }
+        }
         g.spawn_burst(g.player_x_milli, g.player_y_milli, 10, COLOR_PLAYER)
     }
 }
 
 priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
+    let gw = g.stage.width
     g.cell_x = cx
     g.cell_y = cy
-    let idx = cell_idx(cx, cy)
+    let idx = cell_idx(gw, cx, cy)
 
     let item = g.stage.items[idx]
     if item == ITEM_GEM {
@@ -451,7 +505,14 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.is_moving = false
         g.queued_dir = -1
         g.clear_hint()
-        let eff_bonus = if g.moves <= g.stage.par_moves { 150 } else if g.moves < 16 { (16 - g.moves) * 10 } else { 0 }
+        let par_cap = g.stage.par_moves + 8
+        let eff_bonus = if g.moves <= g.stage.par_moves {
+            150
+        } else if g.moves < par_cap {
+            (par_cap - g.moves) * 15
+        } else {
+            0
+        }
         g.add_score(250 + g.stage_num * 50 + eff_bonus)
         g.status = STATUS_STAGE_CLEAR
         g.clear_timer_ms = CLEAR_WAIT_MS
@@ -462,8 +523,8 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     if tile == TILE_WARP_A && g.stage.warp_b_idx >= 0 {
         let dest = g.stage.warp_b_idx.to_u64()
         g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
-        g.cell_x = idx_x(dest)
-        g.cell_y = idx_y(dest)
+        g.cell_x = idx_x(gw, dest)
+        g.cell_y = idx_y(gw, dest)
         g.player_x_milli = g.cell_x * 1000
         g.player_y_milli = g.cell_y * 1000
         g.is_moving = false
@@ -474,8 +535,8 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
     if tile == TILE_WARP_B && g.stage.warp_a_idx >= 0 {
         let dest = g.stage.warp_a_idx.to_u64()
         g.spawn_burst(cx * 1000, cy * 1000, 12, COLOR_WARP)
-        g.cell_x = idx_x(dest)
-        g.cell_y = idx_y(dest)
+        g.cell_x = idx_x(gw, dest)
+        g.cell_y = idx_y(gw, dest)
         g.player_x_milli = g.cell_x * 1000
         g.player_y_milli = g.cell_y * 1000
         g.is_moving = false
@@ -489,23 +550,18 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
 priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
     if !g.is_moving || g.status != STATUS_PLAYING { return }
 
-    let rem = (DASH_SPEED_MILLI * dt_ms) / 1000
+    let gw = g.stage.width
+    let gh = g.stage.height
+    let rem = (g.dash_speed_milli() * dt_ms) / 1000
     while rem > 0 && g.is_moving && g.status == STATUS_PLAYING {
         let dx = dir_dx(g.move_dir)
         let dy = dir_dy(g.move_dir)
         let nx = g.cell_x + dx
         let ny = g.cell_y + dy
 
-        let target_x = if in_bounds(nx, ny) && g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL {
-            nx * 1000
-        } else {
-            g.cell_x * 1000
-        }
-        let target_y = if in_bounds(nx, ny) && g.stage.tiles[cell_idx(nx, ny)] != TILE_WALL {
-            ny * 1000
-        } else {
-            g.cell_y * 1000
-        }
+        let can_step = in_bounds(gw, gh, nx, ny) && g.stage.tiles[cell_idx(gw, nx, ny)] != TILE_WALL
+        let target_x = if can_step { nx * 1000 } else { g.cell_x * 1000 }
+        let target_y = if can_step { ny * 1000 } else { g.cell_y * 1000 }
 
         let blocked = target_x == g.cell_x * 1000 && target_y == g.cell_y * 1000
         if blocked {
@@ -552,30 +608,138 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
     }
 }
 
+priv fn hunter_tile_passable(t: i32) -> bool {
+    t == TILE_EMPTY || t == TILE_PULSE_SPIKE || t == TILE_PORTAL
+}
+
 priv fn Game.step_sentinels(mut g: Game, dt_ms: i32) {
+    let gw = g.stage.width
+    let gh = g.stage.height
+
     for i in 0..g.stage.sentinels.len() {
         let s = g.stage.sentinels[i]
-        let delta = (s.speed_milli * dt_ms) / 1000
-        let np = s.pos_milli + s.vel_dir * delta
-        let nv = s.vel_dir
-        if np >= s.max_pos {
-            np = s.max_pos
-            nv = -1
-        } else if np <= s.min_pos {
-            np = s.min_pos
-            nv = 1
+        let nx = s.x_milli
+        let ny = s.y_milli
+        let naxis = s.axis
+        let nmax = s.max_pos
+        let naux = s.aux
+        let nvel = s.vel_dir
+
+        if s.kind == ENEMY_PATROL {
+            let delta = (s.speed_milli * dt_ms) / 1000
+            let cur_p = if s.axis == 0 { s.x_milli } else { s.y_milli }
+            let np = cur_p + s.vel_dir * delta
+            if np >= s.max_pos {
+                np = s.max_pos
+                nvel = -1
+            } else if np <= s.min_pos {
+                np = s.min_pos
+                nvel = 1
+            }
+            if s.axis == 0 { nx = np } else { ny = np }
+        } else if s.kind == ENEMY_CHARGER {
+            if naux > 0 {
+                naux = if naux > dt_ms { naux - dt_ms } else { 0 }
+            } else {
+                let burst_spd = (s.speed_milli * 21) / 10
+                let delta = (burst_spd * dt_ms) / 1000
+                let cur_p = if s.axis == 0 { s.x_milli } else { s.y_milli }
+                let np = cur_p + s.vel_dir * delta
+                if np >= s.max_pos {
+                    np = s.max_pos
+                    nvel = -1
+                    naux = CHARGER_PAUSE_MS
+                } else if np <= s.min_pos {
+                    np = s.min_pos
+                    nvel = 1
+                    naux = CHARGER_PAUSE_MS
+                }
+                if s.axis == 0 { nx = np } else { ny = np }
+            }
+        } else if s.kind == ENEMY_ORBITER {
+            let delta = (s.speed_milli * dt_ms) / 1000
+            let x0 = s.fixed * 1000
+            let y0 = s.min_pos * 1000
+            let x1 = (s.fixed + s.max_pos) * 1000
+            let y1 = (s.min_pos + s.aux) * 1000
+            let cw = s.axis > 0
+            if nvel == 0 {
+                nx = if cw { nx + delta } else { nx - delta }
+                if cw && nx >= x1 { nx = x1; nvel = 1 }
+                else if !cw && nx <= x0 { nx = x0; nvel = 3 }
+            } else if nvel == 1 {
+                ny = if cw { ny + delta } else { ny - delta }
+                if cw && ny >= y1 { ny = y1; nvel = 2 }
+                else if !cw && ny <= y0 { ny = y0; nvel = 0 }
+            } else if nvel == 2 {
+                nx = if cw { nx - delta } else { nx + delta }
+                if cw && nx <= x0 { nx = x0; nvel = 3 }
+                else if !cw && nx >= x1 { nx = x1; nvel = 1 }
+            } else {
+                ny = if cw { ny - delta } else { ny + delta }
+                if cw && ny <= y0 { ny = y0; nvel = 0 }
+                else if !cw && ny >= y1 { ny = y1; nvel = 2 }
+            }
+        } else {
+            // ENEMY_HUNTER: grid-aligned stalker moving smoothly cell-to-cell toward the player
+            let tx_m = nmax * 1000
+            let ty_m = naux * 1000
+            let delta = (s.speed_milli * dt_ms) / 1000
+            let dx_m = tx_m - nx
+            let dy_m = ty_m - ny
+            let dist_m = abs_i32(dx_m) + abs_i32(dy_m)
+            if dist_m <= delta {
+                nx = tx_m
+                ny = ty_m
+                let cx = nmax
+                let cy = naux
+                let rev_dir = (naxis + 2) % 4
+                let best_d: i32 = -1
+                let best_score: i32 = 999999
+                for d in 0..4 {
+                    let dir = d.to_i32()
+                    let cand_x = cx + dir_dx(dir)
+                    let cand_y = cy + dir_dy(dir)
+                    if !in_bounds(gw, gh, cand_x, cand_y) { continue }
+                    if !hunter_tile_passable(g.stage.tiles[cell_idx(gw, cand_x, cand_y)]) { continue }
+                    let md = manhattan(cand_x, cand_y, g.cell_x, g.cell_y) * 10
+                    let pen = if dir == rev_dir { 14 } else { 0 }
+                    let sc = md + pen
+                    if sc < best_score {
+                        best_score = sc
+                        best_d = dir
+                    }
+                }
+                if best_d >= 0 {
+                    naxis = best_d
+                    nmax = cx + dir_dx(best_d)
+                    naux = cy + dir_dy(best_d)
+                    nvel = 1
+                } else {
+                    nvel = 0
+                }
+            } else {
+                if dx_m > 0 { nx += delta }
+                else if dx_m < 0 { nx -= delta }
+                else if dy_m > 0 { ny += delta }
+                else if dy_m < 0 { ny -= delta }
+                nvel = 1
+            }
         }
+
         g.stage.sentinels[i] = Sentinel {
-            pos_milli: np
-            vel_dir: nv
+            axis: naxis
+            max_pos: nmax
+            aux: naux
+            x_milli: nx
+            y_milli: ny
+            vel_dir: nvel
             ..s
         }
 
         if g.status == STATUS_PLAYING && g.invuln_ms == 0 {
-            let sx = if s.axis == 0 { np } else { s.fixed * 1000 }
-            let sy = if s.axis == 0 { s.fixed * 1000 } else { np }
-            let dx = g.player_x_milli - sx
-            let dy = g.player_y_milli - sy
+            let dx = g.player_x_milli - nx
+            let dy = g.player_y_milli - ny
             if dx * dx + dy * dy < 540 * 540 {
                 g.damage_player()
             }
@@ -678,7 +842,7 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     g.step_movement(dt)
 
     if g.status == STATUS_PLAYING && !g.is_moving {
-        let cur_tile = g.stage.tiles[cell_idx(g.cell_x, g.cell_y)]
+        let cur_tile = g.stage.tiles[cell_idx(g.stage.width, g.cell_x, g.cell_y)]
         if cur_tile == TILE_PULSE_SPIKE && g.pulse_phase() == 2 {
             g.damage_player()
         }
@@ -688,14 +852,17 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     g.step_fx(dt)
 }
 
-/// Packs the complete game render snapshot into a flat `i32` buffer for JS Canvas rendering.
+/// Packs the complete game render snapshot (v4: dynamic grid + typed enemies) into a flat `i32` buffer.
 pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
-    let min_cap: u64 = 40 + GRID_CELLS + GRID_CELLS + 16
+    let gw = g.stage.width
+    let gh = g.stage.height
+    let cells = (gw * gh).to_u64()
+    let min_cap: u64 = 41 + cells + cells + 16
     if out.len() < min_cap { return 0 }
 
-    out[0] = 2
-    out[1] = GRID_W
-    out[2] = GRID_H
+    out[0] = 4
+    out[1] = gw
+    out[2] = gh
     out[3] = g.status
     out[4] = g.stage_num
     out[5] = g.stage.theme
@@ -733,14 +900,15 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[37] = g.hint_tx
     out[38] = g.hint_ty
     out[39] = g.hint_steps_left
+    out[40] = g.difficulty
     g.sfx_flags = 0
 
-    let pos: u64 = 40
-    for i in 0..GRID_CELLS {
+    let pos: u64 = 41
+    for i in 0..cells {
         out[pos] = g.stage.tiles[i]
         pos += 1
     }
-    for i in 0..GRID_CELLS {
+    for i in 0..cells {
         out[pos] = g.stage.items[i]
         pos += 1
     }
@@ -749,15 +917,21 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[pos] = n_sent.to_i32()
     pos += 1
     for i in 0..n_sent {
-        if pos + 4 > out.len() { break }
+        if pos + 5 > out.len() { break }
         let s = g.stage.sentinels[i]
-        let sx = if s.axis == 0 { s.pos_milli } else { s.fixed * 1000 }
-        let sy = if s.axis == 0 { s.fixed * 1000 } else { s.pos_milli }
-        out[pos] = sx
-        out[pos + 1] = sy
-        out[pos + 2] = s.axis
-        out[pos + 3] = s.vel_dir
-        pos += 4
+        let state_flag: i32 = if s.kind == ENEMY_CHARGER && s.aux > 0 {
+            1
+        } else if s.kind == ENEMY_HUNTER && s.vel_dir > 0 {
+            1
+        } else {
+            0
+        }
+        out[pos] = s.x_milli
+        out[pos + 1] = s.y_milli
+        out[pos + 2] = s.kind
+        out[pos + 3] = s.axis
+        out[pos + 4] = state_flag
+        pos += 5
     }
 
     let n_part = g.particles.len()

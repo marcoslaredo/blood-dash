@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Subcollection /leaderboards/{difficulty}/scores/{scoreId} (difficulty in ['0', '1', '2', '3'] for Baby/Easy/Hard/Hell)
+// Written exclusively by the Cloud Run backend (Admin SDK); contains strictly public arcade fields (zero PII / zero UID):
+//   name: string (1..16 chars)
+//   score: int (1..5000000)
+//   stage: int (1..500)
+//   difficulty: int (0..3)
+//   createdAt: timestamp (serverTimestamp)
+//
+// Access Matrix:
+// Subcollection /leaderboards/{difficulty}/scores/{scoreId} ->
+//   list: public with bounded page size (1..500) for difficulty in ['0', '1', '2', '3']
+//   get, create, update, delete: denied for all clients (writes and physical pruning of rank 501+
+//     per difficulty are performed exclusively by the authenticated Cloud Run API using Admin SDK)
+// All other paths -> denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /leaderboards/{difficulty}/scores/{scoreId} {
+      allow list: if difficulty in ['0', '1', '2', '3']
+        && request.query.limit is int
+        && request.query.limit > 0
+        && request.query.limit <= 500;
+      allow get, create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

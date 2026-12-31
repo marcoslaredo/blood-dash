@@ -12,4 +12,4 @@ const html = readFileSync(tmplPath, "utf8").replace("__WASM_RAW_B64__", rawB64);
 
 writeFileSync(webOutPath, html, "utf8");
 writeFileSync(rootOutPath, html, "utf8");
-console.log(`Built index.html & web/index.html (${html.length} bytes, embedded raw Blood WASM: ${rawB64.length} b64 chars)`);
+console.log(`Built index.html & web/index.html (${html.length} bytes, embedded raw Blood WASM: ${rawB64.length} b64 chars, zero embedded API keys)`);
