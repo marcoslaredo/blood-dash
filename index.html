@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="data:," />
-  <title>Blood Dash — Full-Screen Mobile Arcade (Blood -> WASM)</title>
+  <title>Rune Dash — Full-Screen Mobile Arcade (Blood -> WASM)</title>
   <style>
     * { box-sizing: border-box; }
 
@@ -810,8 +810,8 @@
     }
     .lang-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
     }
     .lang-btn {
       padding: 6px 4px;
@@ -840,6 +840,94 @@
     .about-kv:last-child { border-bottom: 0; }
     .about-k { color: var(--fg-muted); font-weight: 600; flex-shrink: 0; }
     .about-v { color: var(--fg); font-weight: 700; text-align: right; }
+    html[dir="rtl"] .about-v { text-align: left; }
+    /* Keep physical gameplay layout and numeric strips LTR even in RTL languages */
+    #boardWrap, #dpad, .score-group, .slider-row input, #diffBar { direction: ltr; }
+
+    /* Atmospheric Opening Splash Screen */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(24px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
+      background: radial-gradient(circle at 50% 34%, #1e1b4b 0%, #0f111a 56%, #07080d 100%);
+      color: #f4f4f5;
+      text-align: center;
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    .splash-screen.fade-out {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .splash-rune {
+      font-size: 56px;
+      line-height: 1;
+      color: #fbbf24;
+      text-shadow: 0 0 28px rgba(251, 191, 36, 0.65), 0 0 56px rgba(14, 165, 233, 0.35);
+      animation: splashPulse 2.8s ease-in-out infinite;
+    }
+    @keyframes splashPulse {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.06); }
+    }
+    .splash-title {
+      margin: 12px 0 4px;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 60%, #d97706 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .splash-sub {
+      font-size: 13px;
+      color: rgba(244, 244, 245, 0.72);
+      margin-bottom: 24px;
+      max-width: 300px;
+    }
+    .splash-tips {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      width: 100%;
+      max-width: 310px;
+      margin-bottom: 26px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: rgba(244, 244, 245, 0.9);
+      text-align: start;
+    }
+    .splash-play-btn {
+      width: 100%;
+      max-width: 240px;
+      padding: 13px 22px;
+      border-radius: 14px;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #18181b;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
+    }
+    .splash-play-btn:active { transform: scale(0.97); }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-screen { transition: none; }
+      .splash-rune { animation: none; }
+    }
 
     .score-diff {
       font-size: 9px;
@@ -866,6 +954,19 @@
   </style>
 </head>
 <body>
+  <!-- Opening Splash Screen with Fade-Out -->
+  <div id="splashScreen" class="splash-screen" role="dialog" aria-modal="true" aria-label="Rune Dash">
+    <div class="splash-rune" aria-hidden="true">❖</div>
+    <h1 class="splash-title">RUNE DASH</h1>
+    <div id="splashTagline" class="splash-sub">Arcane Swipe-Dash Arcade</div>
+    <div class="splash-tips">
+      <div id="splashTip1">👆 Swipe to dash between arcane walls</div>
+      <div id="splashTip2">❖ Collect crystals to awaken the Altar</div>
+      <div id="splashTip3">⚠ Avoid crimson hazards &amp; chain combos</div>
+    </div>
+    <button id="btnStartSplash" type="button" class="splash-play-btn">▶ Play</button>
+  </div>
+
   <div id="appWindow" class="app-window">
     <!-- Random Open-Source Free Photo Backdrop (Lorem Picsum / Unsplash open catalog) -->
     <div id="bgPhoto" class="bg-photo-layer"></div>
@@ -1148,6 +1249,7 @@
             <button type="button" class="lang-btn" data-lang="pt">🇧🇷 PT-BR</button>
             <button type="button" class="lang-btn" data-lang="en">🇺🇸 EN</button>
             <button type="button" class="lang-btn" data-lang="es">🇪🇸 ES</button>
+            <button type="button" class="lang-btn" data-lang="he">🇮🇱 עברית</button>
           </div>
         </div>
       </div>
@@ -1156,11 +1258,11 @@
       <div id="aboutTabBody" class="is-hidden">
         <div class="set-section" style="text-align:center;">
           <div style="font-size:26px; margin-bottom:2px;">❖</div>
-          <div style="font-size:17px; font-weight:900; letter-spacing:0.02em;">Blood Dash</div>
+          <div style="font-size:17px; font-weight:900; letter-spacing:0.02em;">Rune Dash</div>
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.0.0</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.1.0</span></div>
           <div class="about-kv"><span id="abLblCreators" class="about-k">Creators</span><span class="about-v">Marcos Laredo &amp; Antigravity AI</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">WASM</span></div>
@@ -1311,7 +1413,7 @@
 
     const SETTINGS_STORAGE_KEY = "blood_dash_settings_v1";
     const DAILY_STORAGE_KEY = "blood_dash_daily_v1";
-    const APP_VERSION = "v2.0.0";
+    const APP_VERSION = "v2.1.0";
 
     const I18N = {
       pt: {
@@ -1362,7 +1464,11 @@
         savedLocal: (n, r) => `✓ Salvo localmente como ${n} — #${r}`,
         outside500: (c) => `Fora do Top 500 (precisa > ${c} pts)`,
         signInHint: "Entre com Google para publicar globalmente",
-        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Você"
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Você",
+        splashTip1: "👆 Deslize para cruzar entre paredes arcanas",
+        splashTip2: "❖ Colete os cristais para acender o Altar",
+        splashTip3: "⚠ Desvie dos inimigos rubros e encadeie combos",
+        splashPlay: "▶ Jogar"
       },
       en: {
         stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
@@ -1412,7 +1518,11 @@
         savedLocal: (n, r) => `✓ Saved locally as ${n} — Rank #${r}`,
         outside500: (c) => `Outside Top 500 (need > ${c} pts)`,
         signInHint: "Sign in with Google to publish globally",
-        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "You"
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "You",
+        splashTip1: "👆 Swipe to dash between arcane walls",
+        splashTip2: "❖ Collect crystals to awaken the Altar",
+        splashTip3: "⚠ Avoid crimson hazards & chain combos",
+        splashPlay: "▶ Play"
       },
       es: {
         stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
@@ -1462,7 +1572,65 @@
         savedLocal: (n, r) => `✓ Guardado localmente como ${n} — #${r}`,
         outside500: (c) => `Fuera del Top 500 (necesitas > ${c} pts)`,
         signInHint: "Inicia sesión con Google para publicar globalmente",
-        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Tú"
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "Tú",
+        splashTip1: "👆 Desliza para cruzar entre muros arcanos",
+        splashTip2: "❖ Recoge cristales para encender el Altar",
+        splashTip3: "⚠ Esquiva enemigos carmesí y encadena combos",
+        splashPlay: "▶ Jugar"
+      },
+      he: {
+        stage: "שלב", dailyStage: "יומי", dailyBtn: "📅 יומי",
+        altarOpen: "המזבח פתוח!", tipBtn: "רמז", retry: "נסה שוב", top8: "טופ 8", pad: "חצים",
+        swipeHint: "החלק על המסך • תקוע? הקש 💡 רמז",
+        tipPrefix: "💡 רמז: החלק", dirs: ["למעלה ↑", "ימינה →", "למטה ↓", "שמאלה ←"],
+        oneMove: "מהלך 1 ליציאה", movesLeft: (n) => `${n} מהלכים ליציאה`,
+        pausedTag: "השהיה", pausedTitle: "המשחק מושהה", resume: "▶ המשך",
+        retryStage: (s, c) => `↺ נסה שוב שלב ${s} (-${c} נק׳)`,
+        retryStageNoCost: "↺ נסה שוב שלב", settings: "⚙ הגדרות", newGame: "🎲 משחק חדש",
+        clearTag: "המזבח נפתח", clearTitle: (s) => `שלב ${s} הושלם!`, nextStage: "לשלב הבא ←",
+        speedLbl: (b) => `⚡ מהירות +${b}`,
+        outOfLives: "נגמרו החיים", newRecord: "👑 שיא חדש #1!", gameOver: "סיום משחק",
+        saveGlobal: "👑 שמור בדירוג העולמי", nickPh: "הקלד כינוי…", save: "שמור",
+        continueStage: (s) => `↺ המשך שלב ${s}`, needPts: (c) => `נדרש ${c} נק׳`,
+        shareScore: "📤 שתף ניקוד",
+        loading: "טוען מנוע Blood…",
+        boardTitle: (d) => `טופ 8 • ${d}`, live: "עולמי חי", syncing: "מסנכרן…", localCache: "מטמון מקומי",
+        tipsLabel: "רמזים", tipsFull: "רמזים מלאים (5/5)", buyTip: (c) => `+1 רמז (-${c} נק׳)`,
+        restartStg1: "🎲 התחל מחדש (שלב 1)", backToGame: "חזור למשחק",
+        noScores: (d) => `אין עדיין שיאים ב-${d} — אסוף כוכבים וקריסטלים כדי להיות #1!`,
+        saveBoardTitle: "לשמור בדירוג העולמי?",
+        saveSwitchDesc: (d) => `לשמור את הניקוד שלך בטופ 500 לפני מעבר ל-${d}?`,
+        saveRestartDesc: "הוסף כינוי כדי לפרסם את הניקוד שלך בטופ 500 לפני התחלה מחדש.",
+        saveDailyDesc: "לשמור את הניקוד שלך בטופ 500 לפני התחלת האתגר היומי?",
+        saveAndSwitch: (d) => `שמור ועבור ל-${d}`, saveAndRestart: "שמור והתחל מחדש",
+        skipSwitch: "דלג והחלף", skipRestart: "דלג והתחל מחדש", cancel: "ביטול",
+        tabSettings: "⚙ הגדרות", tabAbout: "ℹ אודות", done: "סיום",
+        secAudio: "מיקסר שמע (שכבות)", volMaster: "🔊 עוצמה ראשית", volMusic: "🎵 מוזיקת רקע",
+        volSfx: "⚡ אפקטי משחק (SFX)", volUi: "🔔 התראות ומזבח (UI)",
+        muteAll: "🔇 השתק הכל", haptics: "📳 רטט (הפטיקה)",
+        secControls: "בקרים ותצוגה", showDpad: "✚ הצג חצים על המסך",
+        showActionBar: "▬ הצג סרגל תחתון", themeLbl: "☀ ערכת נושא",
+        dark: "כהה", light: "בהיר", on: "פעיל", off: "כבוי", secLang: "שפת תצוגה",
+        aboutTagline: "ארקייד רונות, תנופה ודיוק", abVersion: "גרסה", abCreators: "יוצרים",
+        abLang: "שפת ליבה", abEngine: "מנוע פעיל", abAudio: "שמע", abAudioVal: "Web Audio פרוצדורלי (3 שכבות)",
+        abCloud: "לוחות שיאים",
+        aboutCredits: "נוצר על ידי Marcos Laredo ו-Antigravity AI בשפת Blood המהודרת ל-WebAssembly, גרפיקת Canvas 2D פרוצדורלית, מוזיקה ואפקטים בזמן אמת ותמונות בקוד פתוח.",
+        rivalLeader: "👑 אתה במקום #1!", rivalNext: (d, n, r) => `▲ עוד ${d} נק׳ לעקוף את ${n} (#${r})`,
+        rivalDaily: (dt, b) => `📅 יומי ${dt} • שיא: ${b}`,
+        toastDaily: (dt) => `📅 אתגר יומי (${dt})`, toastDiff: (d) => `רמת קושי: ${d}`,
+        toastCopied: "התוצאה הועתקה לשיתוף!", toastPaused: "המשחק מושהה",
+        toastWaitTip: "המתן לעצירה לפני בקשת רמז",
+        toastTipBought: (c) => `+1 רמז נטען (-${c} נק׳)`, toastTipNeed: (c) => `נדרשות ${c} נק׳ לרמז נוסף`,
+        toastRetryOk: (s, c) => `מנסה שוב שלב ${s} (-${c} נק׳)`, toastRetryNeed: (s, c) => `נדרשות ${c} נק׳ לניסיון חוזר בשלב ${s}`,
+        savedCloud: (n, r) => `✓ נשמר עולמית כ-${n} — מקום #${r}!`,
+        savedLocal: (n, r) => `✓ נשמר מקומית כ-${n} — מקום #${r}`,
+        outside500: (c) => `מחוץ לטופ 500 (נדרש > ${c} נק׳)`,
+        signInHint: "התחבר עם Google כדי לפרסם עולמית",
+        fever2: "FEVER ×2", fever3: "SUPER ×3", you: "אתה",
+        splashTip1: "👆 החלק כדי לזנק בין קירות הרונות",
+        splashTip2: "❖ אסוף קריסטלים כדי להאיר את המזבח",
+        splashTip3: "⚠ הימנע מאויבים אדומים וצבור קומבו",
+        splashPlay: "▶ שחק"
       }
     };
 
@@ -1470,6 +1638,7 @@
       const nav = (navigator.language || "en").toLowerCase();
       if (nav.startsWith("pt")) return "pt";
       if (nav.startsWith("es")) return "es";
+      if (nav.startsWith("he") || nav.startsWith("iw")) return "he";
       return "en";
     }
 
@@ -3032,9 +3201,28 @@
     }
     syncDiffButtons(latestState.difficulty);
 
+    let splashOpen = true;
+    const splashScreenEl = document.getElementById("splashScreen");
+    const btnStartSplash = document.getElementById("btnStartSplash");
+
     function isAnyModalOpen() {
-      return scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
     }
+
+    function dismissSplash() {
+      if (!splashOpen || !splashScreenEl) return;
+      ensureAudio();
+      splashOpen = false;
+      updateAudioDucking();
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduceMotion) {
+        splashScreenEl.classList.add("is-hidden");
+        return;
+      }
+      splashScreenEl.classList.add("fade-out");
+      setTimeout(() => { splashScreenEl.classList.add("is-hidden"); }, 920);
+    }
+    if (btnStartSplash) btnStartSplash.addEventListener("click", dismissSplash);
 
     function updateAudioDucking() {
       audioDucked = isAnyModalOpen() || lastStatus === 2;
@@ -3081,7 +3269,13 @@
     function applyLanguageUi() {
       const tr = T();
       document.documentElement.lang = userSettings.lang === "pt" ? "pt-BR" : userSettings.lang;
+      document.documentElement.dir = userSettings.lang === "he" ? "rtl" : "ltr";
       const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setTxt("splashTagline", tr.aboutTagline);
+      setTxt("splashTip1", tr.splashTip1);
+      setTxt("splashTip2", tr.splashTip2);
+      setTxt("splashTip3", tr.splashTip3);
+      setTxt("btnStartSplash", tr.splashPlay);
       setTxt("btnDaily", tr.dailyBtn);
       setTxt("swipeHintText", tr.swipeHint);
       setTxt("pauseTag", tr.pausedTag);
@@ -3408,10 +3602,10 @@
     async function shareCurrentResult() {
       const tr = T();
       const modeName = isDailyMode ? `Daily ${getTodayDateKey()}` : DIFF_NAMES[latestState.difficulty];
-      const text = `❖ Blood Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}\nhttps://marcoslaredo.github.io/blood-dash/`;
+      const text = `❖ Rune Dash (${modeName})\n🏆 ${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage}\nhttps://marcoslaredo.github.io/blood-dash/`;
       try {
         if (navigator.share) {
-          await navigator.share({ title: "Blood Dash", text });
+          await navigator.share({ title: "Rune Dash", text });
           return;
         }
       } catch (_) {}
@@ -3459,7 +3653,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #splashScreen, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -4575,6 +4769,8 @@
       syncDiffButtons(initialDiff);
       applyControlsVisibility();
       loadOverlay.classList.add("is-hidden");
+      const firstSnap = engine.snapshot();
+      if (firstSnap && firstSnap.length > 40) drawFrame(firstSnap);
       requestAnimationFrame(loop);
     }
 
