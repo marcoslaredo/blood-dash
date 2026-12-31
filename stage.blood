@@ -1117,6 +1117,28 @@ priv fn min_stop_for_diff(diff: i32) -> i32 {
     }
 }
 
+priv fn all_spikes_border_reachable(tiles: Vec<i32>, reach: ReachInfo, gw: i32, gh: i32) -> bool {
+    for y in 1..(gh - 1).to_u64() {
+        let yi = y.to_i32()
+        for x in 1..(gw - 1).to_u64() {
+            let xi = x.to_i32()
+            if tiles[cell_idx(gw, xi, yi)] == TILE_SPIKE {
+                let adj = for d in 0..4 {
+                    let nx = xi + dir_dx(d.to_i32())
+                    let ny = yi + dir_dy(d.to_i32())
+                    if in_bounds(gw, gh, nx, ny) && reach.touch_dist[cell_idx(gw, nx, ny)] >= 0 {
+                        break true
+                    }
+                } else {
+                    false
+                }
+                if !adj { return false }
+            }
+        }
+    }
+    true
+}
+
 priv fn place_spikes(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, stage_num: i32, difficulty: i32, mut rng: Rng) {
     let target_spikes: i32 = match difficulty {
         0 => 0
@@ -1125,20 +1147,21 @@ priv fn place_spikes(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, st
         _ => if stage_num <= 1 { 5 } else if stage_num <= 3 { 6 } else { 8 }
     }
     if target_spikes <= 0 { return }
+    let init_reach = solve_reachability(tiles, gw, gh, sx, sy)
     let min_t = min_touch_for_diff(difficulty)
     let min_s = min_stop_for_diff(difficulty)
     let placed: i32 = 0
-    for _ in 0..64 {
+    for _ in 0..72 {
         if placed >= target_spikes { break }
         let x = rng.next_range_i32(1, gw - 1)
         let y = rng.next_range_i32(1, gh - 1)
         if manhattan(x, y, sx, sy) <= 2 { continue }
         let idx = cell_idx(gw, x, y)
-        if tiles[idx] != TILE_EMPTY { continue }
+        if tiles[idx] != TILE_EMPTY || init_reach.touch_dist[idx] < 1 { continue }
 
         tiles[idx] = TILE_SPIKE
         let reach = solve_reachability(tiles, gw, gh, sx, sy)
-        if reach.start_safe_dirs >= 2 && reach.touch_count >= min_t && reach.stop_count >= min_s && has_full_arena_coverage(tiles, reach, gw, gh, difficulty) && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
+        if reach.start_safe_dirs >= 2 && reach.touch_count >= min_t && reach.stop_count >= min_s && has_full_arena_coverage(tiles, reach, gw, gh, difficulty) && all_spikes_border_reachable(tiles, reach, gw, gh) && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
             placed += 1
         } else {
             tiles[idx] = TILE_EMPTY
@@ -1185,7 +1208,7 @@ priv fn place_warps(mut tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32, sta
         tiles[a] = TILE_WARP_A
         tiles[b] = TILE_WARP_B
         let check = solve_reachability(tiles, gw, gh, sx, sy)
-        if check.start_safe_dirs >= 2 && check.touch_count >= min_t && check.stop_count >= min_s && has_full_arena_coverage(tiles, check, gw, gh, difficulty) && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
+        if check.start_safe_dirs >= 2 && check.touch_count >= min_t && check.stop_count >= min_s && has_full_arena_coverage(tiles, check, gw, gh, difficulty) && all_spikes_border_reachable(tiles, check, gw, gh) && !has_dead_end_trap(tiles, gw, gh, sx, sy) {
             return (a.to_i32(), b.to_i32())
         }
         tiles[a] = TILE_EMPTY

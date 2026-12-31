@@ -1909,9 +1909,9 @@
           const r0 = solveReach(tiles, gw, gh, sx, sy);
           if (r0.startSafe < 2 || r0.touchCount < minTouch + 4 || r0.stopCount < minStop + 1 || hasTrap(tiles, gw, gh, sx, sy)) continue;
           const spTgt = dLvl === 0 ? 0 : (dLvl === 1 ? (sNum <= 2 ? 1 : (sNum <= 5 ? 2 : 3)) : (dLvl === 2 ? (sNum <= 2 ? 3 : (sNum <= 5 ? 4 : 5)) : (sNum <= 1 ? 5 : (sNum <= 3 ? 6 : 8))));
-          for (let k = 0, pl = 0; k < 64 && pl < spTgt; k++) {
+          for (let k = 0, pl = 0; k < 72 && pl < spTgt; k++) {
             const x = rng.range(1, gw - 1), y = rng.range(1, gh - 1), i = idx(x, y);
-            if (manh(x, y, sx, sy) <= 2 || tiles[i] !== 0) continue;
+            if (manh(x, y, sx, sy) <= 2 || tiles[i] !== 0 || r0.touchD[i] < 1) continue;
             tiles[i] = 2;
             const rc = solveReach(tiles, gw, gh, sx, sy);
             if (rc.startSafe >= 2 && rc.touchCount >= minTouch && rc.stopCount >= minStop && !hasTrap(tiles, gw, gh, sx, sy)) pl++; else tiles[i] = 0;
@@ -2669,7 +2669,7 @@
 
         const cb = document.getElementById("coresBadge");
         cb.classList.toggle("open", portalOpen);
-        cb.textContent = portalOpen ? "PORTAL OPEN!" : `⬡ ${coresCol}/${coresTot}`;
+        cb.textContent = portalOpen ? "ALTAR OPEN!" : `❖ ${coresCol}/${coresTot}`;
 
         document.getElementById("movesPar").textContent = `${moves} / PAR ${parMoves}`;
         const comboEl = document.getElementById("comboBadge");
@@ -2775,27 +2775,33 @@
             roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
             ctx.fillStyle = pal.wallInner; ctx.fill();
           } else if (tile === 2) {
-            // STATIC SPIKE TRAP: Dark steel octagonal floor plate + sharp crimson X-blades (distinct from stars & moving enemies!)
-            const r = cellW * 0.36;
+            // STATIC SPIKE TRAP: Dark iron floor grate with 4 sharp metallic-crimson floor spikes (clearly a floor trap!)
+            const r = cellW * 0.38;
             ctx.save(); ctx.translate(cx, cy);
-            roundRectPath(ctx, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76, cellW * 0.12);
-            ctx.fillStyle = isLight ? "rgba(39, 39, 42, 0.16)" : "rgba(15, 15, 20, 0.78)";
+            roundRectPath(ctx, -r, -r, r * 2, r * 2, cellW * 0.14);
+            ctx.fillStyle = isLight ? "rgba(39, 39, 42, 0.16)" : "rgba(24, 24, 27, 0.85)";
             ctx.fill();
-            ctx.strokeStyle = "#dc2626";
-            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.strokeStyle = isLight ? "rgba(185, 28, 28, 0.72)" : "rgba(239, 68, 68, 0.72)";
+            ctx.lineWidth = Math.max(1.3, cellW * 0.042);
             ctx.stroke();
-            // Diagonal X-blades
-            ctx.strokeStyle = "#ef4444";
-            ctx.lineWidth = Math.max(2.2, cellW * 0.095);
-            ctx.lineCap = "round";
-            const d = r * 0.62;
-            ctx.beginPath();
-            ctx.moveTo(-d, -d); ctx.lineTo(d, d);
-            ctx.moveTo(d, -d); ctx.lineTo(-d, d);
-            ctx.stroke();
-            // Center iron bolt
-            ctx.fillStyle = isLight ? "#18181b" : "#fca5a5";
-            ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+            for (const [ox, oy] of [[-0.42, -0.36], [0.42, -0.36], [-0.42, 0.44], [0.42, 0.44]]) {
+              const bx = ox * r, by = oy * r;
+              ctx.fillStyle = "#ef4444";
+              ctx.beginPath();
+              ctx.moveTo(bx, by - r * 0.42);
+              ctx.lineTo(bx + r * 0.27, by + r * 0.22);
+              ctx.lineTo(bx - r * 0.27, by + r * 0.22);
+              ctx.closePath();
+              ctx.fill();
+              // Metallic highlight edge on each spike
+              ctx.fillStyle = isLight ? "#fee2e2" : "#fca5a5";
+              ctx.beginPath();
+              ctx.moveTo(bx, by - r * 0.42);
+              ctx.lineTo(bx + r * 0.08, by + r * 0.22);
+              ctx.lineTo(bx - r * 0.06, by + r * 0.22);
+              ctx.closePath();
+              ctx.fill();
+            }
             ctx.restore();
           } else if (tile === 4) {
             const r = cellW * 0.36;
@@ -2825,17 +2831,103 @@
             ctx.fillStyle = pal.warp + "3a"; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (tile === 3) {
-            ctx.save(); ctx.translate(cx, cy); const r = cellW * 0.40;
+            // ARCANE STONE ALTAR EXIT: Top-down circular carved stone pedestal with inscribed pentagram & 5 rim braziers!
+            ctx.save(); ctx.translate(cx, cy);
+            const r = cellW * 0.46;
+            const litBraziers = portalOpen ? 5 : Math.floor((coresCol / Math.max(1, coresTot)) * 5);
+
+            // Radiant summoning aura when altar is fully awakened
             if (portalOpen) {
-              const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.35);
-              g.addColorStop(0, "#fff"); g.addColorStop(0.38, pal.portal); g.addColorStop(1, "rgba(0,0,0,0)");
-              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2); ctx.fill();
-              ctx.rotate(tSec * 3.5); ctx.strokeStyle = isLight ? pal.portal : "#fff"; ctx.lineWidth = Math.max(2, cellW * 0.06);
-              ctx.setLineDash([r * 0.65, r * 0.35]); ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-            } else {
-              ctx.strokeStyle = isLight ? "rgba(24,24,27,0.32)" : "rgba(255,255,255,0.28)"; ctx.lineWidth = Math.max(1.8, cellW * 0.055);
-              ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillStyle = isLight ? "rgba(24,24,27,0.12)" : "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2); ctx.fill();
+              const auraR = r * (1.38 + 0.12 * Math.sin(tSec * 4.5));
+              const ag = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, auraR);
+              ag.addColorStop(0, "rgba(253, 224, 71, 0.42)");
+              ag.addColorStop(0.55, "rgba(16, 185, 129, 0.36)");
+              ag.addColorStop(1, "rgba(0, 0, 0, 0)");
+              ctx.fillStyle = ag;
+              ctx.beginPath(); ctx.arc(0, 0, auraR, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Outer carved stone dais (stepped circular floor monument)
+            ctx.fillStyle = isLight ? "#9a9488" : "#44403c";
+            ctx.strokeStyle = isLight ? "#57534e" : "#78716c";
+            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Carved stone slab radial joints
+            ctx.strokeStyle = isLight ? "rgba(41,37,36,0.28)" : "rgba(12,10,9,0.55)";
+            ctx.lineWidth = Math.max(0.8, cellW * 0.022);
+            for (let k = 0; k < 5; k++) {
+              const a = -Math.PI / 2 + (k * Math.PI * 2) / 5 + Math.PI / 5;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68);
+              ctx.lineTo(Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98);
+              ctx.stroke();
+            }
+
+            // Raised inner carved altar slab
+            ctx.fillStyle = isLight ? "#b5afa2" : "#2e2a27";
+            ctx.strokeStyle = portalOpen ? "#fbbf24" : (isLight ? "#78716c" : "#57534e");
+            ctx.lineWidth = Math.max(1.2, cellW * 0.038);
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Inscribed Arcane Pentagram Seal inside the stone slab
+            const pr = r * 0.56;
+            ctx.save();
+            if (portalOpen) {
+              ctx.shadowColor = "#fbbf24";
+              ctx.shadowBlur = cellW * 0.22;
+            }
+            ctx.strokeStyle = portalOpen
+              ? "#fef08a"
+              : (isLight ? "rgba(41, 37, 36, 0.42)" : "rgba(214, 211, 209, 0.30)");
+            ctx.lineWidth = Math.max(1.1, cellW * (portalOpen ? 0.045 : 0.03));
+            ctx.beginPath();
+            for (let k = 0; k < 5; k++) {
+              const a1 = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+              const a2 = -Math.PI / 2 + (((k + 2) % 5) * Math.PI * 2) / 5;
+              ctx.moveTo(Math.cos(a1) * pr, Math.sin(a1) * pr);
+              ctx.lineTo(Math.cos(a2) * pr, Math.sin(a2) * pr);
+            }
+            ctx.stroke();
+
+            // Center arcane stone gem / sanctuary core
+            if (portalOpen) {
+              ctx.fillStyle = "#34d399";
+              ctx.beginPath(); ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath(); ctx.arc(0, 0, r * 0.09, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+
+            // 5 Miniature Stone Brazier Pedestals around the altar rim (light up progressively!)
+            for (let k = 0; k < 5; k++) {
+              const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+              const bx = Math.cos(a) * r * 0.84;
+              const by = Math.sin(a) * r * 0.84;
+              const br = r * 0.16;
+              // Dark stone brazier bowl
+              ctx.fillStyle = isLight ? "#44403c" : "#1c1917";
+              ctx.strokeStyle = isLight ? "#78716c" : "#78716c";
+              ctx.lineWidth = Math.max(0.8, cellW * 0.022);
+              ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+              if (k < litBraziers) {
+                const flick = 0.88 + 0.18 * Math.sin(tSec * 14 + k * 1.7);
+                // Warm flickering flame glow
+                const fg = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br * 2.2 * flick);
+                fg.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+                fg.addColorStop(0.45, "rgba(249, 115, 22, 0.72)");
+                fg.addColorStop(1, "rgba(249, 115, 22, 0)");
+                ctx.fillStyle = fg;
+                ctx.beginPath(); ctx.arc(bx, by, br * 2.2 * flick, 0, Math.PI * 2); ctx.fill();
+                // Bright flame dot
+                ctx.fillStyle = "#fef08a";
+                ctx.beginPath(); ctx.arc(bx, by, br * 0.56 * flick, 0, Math.PI * 2); ctx.fill();
+              } else {
+                // Dormant unlit ash center
+                ctx.fillStyle = isLight ? "#78716c" : "#44403c";
+                ctx.beginPath(); ctx.arc(bx, by, br * 0.42, 0, Math.PI * 2); ctx.fill();
+              }
             }
             ctx.restore();
           }
@@ -2883,7 +2975,7 @@
         ctx.restore();
       }
 
-      // FRIENDLY COLLECTIBLES: Gold 5-point Star ★ | Emerald Hex Power Cell ⬡ | Sky-Blue Shield Crest
+      // FRIENDLY COLLECTIBLES: Gold 5-point Star ★ | Floating Cyan Crystal Shard ❖ | Sky-Blue Shield Crest
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
           const i = y * gw + x, item = snap[itemsBase + i];
@@ -2907,33 +2999,37 @@
             ctx.beginPath(); ctx.arc(0, 0, ro * 0.22, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (item === 2) {
-            // ENERGY CORE: Electric Emerald-Teal Rotating Hexagonal Power Cell (zero visual overlap with red/orange enemies!)
-            const r = cellW * 0.30, pulse = 1 + Math.sin(tSec * 5.5 + i) * 0.08;
-            const coreCol = isLight ? "#059669" : "#34d399";
-            const coreRim = isLight ? "#047857" : "#a7f3d0";
+            // ENERGY CORE: Tall Floating Faceted Turquoise-Cyan Crystal Shard (completely distinct from the circular Stone Altar!)
+            const r = cellW * 0.34, pulse = 1 + Math.sin(tSec * 5.2 + i) * 0.07;
             ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-            const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.65);
-            cg.addColorStop(0, isLight ? "rgba(16,185,129,0.45)" : "rgba(52,211,153,0.62)");
+            const cg = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.45);
+            cg.addColorStop(0, isLight ? "rgba(6,182,212,0.42)" : "rgba(34,211,238,0.62)");
             cg.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
-            // Outer rotating dashed energy ring
-            ctx.save(); ctx.rotate(-tSec * 2.2);
-            ctx.strokeStyle = coreRim; ctx.lineWidth = Math.max(1.5, cellW * 0.048);
-            ctx.setLineDash([r * 0.55, r * 0.4]);
-            ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, Math.PI * 2); ctx.stroke();
-            ctx.setLineDash([]); ctx.restore();
-            // Solid glowing hexagon cell
-            ctx.fillStyle = coreCol;
-            ctx.strokeStyle = coreRim;
-            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+            // Tall crystal shard silhouette (6-sided elongated gem)
+            const w = r * 0.56, h = r * 1.02, shoulder = r * 0.36;
+            // Left lit facet
+            ctx.fillStyle = isLight ? "#06b6d4" : "#67e8f9";
             ctx.beginPath();
-            for (let k = 0; k < 6; k++) {
-              const a = (k * Math.PI) / 3 - Math.PI / 6;
-              k === 0 ? ctx.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82) : ctx.lineTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82);
-            }
-            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.moveTo(0, -h); ctx.lineTo(-w, -shoulder); ctx.lineTo(-w * 0.78, shoulder); ctx.lineTo(0, h);
+            ctx.closePath(); ctx.fill();
+            // Right deeper facet
+            ctx.fillStyle = isLight ? "#0e7490" : "#06b6d4";
+            ctx.beginPath();
+            ctx.moveTo(0, -h); ctx.lineTo(w, -shoulder); ctx.lineTo(w * 0.78, shoulder); ctx.lineTo(0, h);
+            ctx.closePath(); ctx.fill();
+            // Crisp crystal outline
+            ctx.strokeStyle = isLight ? "#155e75" : "#cffafe";
+            ctx.lineWidth = Math.max(1.2, cellW * 0.038);
+            ctx.beginPath();
+            ctx.moveTo(0, -h); ctx.lineTo(w, -shoulder); ctx.lineTo(w * 0.78, shoulder); ctx.lineTo(0, h);
+            ctx.lineTo(-w * 0.78, shoulder); ctx.lineTo(-w, -shoulder); ctx.closePath();
+            ctx.stroke();
+            // Bright inner vertical crystal gleam
             ctx.fillStyle = "#ffffff";
-            ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(0, -h * 0.55); ctx.lineTo(w * 0.24, -shoulder * 0.25); ctx.lineTo(0, h * 0.45); ctx.lineTo(-w * 0.24, -shoulder * 0.25);
+            ctx.closePath(); ctx.fill();
             ctx.restore();
           } else if (item === 3) {
             // SHIELD: Classic Curved Sky-Blue Heraldic Shield Crest

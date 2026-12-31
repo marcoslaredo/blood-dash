@@ -37,10 +37,28 @@ priv fn assert_stage_valid(st: StageData) {
     }
     assert portal_count == 1
 
-    // 4. Full-arena coverage (>=78% open floor reachable + all 4 quadrants populated) & zero dead-end traps
+    // 4. Full-arena coverage & zero dead-end traps & zero spikes inside isolated pockets
     let reach = solve_reachability(st.tiles, gw, gh, st.start_x, st.start_y)
     assert has_full_arena_coverage(st.tiles, reach, gw, gh, st.difficulty)
     assert !has_dead_end_trap(st.tiles, gw, gh, st.start_x, st.start_y)
+    for y in 1..(gh - 1).to_u64() {
+        let yi = y.to_i32()
+        for x in 1..(gw - 1).to_u64() {
+            let xi = x.to_i32()
+            if st.tiles[cell_idx(gw, xi, yi)] == TILE_SPIKE {
+                let near_reach = for d in 0..4 {
+                    let nx = xi + dir_dx(d.to_i32())
+                    let ny = yi + dir_dy(d.to_i32())
+                    if in_bounds(gw, gh, nx, ny) && reach.touch_dist[cell_idx(gw, nx, ny)] >= 0 {
+                        break true
+                    }
+                } else {
+                    false
+                }
+                assert near_reach
+            }
+        }
+    }
 
     // 5. Exact state-space BFS proves a readable, softlock-free tour exists
     let par = solve_full_stage_par(st.tiles, st.items, gw, gh, st.start_x, st.start_y, st.portal_x, st.portal_y)
