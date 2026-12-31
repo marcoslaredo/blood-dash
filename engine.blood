@@ -17,6 +17,10 @@ pub const SFX_WARP: i32 = 256
 pub const SFX_GAME_OVER: i32 = 512
 pub const SFX_TIP: i32 = 1024
 pub const SFX_BUY: i32 = 2048
+pub const SFX_WALL_CRACK: i32 = 4096
+pub const SFX_WALL_BREAK: i32 = 8192
+pub const SFX_REVERSE: i32 = 16384
+pub const SFX_RISK_CORE: i32 = 32768
 
 pub const COLOR_PLAYER: i32 = 0
 pub const COLOR_GEM: i32 = 1
@@ -32,6 +36,7 @@ pub const MAX_TIPS: i32 = 5
 pub const TIP_COST_MIN: i32 = 250
 pub const RETRY_COST_MIN: i32 = 250
 pub const REVIVE_COST_MIN: i32 = 400
+pub const REVERSE_COST_MIN: i32 = 50
 pub const INPUT_BUFFER_MS: i32 = 140
 pub const DEATH_SCENE_MS: i32 = 650
 
@@ -101,6 +106,12 @@ pub struct Game {
     pub dying_fatal: bool
     pub killer_x_milli: i32
     pub killer_y_milli: i32
+    pub last_wall_idx: i32
+    pub wall_consec_hits: i32
+    pub reverse_left: i32
+    pub wall_break_power: i32
+    pub skin_id: i32
+    pub trail_id: i32
     pub warp_cooldown_ms: i32
     pub time_ms: i32
     pub clear_timer_ms: i32
@@ -156,6 +167,12 @@ pub fn Game.new(seed: u64) -> Game {
         dying_fatal: false
         killer_x_milli: sx * 1000
         killer_y_milli: sy * 1000
+        last_wall_idx: -1
+        wall_consec_hits: 0
+        reverse_left: 1
+        wall_break_power: 1
+        skin_id: 0
+        trail_id: 0
         warp_cooldown_ms: 0
         time_ms: 0
         clear_timer_ms: 0
@@ -203,6 +220,12 @@ pub fn Game.current_retry_cost(g: Game) -> i32 {
     }
 }
 
+/// Small proportional cost for mid-dash Reverse ("Regret") button: `max(50, 5% of score)`.
+pub fn Game.current_reverse_cost(g: Game) -> i32 {
+    let pct = ((g.score * 5) / 1000) * 10
+    if pct > REVERSE_COST_MIN { pct } else { REVERSE_COST_MIN }
+}
+
 /// Speed clear bonus based on stage elapsed `time_ms` vs `target_ms = 5500 + par_moves * 1500`.
 pub fn Game.calc_speed_bonus(g: Game) -> i32 {
     let target_ms = 5500 + g.stage.par_moves * 1500
@@ -247,6 +270,9 @@ priv fn Game.load_stage(mut g: Game, stage_num: i32) {
     g.dying_fatal = false
     g.killer_x_milli = sx * 1000
     g.killer_y_milli = sy * 1000
+    g.last_wall_idx = -1
+    g.wall_consec_hits = 0
+    g.reverse_left = 1
     g.warp_cooldown_ms = 0
     g.time_ms = 0
     g.clear_timer_ms = 0
@@ -380,11 +406,12 @@ priv fn Game.spawn_burst(mut g: Game, x_milli: i32, y_milli: i32, count: i32, co
 }
 
 priv fn Game.pulse_period_ms(g: Game) -> i32 {
-    match g.difficulty {
+    let base = match g.difficulty {
         2 => 2600
         3 => 2100
         _ => PULSE_PERIOD_MS
     }
+    if is_boss_stage(g.stage_num) { (base * 88) / 100 } else { base }
 }
 
 priv fn Game.pulse_phase(g: Game) -> i32 {
@@ -450,6 +477,71 @@ priv fn Game.add_score(mut g: Game, pts: i32) -> i32 {
     delta
 }
 
+/// Applies consecutive-hit damage to a breakable wall block at `(wx, wy)`.
+/// 1st hit: normal impact. 2nd/3rd hit: cracks. 4th (common) or 6th (reinforced): breaks open.
+priv fn Game.hit_wall(mut g: Game, wx: i32, wy: i32) {
+    let gw = g.stage.width
+    let gh = g.stage.height
+    if !in_bounds(gw, gh, wx, wy) {
+        g.last_wall_idx = -1
+        g.wall_consec_hits = 0
+        return
+    }
+    let idx = cell_idx(gw, wx, wy)
+    let t = g.stage.tiles[idx]
+    if !is_breakable_wall(t) {
+        g.last_wall_idx = -1
+        g.wall_consec_hits = 0
+        return
+    }
+    let idx_i = idx.to_i32()
+    if idx_i == g.last_wall_idx {
+        g.wall_consec_hits += g.wall_break_power
+    } else {
+        g.last_wall_idx = idx_i
+        g.wall_consec_hits = 1
+    }
+    let is_reinf = t == TILE_WALL_REINF || t == TILE_WALL_REINF_CRACK
+    let break_at = if is_reinf { 6 } else { 4 }
+    let crack_at = if is_reinf { 3 } else { 2 }
+    if g.wall_consec_hits >= break_at {
+        g.stage.tiles[idx] = TILE_EMPTY
+        g.last_wall_idx = -1
+        g.wall_consec_hits = 0
+        g.hit_stop_ms = 36
+        g.shake_ms = if g.shake_ms < 230 { 230 } else { g.shake_ms }
+        g.sfx_flags = g.sfx_flags | SFX_WALL_BREAK
+        g.spawn_burst(wx * 1000, wy * 1000, 16, COLOR_PLAYER)
+        g.spawn_burst(wx * 1000, wy * 1000, 8, COLOR_GEM)
+    } else if g.wall_consec_hits >= crack_at {
+        g.stage.tiles[idx] = if is_reinf { TILE_WALL_REINF_CRACK } else { TILE_WALL_CRACK1 }
+        g.shake_ms = if g.shake_ms < 135 { 135 } else { g.shake_ms }
+        g.sfx_flags = g.sfx_flags | SFX_WALL_CRACK
+        g.spawn_burst(wx * 1000, wy * 1000, 8, COLOR_GEM)
+    }
+}
+
+/// Reverses the player's current dash mid-flight (once per stage, small proportional score cost).
+pub fn Game.reverse_dash(mut g: Game) -> bool {
+    if g.status != STATUS_PLAYING || !g.is_moving || g.reverse_left <= 0 { return false }
+    let cost = g.current_reverse_cost()
+    if g.score < cost { return false }
+    g.score -= cost
+    g.reverse_left = 0
+    g.move_dir = (g.move_dir + 2) % 4
+    g.queued_dir = -1
+    g.queued_ttl_ms = 0
+    g.last_wall_idx = -1
+    g.wall_consec_hits = 0
+    g.squash_ms = 120
+    g.squash_dir = g.move_dir + 4
+    g.hit_stop_ms = 28
+    g.shake_ms = if g.shake_ms < 130 { 130 } else { g.shake_ms }
+    g.sfx_flags = g.sfx_flags | SFX_REVERSE
+    g.spawn_burst(g.player_x_milli, g.player_y_milli, 14, COLOR_SHIELD)
+    true
+}
+
 priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     if dir < 0 || dir > 3 { return false }
     let gw = g.stage.width
@@ -457,10 +549,11 @@ priv fn Game.try_start_move(mut g: Game, dir: i32) -> bool {
     let nx = g.cell_x + dir_dx(dir)
     let ny = g.cell_y + dir_dy(dir)
     if !in_bounds(gw, gh, nx, ny) { return false }
-    if g.stage.tiles[cell_idx(gw, nx, ny)] == TILE_WALL {
+    if is_wall_tile(g.stage.tiles[cell_idx(gw, nx, ny)]) {
         g.squash_ms = 110
         g.squash_dir = dir
         g.sfx_flags = g.sfx_flags | SFX_WALL
+        g.hit_wall(nx, ny)
         return false
     }
     g.move_dir = dir
@@ -575,7 +668,8 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         g.combo_timer_ms = COMBO_WINDOW_MS
         g.sfx_flags = g.sfx_flags | SFX_GEM
         g.spawn_burst(cx * 1000, cy * 1000, 6, COLOR_GEM)
-    } else if item == ITEM_CORE {
+    } else if item == ITEM_CORE || item == ITEM_RISK_CORE {
+        let is_risk = item == ITEM_RISK_CORE
         g.stage.items[idx] = ITEM_NONE
         g.cores_collected += 1
         let base_core: i32 = match g.difficulty {
@@ -593,13 +687,17 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         } else {
             core_pts
         }
-        let _ = g.add_score_direct(boosted_core)
-        if g.combo < MAX_COMBO { g.combo += 1 }
-        g.combo_timer_ms = COMBO_WINDOW_MS
-        g.hit_stop_ms = 32
-        g.shake_ms = if g.shake_ms < 105 { 105 } else { g.shake_ms }
-        g.sfx_flags = g.sfx_flags | SFX_CORE
-        g.spawn_burst(cx * 1000, cy * 1000, 14, COLOR_CORE)
+        let final_core = if is_risk { (boosted_core * 18) / 10 } else { boosted_core }
+        let _ = g.add_score_direct(final_core)
+        let combo_gain = if is_risk { 2 } else { 1 }
+        g.combo = if g.combo + combo_gain > MAX_COMBO { MAX_COMBO } else { g.combo + combo_gain }
+        g.combo_timer_ms = if is_risk { COMBO_WINDOW_MS + 600 } else { COMBO_WINDOW_MS }
+        g.hit_stop_ms = if is_risk { 38 } else { 32 }
+        let sh = if is_risk { 135 } else { 105 }
+        g.shake_ms = if g.shake_ms < sh { sh } else { g.shake_ms }
+        g.sfx_flags = g.sfx_flags | (if is_risk { SFX_RISK_CORE } else { SFX_CORE })
+        g.spawn_burst(cx * 1000, cy * 1000, if is_risk { 16 } else { 14 }, COLOR_CORE)
+        if is_risk { g.spawn_burst(cx * 1000, cy * 1000, 8, COLOR_HAZARD) }
         if g.cores_collected >= g.stage.cores_total && !g.portal_open {
             g.portal_open = true
             g.sfx_flags = g.sfx_flags | SFX_PORTAL_OPEN
@@ -641,8 +739,9 @@ priv fn Game.enter_cell(mut g: Game, cx: i32, cy: i32) -> bool {
         } else {
             0
         }
+        let boss_bonus = if is_boss_stage(g.stage_num) { 250 * (g.stage_num / 5) } else { 0 }
         let raw_speed = g.calc_speed_bonus()
-        let _ = g.add_score(65 + g.stage_num * 12 + eff_bonus)
+        let _ = g.add_score(65 + g.stage_num * 12 + eff_bonus + boss_bonus)
         g.last_speed_bonus = if raw_speed > 0 { g.add_score(raw_speed) } else { 0 }
         g.last_clear_ms = g.time_ms
         g.status = STATUS_STAGE_CLEAR
@@ -690,7 +789,7 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
         let nx = g.cell_x + dx
         let ny = g.cell_y + dy
 
-        let can_step = in_bounds(gw, gh, nx, ny) && g.stage.tiles[cell_idx(gw, nx, ny)] != TILE_WALL
+        let can_step = in_bounds(gw, gh, nx, ny) && !is_wall_tile(g.stage.tiles[cell_idx(gw, nx, ny)])
         let target_x = if can_step { nx * 1000 } else { g.cell_x * 1000 }
         let target_y = if can_step { ny * 1000 } else { g.cell_y * 1000 }
 
@@ -709,6 +808,7 @@ priv fn Game.step_movement(mut g: Game, dt_ms: i32) {
                 6,
                 COLOR_PLAYER
             )
+            g.hit_wall(nx, ny)
             if g.queued_dir >= 0 {
                 let q = g.queued_dir
                 g.queued_dir = -1
@@ -1018,15 +1118,15 @@ pub fn Game.step(mut g: Game, raw_dt_ms: i32) {
     g.step_fx(dt)
 }
 
-/// Packs the complete game render snapshot (v6: dynamic grid, proportional costs, speed bonus, death scene spotlight).
+/// Packs the complete game render snapshot (v7: breakable walls, risk crystals, boss flag, reverse dash).
 pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     let gw = g.stage.width
     let gh = g.stage.height
     let cells = (gw * gh).to_u64()
-    let min_cap: u64 = 46 + cells + cells + 16
+    let min_cap: u64 = 49 + cells + cells + 16
     if out.len() < min_cap { return 0 }
 
-    out[0] = 6
+    out[0] = 7
     out[1] = gw
     out[2] = gh
     out[3] = g.status
@@ -1072,9 +1172,12 @@ pub fn Game.write_snapshot(mut g: Game, mut out: [i32]) -> i32 {
     out[43] = g.dying_ms
     out[44] = g.killer_x_milli
     out[45] = g.killer_y_milli
+    out[46] = g.reverse_left
+    out[47] = g.current_reverse_cost()
+    out[48] = if is_boss_stage(g.stage_num) { 1 } else { 0 }
     g.sfx_flags = 0
 
-    let pos: u64 = 46
+    let pos: u64 = 49
     for i in 0..cells {
         out[pos] = g.stage.tiles[i]
         pos += 1

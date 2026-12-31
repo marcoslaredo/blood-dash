@@ -80,7 +80,7 @@ priv fn assert_stage_valid(st: StageData) {
                 for x in lo.to_u64()..=hi.to_u64() {
                     let idx = cell_idx(gw, x.to_i32(), s.fixed)
                     assert !fp.stops[idx]
-                    assert st.items[idx] != ITEM_CORE
+                    assert !is_core_item(st.items[idx])
                 }
             } else {
                 assert !fp.vert_cols[s.fixed.to_u64()]
@@ -90,7 +90,7 @@ priv fn assert_stage_valid(st: StageData) {
                 for y in lo.to_u64()..=hi.to_u64() {
                     let idx = cell_idx(gw, s.fixed, y.to_i32())
                     assert !fp.stops[idx]
-                    assert st.items[idx] != ITEM_CORE
+                    assert !is_core_item(st.items[idx])
                 }
             }
         } else if s.kind == ENEMY_ORBITER {
@@ -105,7 +105,7 @@ priv fn assert_stage_valid(st: StageData) {
     let gem_count: i32 = 0
     let scc = solve_portal_free_scc(st.tiles, gw, gh, st.start_x, st.start_y, st.portal_x, st.portal_y)
     for i in 0..cells {
-        if st.items[i] == ITEM_CORE {
+        if is_core_item(st.items[i]) {
             core_count += 1
             assert scc.touch[i]
         } else if st.items[i] == ITEM_GEM {
@@ -179,7 +179,7 @@ priv fn find_next_star_move(
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE || ni == portal_i {
                     forbidden = true
                     break
@@ -463,13 +463,13 @@ test "tip engine consumes a tip and refills with proportional cost" {
     assert g.score == 400 - cost
 }
 
-test "wasm exports expose dynamic grids, proportional costs, speed bonus, and snapshot v6" {
+test "wasm exports expose dynamic grids, proportional costs, speed bonus, and snapshot v7" {
     let h = game_new(2026)
     assert h != 0
     let buf: Vec<i32> = Vec.filled(2048, 0)
     let written = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
-    assert written >= 46 + 165 * 2
-    assert buf[0] == 6
+    assert written >= 49 + 165 * 2
+    assert buf[0] == 7
     assert buf[1] == 11
     assert buf[2] == 15
     assert buf[8] == 5
@@ -479,9 +479,12 @@ test "wasm exports expose dynamic grids, proportional costs, speed bonus, and sn
     assert buf[35] == RETRY_COST_MIN
     assert buf[40] == DIFF_EASY
     assert buf[43] == 0
+    assert buf[46] == 1
+    assert buf[47] == REVERSE_COST_MIN
+    assert buf[48] == 0
     assert game_set_difficulty(h, DIFF_HELL, 9999) == 1
     let w_hell = game_snapshot(h, mut buf.items.slice_mut(0, 2048))
-    assert w_hell >= 46 + 315 * 2
+    assert w_hell >= 49 + 315 * 2
     assert buf[1] == 15
     assert buf[2] == 21
     assert buf[40] == DIFF_HELL
@@ -528,4 +531,38 @@ test "input buffer expires after TTL and death scene transitions cleanly" {
     }
     assert g.status == STATUS_GAME_OVER
     assert g.dying_ms == 0
+}
+
+test "breakable walls crack and break on consecutive hits, reverse dash works once, and boss triggers every 5 stages" {
+    assert !is_boss_stage(4)
+    assert is_boss_stage(5)
+    assert is_boss_stage(10)
+
+    let g = Game.new(555)
+    let gw = g.stage.width
+    let tx = g.cell_x + 1
+    let ty = g.cell_y
+    if tx < gw - 1 {
+        let wi = cell_idx(gw, tx, ty)
+        g.stage.tiles[wi] = TILE_WALL_BREAK
+        g.swipe(DIR_RIGHT)
+        assert g.stage.tiles[wi] == TILE_WALL_BREAK
+        g.swipe(DIR_RIGHT)
+        assert g.stage.tiles[wi] == TILE_WALL_CRACK1
+        g.swipe(DIR_RIGHT)
+        assert g.stage.tiles[wi] == TILE_WALL_CRACK1
+        g.swipe(DIR_RIGHT)
+        assert g.stage.tiles[wi] == TILE_EMPTY
+    }
+
+    // Reverse dash reverses direction once per stage and deducts cost
+    g.score = 200
+    g.is_moving = true
+    g.move_dir = DIR_RIGHT
+    assert g.reverse_left == 1
+    assert g.reverse_dash()
+    assert g.move_dir == DIR_LEFT
+    assert g.reverse_left == 0
+    assert g.score == 200 - REVERSE_COST_MIN
+    assert !g.reverse_dash()
 }

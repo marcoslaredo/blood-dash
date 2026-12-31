@@ -7,11 +7,32 @@ pub const TILE_PORTAL: i32 = 3
 pub const TILE_PULSE_SPIKE: i32 = 4
 pub const TILE_WARP_A: i32 = 5
 pub const TILE_WARP_B: i32 = 6
+pub const TILE_WALL_BREAK: i32 = 7
+pub const TILE_WALL_CRACK1: i32 = 8
+pub const TILE_WALL_REINF: i32 = 9
+pub const TILE_WALL_REINF_CRACK: i32 = 10
 
 pub const ITEM_NONE: i32 = 0
 pub const ITEM_GEM: i32 = 1
 pub const ITEM_CORE: i32 = 2
 pub const ITEM_SHIELD: i32 = 3
+pub const ITEM_RISK_CORE: i32 = 4
+
+pub fn is_wall_tile(t: i32) -> bool {
+    t == TILE_WALL || (t >= TILE_WALL_BREAK && t <= TILE_WALL_REINF_CRACK)
+}
+
+pub fn is_breakable_wall(t: i32) -> bool {
+    t >= TILE_WALL_BREAK && t <= TILE_WALL_REINF_CRACK
+}
+
+pub fn is_core_item(it: i32) -> bool {
+    it == ITEM_CORE || it == ITEM_RISK_CORE
+}
+
+pub fn is_boss_stage(stage_num: i32) -> bool {
+    stage_num >= 5 && (stage_num % 5) == 0
+}
 
 pub const DIR_UP: i32 = 0
 pub const DIR_RIGHT: i32 = 1
@@ -165,7 +186,7 @@ pub fn solve_reachability(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32) -
     let warp_b = find_tile(tiles, TILE_WARP_B)
 
     let start_i = cell_idx(gw, sx, sy)
-    if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+    if is_wall_tile(tiles[start_i]) || tiles[start_i] == TILE_SPIKE {
         return ReachInfo {
             stop_dist: move stop_dist
             touch_dist: move touch_dist
@@ -205,7 +226,7 @@ pub fn solve_reachability(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32) -
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE {
                     deadly = true
                     break
@@ -286,7 +307,8 @@ pub fn has_full_arena_coverage(tiles: Vec<i32>, reach: ReachInfo, gw: i32, gh: i
         for x in 1..(gw - 1).to_u64() {
             let xi = x.to_i32()
             let idx = cell_idx(gw, xi, yi)
-            let is_open = tiles[idx] != TILE_WALL
+            let tc = tiles[idx]
+            let is_open = tc != TILE_WALL && tc < TILE_WALL_BREAK
             let is_reach = reach.touch_dist[idx] >= 0
             if is_open { open_floor += 1 }
             if xi < mid_x {
@@ -362,7 +384,7 @@ pub fn has_dead_end_trap(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32) ->
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE {
                     deadly = true
                     break
@@ -437,7 +459,7 @@ pub fn solve_portal_free_scc(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32
     let can_ret: Vec<bool> = Vec.filled(cells, false)
     let start_i = cell_idx(gw, sx, sy)
     let portal_i = cell_idx(gw, px, py)
-    if start_i == portal_i || tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+    if start_i == portal_i || is_wall_tile(tiles[start_i]) || tiles[start_i] == TILE_SPIKE {
         return PortalFreeScc { stop: move can_ret, touch: move scc_touch }
     }
 
@@ -477,7 +499,7 @@ pub fn solve_portal_free_scc(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE || ni == portal_i {
                     forbidden = true
                     break
@@ -558,7 +580,7 @@ pub fn solve_portal_free_scc(tiles: Vec<i32>, gw: i32, gh: i32, sx: i32, sy: i32
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 x = nx
                 y = ny
                 scc_touch[ni] = true
@@ -593,7 +615,7 @@ priv fn solve_nearest_core_hint(
     let cells = (gw * gh).to_u64()
     let no_hint = HintResult { dir: -1, target_x: cx_start, target_y: cy_start, steps_left: -1 }
     let start_i = cell_idx(gw, cx_start, cy_start)
-    if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+    if is_wall_tile(tiles[start_i]) || tiles[start_i] == TILE_SPIKE {
         return no_hint
     }
     let warp_a = find_tile(tiles, TILE_WARP_A)
@@ -628,7 +650,7 @@ priv fn solve_nearest_core_hint(
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE {
                     deadly = true
                     break
@@ -638,19 +660,19 @@ priv fn solve_nearest_core_hint(
                 stop_visual_x = nx
                 stop_visual_y = ny
                 moved = true
-                if items[ni] == ITEM_CORE { hit_core = true }
+                if (items[ni] == ITEM_CORE || items[ni] == ITEM_RISK_CORE) { hit_core = true }
                 if t == TILE_WARP_A && warp_b >= 0 {
                     let wi = warp_b.to_u64()
                     x = idx_x(gw, wi)
                     y = idx_y(gw, wi)
-                    if items[wi] == ITEM_CORE { hit_core = true }
+                    if is_core_item(items[wi]) { hit_core = true }
                     break
                 }
                 if t == TILE_WARP_B && warp_a >= 0 {
                     let wi = warp_a.to_u64()
                     x = idx_x(gw, wi)
                     y = idx_y(gw, wi)
-                    if items[wi] == ITEM_CORE { hit_core = true }
+                    if is_core_item(items[wi]) { hit_core = true }
                     break
                 }
             }
@@ -696,7 +718,7 @@ pub fn solve_next_hint(
     let total_cores: i32 = 0
     if !portal_open {
         for i in 0..cells {
-            if items[i] == ITEM_CORE {
+            if (items[i] == ITEM_CORE || items[i] == ITEM_RISK_CORE) {
                 total_cores += 1
             }
         }
@@ -709,7 +731,7 @@ pub fn solve_next_hint(
     let core_count: i32 = 0
     if !portal_open {
         for i in 0..cells {
-            if items[i] == ITEM_CORE && core_count < 5 {
+            if (items[i] == ITEM_CORE || items[i] == ITEM_RISK_CORE) && core_count < 5 {
                 core_bit[i] = 1 << core_count
                 core_count += 1
             }
@@ -726,7 +748,7 @@ pub fn solve_next_hint(
     let portal_i = cell_idx(gw, px, py)
 
     let start_i = cell_idx(gw, cx_start, cy_start)
-    if tiles[start_i] == TILE_WALL || tiles[start_i] == TILE_SPIKE {
+    if is_wall_tile(tiles[start_i]) || tiles[start_i] == TILE_SPIKE {
         return no_hint
     }
     let start_mask = core_bit[start_i]
@@ -768,7 +790,7 @@ pub fn solve_next_hint(
                 if !in_bounds(gw, gh, nx, ny) { break }
                 let ni = cell_idx(gw, nx, ny)
                 let t = tiles[ni]
-                if t == TILE_WALL { break }
+                if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
                 if t == TILE_SPIKE {
                     deadly = true
                     break
@@ -842,7 +864,7 @@ pub fn solve_full_stage_par(
     let cells = (gw * gh).to_u64()
     let total_cores: i32 = 0
     for i in 0..cells {
-        if items[i] == ITEM_CORE { total_cores += 1 }
+        if (items[i] == ITEM_CORE || items[i] == ITEM_RISK_CORE) { total_cores += 1 }
     }
     if total_cores <= 5 {
         let h = solve_next_hint(tiles, items, gw, gh, sx, sy, px, py, false)
@@ -874,7 +896,7 @@ pub fn trace_solution_footprint(
     for i in 0..cells_u {
         let it = items[i]
         sim_items.push(it)
-        if it == ITEM_CORE { cores_rem += 1 }
+        if is_core_item(it) { cores_rem += 1 }
     }
     let warp_a = find_tile(tiles, TILE_WARP_A)
     let warp_b = find_tile(tiles, TILE_WARP_B)
@@ -904,11 +926,11 @@ pub fn trace_solution_footprint(
             if !in_bounds(gw, gh, nx, ny) { break }
             let ni = cell_idx(gw, nx, ny)
             let t = tiles[ni]
-            if t == TILE_WALL { break }
+            if t == TILE_WALL || t >= TILE_WALL_BREAK { break }
             cx = nx
             cy = ny
             cells[ni] = true
-            if sim_items[ni] == ITEM_CORE {
+            if is_core_item(sim_items[ni]) {
                 sim_items[ni] = ITEM_NONE
                 cores_rem -= 1
             }
@@ -922,7 +944,7 @@ pub fn trace_solution_footprint(
                 cx = idx_x(gw, wi)
                 cy = idx_y(gw, wi)
                 cells[wi] = true
-                if sim_items[wi] == ITEM_CORE {
+                if is_core_item(sim_items[wi]) {
                     sim_items[wi] = ITEM_NONE
                     cores_rem -= 1
                 }
@@ -934,7 +956,7 @@ pub fn trace_solution_footprint(
                 cx = idx_x(gw, wi)
                 cy = idx_y(gw, wi)
                 cells[wi] = true
-                if sim_items[wi] == ITEM_CORE {
+                if is_core_item(sim_items[wi]) {
                     sim_items[wi] = ITEM_NONE
                     cores_rem -= 1
                 }
@@ -1665,17 +1687,22 @@ priv fn spawn_sentinels(
     mut rng: Rng
 ) -> Vec<Sentinel> {
     let out: Vec<Sentinel> = []
-    if difficulty == DIFF_BABY { return out }
+    let boss = is_boss_stage(stage_num)
+    if difficulty == DIFF_BABY && !boss { return out }
 
     let desired_kinds: Vec<i32> = []
-    if difficulty == DIFF_EASY {
+    if difficulty == DIFF_BABY {
+        desired_kinds.push(ENEMY_PATROL)
+    } else if difficulty == DIFF_EASY {
         if stage_num >= 3 { desired_kinds.push(ENEMY_PATROL) }
         if stage_num >= 5 { desired_kinds.push(ENEMY_PATROL) }
+        if boss { desired_kinds.push(ENEMY_CHARGER) }
     } else if difficulty == DIFF_HARD {
         desired_kinds.push(ENEMY_PATROL)
         desired_kinds.push(ENEMY_CHARGER)
         if stage_num >= 3 { desired_kinds.push(ENEMY_ORBITER) }
         if stage_num >= 5 { desired_kinds.push(ENEMY_PATROL) }
+        if boss { desired_kinds.push(ENEMY_CHARGER) }
     } else {
         // HELL: higher count AND full 4-archetype variety (Patrol, Charger, Orbiter, Hunter)
         desired_kinds.push(ENEMY_PATROL)
@@ -1685,9 +1712,11 @@ priv fn spawn_sentinels(
         desired_kinds.push(ENEMY_CHARGER)
         if stage_num >= 2 { desired_kinds.push(ENEMY_ORBITER) }
         if stage_num >= 3 { desired_kinds.push(ENEMY_HUNTER) }
+        if boss { desired_kinds.push(ENEMY_CHARGER) }
     }
 
     let patrol_speed: i32 = match difficulty {
+        0 => 1650
         1 => if 1850 + stage_num * 110 > 2500 { 2500 } else { 1850 + stage_num * 110 }
         2 => if 2500 + stage_num * 170 > 3700 { 3700 } else { 2500 + stage_num * 170 }
         _ => if 3200 + stage_num * 210 > 4500 { 4500 } else { 3200 + stage_num * 210 }
@@ -2047,7 +2076,8 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
     let best_near: Option<StageData> = .None
     let best_err: i32 = 999
 
-    for attempt in 0..140 {
+    let max_attempts: u64 = if diff == DIFF_HELL { 116 } else { 140 }
+    for attempt in 0..max_attempts {
         let s = mix_seed(stage_seed, safe_stage.to_u64(), attempt + 1)
         let rng = Rng.from_seed(s)
         let tiles = make_empty_bordered(gw, gh)
@@ -2115,7 +2145,9 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
                     st.portal_y
                 )
                 if par >= min_par && par <= max_par {
-                    return StageData { par_moves: par, ..st }
+                    let done = StageData { par_moves: par, ..st }
+                    decorate_stage_bloco_b(mut done)
+                    return done
                 }
                 if par >= 3 && par <= 28 {
                     let err = if par < min_par { min_par - par } else { par - max_par }
@@ -2129,10 +2161,77 @@ pub fn generate_stage_with_difficulty(run_seed: u64, stage_num: i32, difficulty:
     }
 
     if best_near is .Some(found) {
+        decorate_stage_bloco_b(mut found)
         return found
     }
 
-    build_fallback_stage(stage_seed, safe_stage, diff, theme)
+    let fb = build_fallback_stage(stage_seed, safe_stage, diff, theme)
+    decorate_stage_bloco_b(mut fb)
+    fb
+}
+
+/// Applies 3-tier breakable walls (keeping outer borders indestructible) and Risk Crystal promotion
+/// once on the final accepted stage, preserving 100% solvability without breaking any wall.
+priv fn decorate_stage_bloco_b(mut st: StageData) {
+    let gw = st.width
+    let gh = st.height
+    let cells = (gw * gh).to_u64()
+    let rng = Rng.from_seed(st.seed ^ 0xB10C_B055)
+
+    for wy in 1..(gh - 1) {
+        for wx in 1..(gw - 1) {
+            let wi = cell_idx(gw, wx, wy)
+            if st.tiles[wi] == TILE_WALL {
+                let roll = rng.next_range_i32(0, 100)
+                if roll < 55 {
+                    st.tiles[wi] = TILE_WALL_BREAK
+                } else if roll < 80 {
+                    st.tiles[wi] = TILE_WALL_REINF
+                }
+            }
+        }
+    }
+
+    let hazards: Vec<u64> = []
+    let cores: Vec<u64> = []
+    for i in 0..cells {
+        let tt = st.tiles[i]
+        if tt == TILE_SPIKE || tt == TILE_PULSE_SPIKE { hazards.push(i) }
+        if st.items[i] == ITEM_CORE { cores.push(i) }
+    }
+    let boss = is_boss_stage(st.stage_num)
+    let risk_target: i32 = if boss || st.difficulty >= DIFF_HARD { 2 } else { 1 }
+    let max_risk_dist = if boss { 5 } else { 3 }
+    for _ in 0..risk_target.to_u64() {
+        let best_r: u64 = 0
+        let best_d: i32 = 999
+        for ci in 0..cores.len() {
+            let idx = cores[ci]
+            if st.items[idx] != ITEM_CORE { continue }
+            let cx = idx_x(gw, idx)
+            let cy = idx_y(gw, idx)
+            let min_h: i32 = 999
+            for hi in 0..hazards.len() {
+                let ti = hazards[hi]
+                let d = manhattan(cx, cy, idx_x(gw, ti), idx_y(gw, ti))
+                if d < min_h { min_h = d }
+            }
+            for si in 0..st.sentinels.len() {
+                let s = st.sentinels[si]
+                let d = manhattan(cx, cy, s.x_milli / 1000, s.y_milli / 1000)
+                if d < min_h { min_h = d }
+            }
+            if min_h < best_d {
+                best_d = min_h
+                best_r = idx
+            }
+        }
+        if best_d <= max_risk_dist {
+            st.items[best_r] = ITEM_RISK_CORE
+        } else {
+            break
+        }
+    }
 }
 
 /// Generates a stage at default `DIFF_EASY` difficulty.

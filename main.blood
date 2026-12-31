@@ -86,6 +86,14 @@ pub fn game_random_stage(handle: u64, new_seed: u64) -> i32 {
     } ?? 0
 }
 
+/// Reverses the current dash mid-flight (once per stage, small proportional score cost).
+@export("game_reverse")
+pub fn game_reverse(handle: u64) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        if g.reverse_dash() { 1 } else { 0 }
+    } ?? 0
+}
+
 /// Immediately advances when on the Stage Clear celebration screen.
 @export("game_next_stage")
 pub fn game_next_stage(handle: u64) -> i32 {

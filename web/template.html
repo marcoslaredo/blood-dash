@@ -931,6 +931,42 @@
     @media (prefers-reduced-motion: reduce) {
       .splash-screen { transition: none; }
       .splash-rune { animation: none; }
+      .reverse-btn.shattering { animation: none; opacity: 0; }
+    }
+    /* Dedicated Mid-Dash Reverse ("Regret") Button with Shatter-Exit Animation */
+    .reverse-btn {
+      position: absolute;
+      bottom: 42px;
+      inset-inline-end: 10px;
+      z-index: 18;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(56, 189, 248, 0.72);
+      background: rgba(14, 116, 144, 0.86);
+      color: #f0f9ff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.32);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      transition: transform 0.14s ease, opacity 0.18s ease;
+    }
+    .reverse-btn:active { transform: scale(0.93); }
+    .reverse-btn.dimmed { opacity: 0.42; border-color: rgba(148, 163, 184, 0.4); background: rgba(30, 41, 59, 0.72); }
+    .reverse-btn .rev-cost { font-size: 10.5px; opacity: 0.88; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .reverse-btn.shattering {
+      pointer-events: none;
+      animation: revShatter 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes revShatter {
+      0% { transform: scale(1) rotate(0deg); opacity: 1; filter: brightness(1.8); border-color: #fde047; }
+      28% { transform: scale(1.18) rotate(-5deg); opacity: 0.95; clip-path: polygon(0 0, 48% 12%, 100% 0, 92% 52%, 100% 100%, 52% 84%, 0 100%, 8% 48%); }
+      100% { transform: scale(0.45) translateY(28px) rotate(16deg); opacity: 0; filter: blur(2px); }
     }
 
     .score-diff {
@@ -1115,6 +1151,12 @@
           <div id="loadTitle" style="font-size:13px; font-weight:700;">Loading Blood Engine…</div>
           <div id="loadError" class="is-hidden" style="margin-top:8px; font-size:12px; color:#e11d48; font-family:monospace; word-break:break-word;"></div>
         </div>
+
+        <!-- Dedicated Mid-Dash Reverse ("Regret") Button (1x per stage, shatters & exits on use) -->
+        <button id="btnReverse" type="button" class="reverse-btn" aria-label="Reverse Dash" title="Space">
+          <span id="revBtnText">↩ Reverse</span>
+          <span id="revCostText" class="rev-cost" dir="ltr">-50p</span>
+        </button>
       </div>
     </div>
 
@@ -1473,7 +1515,9 @@
         splashTip1: "👆 Deslize para cruzar entre paredes arcanas",
         splashTip2: "❖ Colete os cristais para acender o Altar",
         splashTip3: "⚠ Desvie dos inimigos rubros e encadeie combos",
-        splashPlay: "▶ Jogar"
+        splashPlay: "▶ Jogar",
+        revBtn: "↩ Reverso", bossTag: "👑 BOSS", riskPop: "⚡ RISCO!",
+        revNeed: (c) => `Precisa de ${c} pts durante o dash para Reverso`
       },
       en: {
         stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
@@ -1528,7 +1572,9 @@
         splashTip1: "👆 Swipe to dash between arcane walls",
         splashTip2: "❖ Collect crystals to awaken the Altar",
         splashTip3: "⚠ Avoid crimson hazards & chain combos",
-        splashPlay: "▶ Play"
+        splashPlay: "▶ Play",
+        revBtn: "↩ Reverse", bossTag: "👑 BOSS", riskPop: "⚡ RISK!",
+        revNeed: (c) => `Need ${c} pts mid-dash to Reverse`
       },
       es: {
         stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
@@ -1583,7 +1629,9 @@
         splashTip1: "👆 Desliza para cruzar entre muros arcanos",
         splashTip2: "❖ Recoge cristales para encender el Altar",
         splashTip3: "⚠ Esquiva enemigos carmesí y encadena combos",
-        splashPlay: "▶ Jugar"
+        splashPlay: "▶ Jugar",
+        revBtn: "↩ Reverso", bossTag: "👑 JEFE", riskPop: "⚡ ¡RIESGO!",
+        revNeed: (c) => `Necesitas ${c} pts en el dash para Reverso`
       },
       he: {
         stage: "שלב", dailyStage: "יומי", dailyBtn: "📅 יומי",
@@ -1638,7 +1686,9 @@
         splashTip1: "👆 החלק כדי לזנק בין קירות הרונות",
         splashTip2: "❖ אסוף קריסטלים כדי להאיר את המזבח",
         splashTip3: "⚠ הימנע מאויבים אדומים וצבור קומבו",
-        splashPlay: "▶ שחק"
+        splashPlay: "▶ שחק",
+        revBtn: "↩ אחורה", bossTag: "👑 בוס", riskPop: "⚡ סיכון!",
+        revNeed: (c) => `נדרשות ${c} נק׳ בזמן תנועה לאחורה`
       }
     };
 
@@ -2403,6 +2453,10 @@
     function playSfx(flags, combo) {
       if (!flags) return;
       if (flags & 64) vibrateDevice([35, 25, 35]);
+      else if (flags & 8192) vibrateDevice([24, 16, 30]);
+      else if (flags & 16384) vibrateDevice([18, 12, 22]);
+      else if (flags & 32768) vibrateDevice([16, 14, 24]);
+      else if (flags & 4096) vibrateDevice(20);
       else if (flags & 8) vibrateDevice(14);
       else if (flags & 16) vibrateDevice([18, 22, 28]);
       if (userSettings.muted || userSettings.masterVol === 0) return;
@@ -2420,6 +2474,29 @@
         busTone(sfxGain, 523.25, 659.25, 0.14, "triangle", 0.12, 0);
         busTone(sfxGain, 783.99, 1046.5, 0.18, "sine", 0.11, 0.06);
         busNoise(sfxGain, 0.09, 0.045, 2200, 0.04);
+      }
+      if (flags & 32768) {
+        // Risk Crystal: dramatic harmonic chord + electric crackle
+        busTone(sfxGain, 587.33, 880, 0.16, "triangle", 0.13, 0);
+        busTone(sfxGain, 880, 1318.51, 0.22, "sine", 0.12, 0.05);
+        busNoise(sfxGain, 0.11, 0.06, 3000, 0.02);
+      }
+      if (flags & 4096) {
+        // Wall crack: sharp stone-metallic clink
+        busTone(sfxGain, 420, 180, 0.09, "triangle", 0.12, 0, 1600);
+        busNoise(sfxGain, 0.08, 0.075, 2400, 0);
+      }
+      if (flags & 8192) {
+        // Wall break: deep stone crumble + debris shatter
+        busTone(sfxGain, 170, 48, 0.22, "sawtooth", 0.14, 0, 700);
+        busNoise(sfxGain, 0.20, 0.11, 1400, 0);
+        busNoise(sfxGain, 0.12, 0.07, 3400, 0.04);
+      }
+      if (flags & 16384) {
+        // Reverse ("Regret") brake screech + crystalline shatter
+        busTone(sfxGain, 860, 260, 0.11, "sawtooth", 0.11, 0, 1900);
+        busTone(sfxGain, 320, 680, 0.13, "triangle", 0.10, 0.07);
+        busNoise(sfxGain, 0.10, 0.065, 3600, 0.03);
       }
       if (flags & 32) {
         busTone(sfxGain, 523.25, 523.25, 0.11, "triangle", 0.11, 0);
@@ -2931,17 +3008,24 @@
         g.combo = 1; g.comboMs = 0; g.moves = 0; g.cx = st.sx; g.cy = st.sy;
         g.px = st.sx * 1000; g.py = st.sy * 1000; g.moveDir = -1; g.qDir = -1; g.qTtl = 0; g.moving = false;
         g.squashMs = 0; g.invulnMs = 550; g.hitStopMs = 0; g.dyingMs = 0; g.dyingFatal = false; g.kx = st.sx * 1000; g.ky = st.sy * 1000;
+        g.lastWallIdx = -1; g.wallHits = 0; g.reverseLeft = 1;
         g.timeMs = 0; g.clearMs = 0; g.lastSpeedBonus = 0; g.lastClearMs = 0; g.trailAcc = 0;
         clearHint(); g.particles = []; g.trail = [];
         burst(g.px, g.py, 12, 0);
       };
+      const isWall = (t) => t === 1 || (t >= 7 && t <= 10);
+      const isBreakWall = (t) => t >= 7 && t <= 10;
+      const isBossStg = (n) => n >= 5 && (n % 5) === 0;
       const burst = (x, y, n, col) => {
         for (let k = 0; k < n && g.particles.length < 48; k++) {
           const life = g.fxRng.range(220, 480);
           g.particles.push({ x, y, vx: g.fxRng.range(-3600, 3601), vy: g.fxRng.range(-3600, 3601), life, max: life, col, sz: g.fxRng.range(90, 210) });
         }
       };
-      const pulsePeriod = () => g.diff === 2 ? 2600 : (g.diff === 3 ? 2100 : 3200);
+      const pulsePeriod = () => {
+        const b = g.diff === 2 ? 2600 : (g.diff === 3 ? 2100 : 3200);
+        return isBossStg(g.stageNum) ? ((b * 88) / 100) | 0 : b;
+      };
       const pulsePhase = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? 0 : (t < ds ? 1 : 2); };
       const pulseProg = () => { const p = pulsePeriod(), ws = ((p * 53) / 100) | 0, ds = ((p * 72) / 100) | 0, t = g.timeMs % p; return t < ws ? ((t * 1000) / ws) | 0 : (t < ds ? (((t - ws) * 1000) / (ds - ws)) | 0 : (((t - ds) * 1000) / (p - ds)) | 0); };
       const feverMult = () => g.combo >= 6 ? 3 : (g.combo >= 4 ? 2 : 1);
@@ -2949,6 +3033,7 @@
       const addScore = (pts) => { const m = g.diff === 0 ? 75 : (g.diff === 1 ? 100 : (g.diff === 2 ? 135 : 175)); const sc = ((pts * m) / 100) | 0; const d = (sc < 1 && pts > 0) ? 1 : sc; g.score += d; if (g.score > g.best) g.best = g.score; return d; };
       const curTipCost = () => Math.max(250, (((g.score * 12) / 1000) | 0) * 10);
       const curRetryCost = () => g.status === 2 ? Math.max(400, (((g.score * 35) / 1000) | 0) * 10) : Math.max(250, (((g.score * 20) / 1000) | 0) * 10);
+      const curRevCost = () => Math.max(50, (((g.score * 5) / 1000) | 0) * 10);
       const calcSpeedBonus = () => {
         const tgt = 5500 + g.stage.par * 1500, t = g.timeMs;
         if (t >= tgt) return 0;
@@ -2957,6 +3042,21 @@
         return ((((10 + ((tgt - t) * 100) / (tgt - fast)) | 0) / 5) | 0) * 5;
       };
       const dashSpeed = () => g.diff === 0 ? 25000 : (g.diff === 1 ? 28500 : (g.diff === 2 ? 32500 : 36500));
+      const hitWall = (wx, wy) => {
+        const gw = g.stage.gw, gh = g.stage.gh;
+        if (wx < 0 || wx >= gw || wy < 0 || wy >= gh) { g.lastWallIdx = -1; g.wallHits = 0; return; }
+        const idx = wy * gw + wx, t = g.stage.tiles[idx];
+        if (!isBreakWall(t)) { g.lastWallIdx = -1; g.wallHits = 0; return; }
+        if (idx === g.lastWallIdx) g.wallHits += (g.wallBreakPower || 1);
+        else { g.lastWallIdx = idx; g.wallHits = 1; }
+        const reinf = t === 9 || t === 10;
+        if (g.wallHits >= (reinf ? 6 : 4)) {
+          g.stage.tiles[idx] = 0; g.lastWallIdx = -1; g.wallHits = 0; g.hitStopMs = 36; if (g.shakeMs < 230) g.shakeMs = 230;
+          g.sfx |= 8192; burst(wx * 1000, wy * 1000, 16, 0); burst(wx * 1000, wy * 1000, 8, 1);
+        } else if (g.wallHits >= (reinf ? 3 : 2)) {
+          g.stage.tiles[idx] = reinf ? 10 : 8; if (g.shakeMs < 135) g.shakeMs = 135; g.sfx |= 4096; burst(wx * 1000, wy * 1000, 8, 1);
+        }
+      };
       const finishDeath = () => {
         g.dyingMs = 0;
         if (g.dyingFatal) { g.hearts = 0; g.status = 2; return; }
@@ -2974,19 +3074,25 @@
       };
       const tryStart = (d) => {
         const gw = g.stage.gw, gh = g.stage.gh, nx = g.cx + DX[d], ny = g.cy + DY[d];
-        if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) { g.squashMs = 110; g.squashDir = d; g.sfx |= 2; return false; }
+        if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || isWall(g.stage.tiles[ny * gw + nx])) { g.squashMs = 110; g.squashDir = d; g.sfx |= 2; hitWall(nx, ny); return false; }
         g.moveDir = d; g.moving = true; g.squashMs = 90; g.squashDir = d + 4; g.moves++; clearHint(); g.sfx |= 1; return true;
       };
       const enter = (cx, cy) => {
         const gw = g.stage.gw; g.cx = cx; g.cy = cy; const i = cy * gw + cx, it = g.stage.items[i];
         if (it === 1) { g.stage.items[i] = 0; addScore((4 + (g.combo - 1)) * feverMult()); if (g.combo < 8) g.combo++; g.comboMs = 2600; g.sfx |= 4; burst(cx * 1000, cy * 1000, 6, 1); }
-        else if (it === 2) {
+        else if (it === 2 || it === 4) {
+          const isRisk = it === 4;
           g.stage.items[i] = 0; g.coresCol++;
           const baseCore = g.diff === 0 ? 10 : (g.diff === 1 ? 15 : 20);
           const cp = baseCore + (g.stageNum - 1) * 2;
           const fm = feverMult();
-          addScoreDirect(fm === 3 ? cp * 2 : (fm === 2 ? ((cp * 3) / 2) | 0 : cp));
-          if (g.combo < 8) g.combo++; g.comboMs = 2600; g.hitStopMs = 32; if (g.shakeMs < 105) g.shakeMs = 105; g.sfx |= 8; burst(cx * 1000, cy * 1000, 14, 2);
+          const bc = fm === 3 ? cp * 2 : (fm === 2 ? ((cp * 3) / 2) | 0 : cp);
+          addScoreDirect(isRisk ? ((bc * 18) / 10) | 0 : bc);
+          g.combo = Math.min(8, g.combo + (isRisk ? 2 : 1));
+          g.comboMs = isRisk ? 3200 : 2600; g.hitStopMs = isRisk ? 38 : 32;
+          if (g.shakeMs < (isRisk ? 135 : 105)) g.shakeMs = isRisk ? 135 : 105;
+          g.sfx |= isRisk ? 32768 : 8; burst(cx * 1000, cy * 1000, isRisk ? 16 : 14, 2);
+          if (isRisk) burst(cx * 1000, cy * 1000, 8, 4);
           if (g.coresCol >= g.stage.coresTotal && !g.portalOpen) { g.portalOpen = true; g.sfx |= 16; burst(g.stage.px * 1000, g.stage.py * 1000, 20, 3); }
         } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(20); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
         const t = g.stage.tiles[i];
@@ -2994,8 +3100,9 @@
         if (t === 3 && g.portalOpen) {
           g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; g.qTtl = 0; clearHint();
           const cap = g.stage.par + 6;
+          const bossBonus = isBossStg(g.stageNum) ? 250 * ((g.stageNum / 5) | 0) : 0;
           const rawSpd = calcSpeedBonus();
-          addScore(65 + g.stageNum * 12 + (g.moves <= g.stage.par ? 55 : (g.moves < cap ? (cap - g.moves) * 7 : 0)));
+          addScore(65 + g.stageNum * 12 + (g.moves <= g.stage.par ? 55 : (g.moves < cap ? (cap - g.moves) * 7 : 0)) + bossBonus);
           g.lastSpeedBonus = rawSpd > 0 ? addScore(rawSpd) : 0;
           g.lastClearMs = g.timeMs;
           g.status = 1; g.clearMs = 1550; g.sfx |= 32; burst(cx * 1000, cy * 1000, 28, 3); return true;
@@ -3009,8 +3116,18 @@
         return false;
       };
       return {
-        init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, lastSpeedBonus: 0, lastClearMs: 0, fxRng: makeRng(seed) }; loadStage(1); },
+        init(seed, diff = 1) { g = { runSeed: seed, stageNum: 1, diff: Math.max(0, Math.min(3, diff | 0)), status: 0, score: 0, best: 0, hearts: MAX_HEARTS, hasShield: false, tips: START_TIPS, hintDir: -1, hintTx: 0, hintTy: 0, hintSteps: 0, hintMs: 0, shakeMs: 0, sfx: 0, lastSpeedBonus: 0, lastClearMs: 0, wallBreakPower: 1, skinId: 0, trailId: 0, fxRng: makeRng(seed) }; loadStage(1); },
         swipe(d) { if (g.status === 1) { this.nextStage(); return; } if (g.status !== 0) return; if (g.moving) { g.qDir = d; g.qTtl = 140; } else tryStart(d); },
+        reverse() {
+          if (g.status !== 0 || !g.moving || g.reverseLeft <= 0) return 0;
+          const cost = curRevCost();
+          if (g.score < cost) return 0;
+          g.score -= cost; g.reverseLeft = 0; g.moveDir = (g.moveDir + 2) % 4;
+          g.qDir = -1; g.qTtl = 0; g.lastWallIdx = -1; g.wallHits = 0;
+          g.squashMs = 120; g.squashDir = g.moveDir + 4; g.hitStopMs = 28;
+          if (g.shakeMs < 130) g.shakeMs = 130; g.sfx |= 16384; burst(g.px, g.py, 14, 5);
+          return 1;
+        },
         retryPaid() {
           const cost = curRetryCost();
           if (g.status === 1 || g.status === 3 || g.score < cost) return 0;
@@ -3070,9 +3187,10 @@
             let rem = ((dashSpeed() * dt) / 1000) | 0;
             while (rem > 0 && g.moving && g.status === 0) {
               const dx = DX[g.moveDir], dy = DY[g.moveDir], nx = g.cx + dx, ny = g.cy + dy;
-              if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g.stage.tiles[ny * gw + nx] === 1) {
+              if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || isWall(g.stage.tiles[ny * gw + nx])) {
                 g.px = g.cx * 1000; g.py = g.cy * 1000; g.moving = false; g.squashMs = 175; g.squashDir = g.moveDir;
                 if (g.shakeMs < 90) g.shakeMs = 90; g.sfx |= 2; burst(g.px + dx * 350, g.py + dy * 350, 6, 0);
+                hitWall(nx, ny);
                 if (g.qDir >= 0) { const q = g.qDir; g.qDir = -1; g.qTtl = 0; tryStart(q); }
                 break;
               }
@@ -3131,7 +3249,7 @@
         },
         snapshot() {
           const o = snapBuf, gw = g.stage.gw, gh = g.stage.gh, cells = gw * gh;
-          o[0] = 6; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
+          o[0] = 7; o[1] = gw; o[2] = gh; o[3] = g.status; o[4] = g.stageNum; o[5] = g.stage.theme;
           o[6] = g.score; o[7] = g.best; o[8] = g.hearts; o[9] = MAX_HEARTS; o[10] = g.hasShield ? 1 : 0;
           o[11] = g.coresCol; o[12] = g.stage.coresTotal; o[13] = g.portalOpen ? 1 : 0; o[14] = g.combo;
           o[15] = g.comboMs; o[16] = g.moves; o[17] = g.px; o[18] = g.py; o[19] = g.moveDir; o[20] = g.moving ? 1 : 0;
@@ -3142,8 +3260,9 @@
           o[36] = g.hintMs > 0 ? g.hintDir : -1; o[37] = g.hintTx; o[38] = g.hintTy; o[39] = g.hintSteps;
           o[40] = g.diff; o[41] = g.lastSpeedBonus; o[42] = g.lastClearMs;
           o[43] = g.dyingMs; o[44] = g.kx; o[45] = g.ky;
+          o[46] = g.reverseLeft; o[47] = curRevCost(); o[48] = isBossStg(g.stageNum) ? 1 : 0;
           g.sfx = 0;
-          let p = 46;
+          let p = 49;
           for (let i = 0; i < cells; i++) o[p++] = g.stage.tiles[i];
           for (let i = 0; i < cells; i++) o[p++] = g.stage.items[i];
           o[p++] = g.stage.sentinels.length;
@@ -3685,7 +3804,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #splashScreen, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -3968,6 +4087,33 @@
       playUiClick(600);
     });
 
+    const btnReverse = document.getElementById("btnReverse");
+    const revBtnText = document.getElementById("revBtnText");
+    const revCostText = document.getElementById("revCostText");
+    let reverseShatterTimer = null;
+
+    function triggerReverseDash() {
+      if (!engine || isAnyModalOpen() || lastStatus !== 0) return;
+      ensureAudio();
+      if (engine.reverse && engine.reverse()) {
+        if (btnReverse) {
+          btnReverse.classList.remove("dimmed");
+          btnReverse.classList.add("shattering");
+          if (reverseShatterTimer) clearTimeout(reverseShatterTimer);
+          reverseShatterTimer = setTimeout(() => {
+            btnReverse.classList.add("is-hidden");
+            btnReverse.classList.remove("shattering");
+          }, 460);
+        }
+      } else if (latestState.reverseLeft > 0) {
+        showToast(T().revNeed(latestState.reverseCost || 50));
+      }
+    }
+    if (btnReverse) {
+      btnReverse.addEventListener("pointerdown", (e) => { e.stopPropagation(); triggerReverseDash(); });
+      btnReverse.addEventListener("click", (e) => { e.stopPropagation(); });
+    }
+
     window.addEventListener("keydown", (e) => {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
@@ -3986,7 +4132,12 @@
       else if (e.key === "h" || e.key === "H" || e.key === "t" || e.key === "T") { btnTip.click(); }
       else if (e.key === "r" || e.key === "R") { doPaidRetry(); }
       else if (e.key === "m" || e.key === "M") { toggleMuteAll(); }
-      else if (e.key === " " || e.key === "Enter") {
+      else if (e.key === " ") {
+        if (!engine) return;
+        e.preventDefault();
+        if (lastStatus === 1) engine.nextStage();
+        else if (lastStatus === 0) triggerReverseDash();
+      } else if (e.key === "Enter") {
         if (!engine) return;
         if (lastStatus === 1) engine.nextStage();
       }
@@ -4039,16 +4190,22 @@
       const dyingMs = snapVer >= 6 ? snap[43] : 0;
       const killerX = snapVer >= 6 ? snap[44] / 1000 : px;
       const killerY = snapVer >= 6 ? snap[45] / 1000 : py;
+      const reverseLeft = snapVer >= 7 ? snap[46] : 0;
+      const reverseCost = snapVer >= 7 ? snap[47] : 50;
+      const isBoss = snapVer >= 7 ? snap[48] === 1 : false;
 
       const feverLevel = combo >= 6 ? 3 : (combo >= 4 ? 2 : 1);
       currentMusicBiome = themeIdx;
-      currentMusicFever = feverLevel;
+      currentMusicFever = isBoss ? Math.max(feverLevel, 2) : feverLevel;
 
-      // Spawn juicy floating popups on score / fever / altar open events
+      // Spawn juicy floating popups on score / fever / risk / altar open events
       if (score > prevTrackedScore && status !== 2) {
         const gained = score - prevTrackedScore;
-        const popCol = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : "#fde047");
+        const popCol = (sfxFlags & 32768) ? "#f43f5e" : (feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : "#fde047"));
         spawnScorePopup(`+${gained}`, px + 0.5, py + 0.15, popCol);
+      }
+      if (sfxFlags & 32768) {
+        spawnScorePopup(tr.riskPop, px + 0.5, py - 0.5, "#f43f5e");
       }
       if (feverLevel > prevTrackedFever && feverLevel >= 2) {
         spawnScorePopup(feverLevel >= 3 ? tr.fever3 : tr.fever2, px + 0.5, py - 0.35, feverLevel >= 3 ? "#fb7185" : "#fbbf24");
@@ -4060,8 +4217,19 @@
       prevTrackedPortal = portalOpen;
       prevTrackedFever = feverLevel;
 
-      latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost };
+      latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost, reverseLeft, reverseCost, isBoss };
       playSfx(sfxFlags, combo);
+
+      // Update Reverse button visibility (stays hidden while shattering; reappears on next stage / retry)
+      if (btnReverse && !btnReverse.classList.contains("shattering")) {
+        const showRev = reverseLeft > 0 && status === 0;
+        btnReverse.classList.toggle("is-hidden", !showRev);
+        if (showRev) {
+          if (revBtnText) revBtnText.textContent = tr.revBtn;
+          if (revCostText) revCostText.textContent = `-${formatCompactPts(reverseCost)}p`;
+          btnReverse.classList.toggle("dimmed", score < reverseCost || snap[20] !== 1);
+        }
+      }
 
       // Live Fever Gauge update (smooth every frame when combo is active)
       const feverWrap = document.getElementById("feverWrap");
@@ -4090,8 +4258,10 @@
         syncDiffButtons(difficulty);
         updateRivalStrip(score, difficulty);
         const badge = document.getElementById("stageBadge");
-        badge.textContent = isDailyMode ? `${tr.dailyStage} ${stageNum}` : `${tr.stage} ${stageNum}`;
-        badge.style.backgroundColor = isDailyMode ? "#d97706" : biomeDef.accent;
+        badge.textContent = isBoss
+          ? `${tr.bossTag} ${stageNum}`
+          : (isDailyMode ? `${tr.dailyStage} ${stageNum}` : `${tr.stage} ${stageNum}`);
+        badge.style.backgroundColor = isBoss ? "#e11d48" : (isDailyMode ? "#d97706" : biomeDef.accent);
         document.getElementById("biomeName").textContent = biomeDef.name;
         document.getElementById("scoreVal").textContent = score.toLocaleString();
         document.getElementById("bestVal").textContent = bestAllTime.toLocaleString();
@@ -4195,25 +4365,71 @@
       for (let x = 1; x < gw; x++) { ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, H); ctx.stroke(); }
       for (let y = 1; y < gh; y++) { ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(W, y * cellH); ctx.stroke(); }
 
-      const tilesBase = snapVer >= 6 ? 46 : (snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40)), itemsBase = tilesBase + gw * gh;
+      const tilesBase = snapVer >= 7 ? 49 : (snapVer >= 6 ? 46 : (snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40))), itemsBase = tilesBase + gw * gh;
 
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
           const i = y * gw + x, tile = snap[tilesBase + i];
           const tx = x * cellW, ty = y * cellH, cx = tx + cellW * 0.5, cy = ty + cellH * 0.5;
-          if (tile === 1) {
+          if (tile === 1 || (tile >= 7 && tile <= 10)) {
             const pad = cellW * 0.055;
+            const isIndest = tile === 1;
+            const isReinf = tile === 9 || tile === 10;
+            const isCracked = tile === 8 || tile === 10;
             if (isLight) {
               roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.035, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
               ctx.fillStyle = "rgba(140, 118, 90, 0.09)";
               ctx.fill();
             }
             roundRectPath(ctx, tx + pad, ty + pad, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
-            ctx.fillStyle = pal.wallFill; ctx.fill();
-            ctx.lineWidth = Math.max(1.2, cellW * 0.042); ctx.strokeStyle = pal.wallStroke + (isLight ? "88" : "7a"); ctx.stroke();
+            ctx.fillStyle = isIndest
+              ? (isLight ? "#cbd5e1" : "#11131b")
+              : (isReinf ? (isLight ? "#d6d3d1" : "#252938") : pal.wallFill);
+            ctx.fill();
+            ctx.lineWidth = Math.max(1.2, cellW * (isReinf ? 0.058 : 0.042));
+            ctx.strokeStyle = isIndest
+              ? (isBoss ? "rgba(225, 29, 72, 0.65)" : (isLight ? "#64748b" : "#475569"))
+              : (isReinf ? (isLight ? "#78716c" : "#94a3b8") : pal.wallStroke + (isLight ? "88" : "7a"));
+            ctx.stroke();
+
             const ip = cellW * 0.20;
             roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
-            ctx.fillStyle = pal.wallInner; ctx.fill();
+            ctx.fillStyle = isIndest
+              ? (isLight ? "#94a3b8" : "#1b1f2e")
+              : (isReinf ? (isLight ? "#a8a29e" : "#334155") : pal.wallInner);
+            ctx.fill();
+
+            if (isIndest) {
+              // Subtle solid diamond lock on indestructible walls
+              const dr = cellW * 0.10;
+              ctx.fillStyle = isBoss ? "rgba(244, 63, 94, 0.55)" : (isLight ? "rgba(71,85,105,0.45)" : "rgba(148,163,184,0.34)");
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - dr); ctx.lineTo(cx + dr, cy); ctx.lineTo(cx, cy + dr); ctx.lineTo(cx - dr, cy);
+              ctx.closePath(); ctx.fill();
+            } else if (isReinf) {
+              // 4 corner metallic rivets on reinforced walls
+              const rv = cellW * 0.28, rr = Math.max(1.2, cellW * 0.042);
+              ctx.fillStyle = isLight ? "#57534e" : "#cbd5e1";
+              for (const [rx, ry] of [[-rv, -rv], [rv, -rv], [-rv, rv], [rv, rv]]) {
+                ctx.beginPath(); ctx.arc(cx + rx, cy + ry, rr, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+            if (isCracked) {
+              // Jagged fracture cracks signaling imminent break
+              ctx.save();
+              ctx.strokeStyle = isReinf ? "#fbbf24" : (isLight ? "#7c2d12" : "#fde047");
+              ctx.lineWidth = Math.max(1.5, cellW * 0.055);
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(tx + cellW * 0.22, ty + cellH * 0.18);
+              ctx.lineTo(cx - cellW * 0.04, cy - cellH * 0.04);
+              ctx.lineTo(cx + cellW * 0.14, cy + cellH * 0.08);
+              ctx.lineTo(tx + cellW * 0.78, ty + cellH * 0.80);
+              ctx.moveTo(cx - cellW * 0.04, cy - cellH * 0.04);
+              ctx.lineTo(tx + cellW * 0.24, ty + cellH * 0.76);
+              ctx.stroke();
+              ctx.restore();
+            }
           } else if (tile === 2) {
             // STATIC SPIKE TRAP: Iron floor grate with 4 sharp metallic-crimson floor spikes
             const r = cellW * 0.38;
@@ -4460,6 +4676,39 @@
             ctx.beginPath();
             ctx.moveTo(0, -h * 0.55); ctx.lineTo(w * 0.24, -shoulder * 0.25); ctx.lineTo(0, h * 0.45); ctx.lineTo(-w * 0.24, -shoulder * 0.25);
             ctx.closePath(); ctx.fill();
+            ctx.restore();
+          } else if (item === 4) {
+            // RISK CRYSTAL: Distinct magenta-crimson 8-facet shard with golden core & spinning warning halo
+            const r = cellW * 0.37, pulse = 1 + Math.sin(tSec * 7.5 + i) * 0.09;
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
+            const rg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.6);
+            rg.addColorStop(0, isLight ? "rgba(217, 70, 239, 0.42)" : "rgba(244, 63, 94, 0.68)");
+            rg.addColorStop(1, "rgba(217, 70, 239, 0)");
+            ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.fill();
+
+            // Rotating dashed golden-magenta ring
+            ctx.save(); ctx.rotate(tSec * 2.1 + i);
+            ctx.strokeStyle = isLight ? "#c026d3" : "#fde047";
+            ctx.lineWidth = Math.max(1.3, cellW * 0.042);
+            ctx.setLineDash([r * 0.36, r * 0.28]);
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+
+            // Twin-crown violet/crimson crystal silhouette (distinct from cyan shard)
+            ctx.fillStyle = isLight ? "#d946ef" : "#f43f5e";
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.78, 0); ctx.lineTo(0, r * 1.05); ctx.lineTo(-r * 0.78, 0);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = isLight ? "#a21caf" : "#c026d3";
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.78, 0); ctx.lineTo(0, r * 1.05); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = Math.max(1.4, cellW * 0.045);
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.78, 0); ctx.lineTo(0, r * 1.05); ctx.lineTo(-r * 0.78, 0);
+            ctx.closePath(); ctx.stroke();
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           } else if (item === 3) {
             // SHIELD: Classic Curved Sky-Blue Heraldic Shield Crest
@@ -4824,6 +5073,7 @@
           setDifficulty: (d, s) => w.game_set_difficulty(handle, d, s),
           useTip: () => w.game_use_tip(handle),
           buyTip: () => w.game_buy_tip(handle),
+          reverse: () => (w.game_reverse ? w.game_reverse(handle) : 0),
           nextStage: () => w.game_next_stage(handle),
           snapshot: () => {
             const n = w.game_snapshot(handle, snapPtr, SNAP_CAP);
