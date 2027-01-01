@@ -478,6 +478,13 @@
       touch-action: pan-y;
       padding: 10px 14px 14px;
     }
+    #settingsModal.modal-backdrop {
+      align-items: flex-start;
+      padding-top: max(24px, calc(env(safe-area-inset-top) + 12px));
+    }
+    #settingsModal .modal-card {
+      max-height: calc(100dvh - max(40px, env(safe-area-inset-top) + 28px));
+    }
 
     /* Scoreboard Rows */
     .score-list {
@@ -1654,7 +1661,7 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.3.0 - 683d9d7</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.3.0 - 51b1375</span></div>
           <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.01 - 12:28</span></div>
           <div class="about-kv" style="align-items:flex-start;"><span id="abLblCreators" class="about-k">Authors</span><span class="about-v" style="text-align:end; line-height:1.35;">Marcos Laredo<br />Gemini Helium<br />Antigravity</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
@@ -1840,7 +1847,7 @@
     const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.3.0 - 683d9d7";
+    const APP_VERSION = "v2.3.0 - 51b1375";
     const BUILD_DATE = "2027.01.01 - 12:28";
     window.APP_VERSION = APP_VERSION;
     window.BUILD_DATE = BUILD_DATE;

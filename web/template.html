@@ -478,6 +478,13 @@
       touch-action: pan-y;
       padding: 10px 14px 14px;
     }
+    #settingsModal.modal-backdrop {
+      align-items: flex-start;
+      padding-top: max(24px, calc(env(safe-area-inset-top) + 12px));
+    }
+    #settingsModal .modal-card {
+      max-height: calc(100dvh - max(40px, env(safe-area-inset-top) + 28px));
+    }
 
     /* Scoreboard Rows */
     .score-list {
