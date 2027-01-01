@@ -768,6 +768,24 @@
       border-color: var(--btn-border);
       color: var(--fg);
     }
+    .install-cta-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .install-cta-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--gold-border);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(217, 119, 6, 0.16));
+      color: var(--gold-text);
+      font-size: 12.5px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+    .install-cta-btn:active { transform: scale(0.98); }
     .set-section {
       margin-bottom: 11px;
       padding: 9px 10px;
@@ -1501,6 +1519,10 @@
           <button id="tabBtnAbout" type="button" class="seg-btn" role="tab">ℹ About</button>
         </div>
 
+        <div id="installAppRow" class="install-cta-wrap is-hidden">
+          <button id="btnInstallApp" type="button" class="install-cta-btn">📲 Install Rune Dash (Fullscreen)</button>
+        </div>
+
       <!-- TAB 1: SETTINGS -->
       <div id="settingsTabBody">
         <!-- Multi-Layer Audio Mixer -->
@@ -1554,10 +1576,6 @@
           <div class="toggle-row">
             <span id="lblReplayTut">🎓 Interactive Tutorial</span>
             <button id="btnReplayTut" type="button" class="toggle-pill">Replay</button>
-          </div>
-          <div id="installAppRow" class="toggle-row is-hidden">
-            <span id="lblInstallApp">📲 Install App</span>
-            <button id="btnInstallApp" type="button" class="toggle-pill on">Install</button>
           </div>
         </div>
 
@@ -1872,8 +1890,7 @@
         fullscreenTitle: "Tela cheia",
         replayTutLbl: "🎓 Tutorial Interativo",
         replayTutBtn: "Rever",
-        installAppLbl: "📲 Instalar App",
-        installAppBtn: "Instalar",
+        installAppCta: "📲 Instalar Rune Dash (Tela Cheia)",
         secAccount: "Conta & Nuvem",
         acctGuest: "👤 Convidado (Local)",
         acctSynced: "☁ Sincronizado",
@@ -1972,8 +1989,7 @@
         fullscreenTitle: "Fullscreen",
         replayTutLbl: "🎓 Interactive Tutorial",
         replayTutBtn: "Replay",
-        installAppLbl: "📲 Install App",
-        installAppBtn: "Install",
+        installAppCta: "📲 Install Rune Dash (Fullscreen)",
         secAccount: "Account & Cloud Sync",
         acctGuest: "👤 Guest (Local)",
         acctSynced: "☁ Synced",
@@ -2072,8 +2088,7 @@
         fullscreenTitle: "Pantalla completa",
         replayTutLbl: "🎓 Tutorial Interactivo",
         replayTutBtn: "Ver",
-        installAppLbl: "📲 Instalar App",
-        installAppBtn: "Instalar",
+        installAppCta: "📲 Instalar Rune Dash (Pantalla Completa)",
         secAccount: "Cuenta y Nube",
         acctGuest: "👤 Invitado (Local)",
         acctSynced: "☁ Sincronizado",
@@ -2172,8 +2187,7 @@
         fullscreenTitle: "מסך מלא",
         replayTutLbl: "🎓 הדרכה אינטראקטיבית",
         replayTutBtn: "הצג שוב",
-        installAppLbl: "📲 התקן אפליקציה",
-        installAppBtn: "התקן",
+        installAppCta: "📲 התקן את Rune Dash (מסך מלא)",
         secAccount: "חשבון וסנכרון ענן",
         acctGuest: "👤 אורח (מקומי)",
         acctSynced: "☁ מסונכרן",
@@ -4170,8 +4184,9 @@
     }
     function syncFullscreenUi() {
       if (!btnFullscreen) return;
-      if (!isFullscreenSupported()) {
+      if (!isFullscreenSupported() || isInstalledPWA()) {
         btnFullscreen.classList.add("is-hidden");
+        if (typeof syncInstallAppUi === "function") syncInstallAppUi();
         return;
       }
       btnFullscreen.classList.remove("is-hidden");
@@ -4454,8 +4469,7 @@
       setTxt("lblThemeMode", tr.themeLbl);
       setTxt("lblReplayTut", tr.replayTutLbl);
       setTxt("btnReplayTut", tr.replayTutBtn);
-      setTxt("lblInstallApp", tr.installAppLbl);
-      setTxt("btnInstallApp", tr.installAppBtn);
+      setTxt("btnInstallApp", tr.installAppCta);
       setTxt("setAccountTitle", tr.secAccount);
       setTxt("acctBonusBanner", tr.acctBonusDesc);
       setTxt("btnLinkEmailSubmit", tr.acctEmailSubmit);
