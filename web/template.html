@@ -1151,6 +1151,81 @@
       cursor: pointer;
     }
     .coach-btn-next:active { transform: scale(0.95); }
+    .acct-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
+      font-size: 11.5px;
+      margin-bottom: 8px;
+    }
+    .acct-bonus {
+      font-size: 11px;
+      line-height: 1.38;
+      color: var(--gold-text);
+      background: var(--gold-bg);
+      border: 1px solid var(--gold-border);
+      border-radius: 10px;
+      padding: 7px 9px;
+      margin-bottom: 8px;
+    }
+    .acct-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .acct-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--fg);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .acct-btn:active { transform: scale(0.96); }
+    .acct-btn.danger {
+      border-color: rgba(225, 29, 72, 0.45);
+      color: #fb7185;
+    }
+    .acct-email-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--glass-divider);
+    }
+    .acct-msg {
+      font-size: 11px;
+      line-height: 1.35;
+      margin-top: 5px;
+      color: var(--fg-muted);
+    }
+    .over-link-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--tip-bg);
+      border: 1px solid var(--tip-border);
+      color: var(--tip-fg);
+      font-size: 11px;
+      text-align: start;
+      margin-bottom: 9px;
+    }
   </style>
 </head>
 <body>
@@ -1290,6 +1365,13 @@
               </div>
               <div id="overNickSaved" class="is-hidden" style="margin-top:5px; font-size:11px; color:#10b981; font-weight:700;"></div>
               <div id="overAuthFallback" class="is-hidden"></div>
+            </div>
+
+            <!-- Dismissible Post-Run Account Link Incentive -->
+            <div id="overLinkBanner" class="over-link-banner is-hidden">
+              <span id="overLinkText" style="flex:1; line-height:1.3;">☁ Link account to sync &amp; get +2 💡</span>
+              <button id="btnOverLinkOpen" type="button" class="toggle-pill on" style="flex-shrink:0; font-size:11px; padding:4px 8px;">Link</button>
+              <button id="btnOverLinkDismiss" type="button" aria-label="Dismiss" style="background:transparent; border:none; color:var(--fg-muted); font-size:13px; cursor:pointer; padding:2px 4px;">✕</button>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:7px;">
@@ -1473,6 +1555,36 @@
             <span id="lblInstallApp">📲 Install App</span>
             <button id="btnInstallApp" type="button" class="toggle-pill on">Install</button>
           </div>
+        </div>
+
+        <!-- Account & Cloud Sync -->
+        <div id="accountSection" class="set-section">
+          <div id="setAccountTitle" class="set-title">Account &amp; Cloud Sync</div>
+          <div class="acct-status">
+            <span id="acctStatusLabel" style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">👤 Guest (Local)</span>
+            <span id="acctSyncPill" style="font-size:10.5px; color:var(--fg-muted); flex-shrink:0;"></span>
+          </div>
+          <div id="acctGuestBox">
+            <div id="acctBonusBanner" class="acct-bonus">🎁 Link your account to sync across devices &amp; claim +2 free tips (one-time bonus).</div>
+            <div class="acct-grid">
+              <button id="btnLinkGoogle" type="button" class="acct-btn">G Google</button>
+              <button id="btnLinkApple" type="button" class="acct-btn"> Apple</button>
+              <button id="btnLinkFacebook" type="button" class="acct-btn">f Facebook</button>
+              <button id="btnLinkEmailToggle" type="button" class="acct-btn">✉ Email</button>
+            </div>
+            <div id="acctEmailForm" class="acct-email-form is-hidden">
+              <input id="acctEmailInput" type="email" autocomplete="email" placeholder="Email" class="nick-input" />
+              <input id="acctPassInput" type="password" autocomplete="current-password" placeholder="Password (6+ chars)" class="nick-input" />
+              <button id="btnLinkEmailSubmit" type="button" class="acct-btn" style="background:var(--gold-bg); border-color:var(--gold-border); color:var(--gold-text);">Sign in / Link</button>
+            </div>
+          </div>
+          <div id="acctLinkedBox" class="is-hidden">
+            <div class="acct-grid">
+              <button id="btnAcctSignOut" type="button" class="acct-btn">Sign Out</button>
+              <button id="btnAcctDelete" type="button" class="acct-btn danger">Delete Account</button>
+            </div>
+          </div>
+          <div id="acctMsg" class="acct-msg is-hidden"></div>
         </div>
 
         <!-- Language Selector -->
@@ -1752,6 +1864,26 @@
         replayTutBtn: "Rever",
         installAppLbl: "📲 Instalar App",
         installAppBtn: "Instalar",
+        secAccount: "Conta & Nuvem",
+        acctGuest: "👤 Convidado (Local)",
+        acctSynced: "☁ Sincronizado",
+        acctBonusClaimed: "🎁 Bônus resgatado",
+        acctBonusDesc: "🎁 Vincule sua conta para sincronizar entre dispositivos e ganhar +2 dicas grátis (bônus único).",
+        acctEmailPh: "E-mail",
+        acctPassPh: "Senha (mín. 6 caracteres)",
+        acctEmailSubmit: "Entrar / Vincular",
+        acctSignOut: "Sair",
+        acctDelete: "Excluir Conta",
+        acctDeleteConfirm: "Toque de novo p/ excluir",
+        acctBonusToast: "🎁 Conta vinculada! +2 Dicas grátis!",
+        acctSignedOut: "Você saiu da conta",
+        acctDeleted: "Conta e dados na nuvem excluídos",
+        acctNeedReauth: "Saia e entre novamente para confirmar a exclusão.",
+        acctProviderOff: "Este método ainda não está ativado no Firebase Console.",
+        acctOffline: "Nuvem indisponível no momento.",
+        acctEmailBad: "Informe um e-mail válido e senha com 6+ caracteres.",
+        overLinkText: "☁ Vincule sua conta p/ salvar progresso e ganhar +2 💡",
+        overLinkBtn: "Vincular",
         coachSkip: "Pular",
         coachNext: "Próximo",
         coachDone: "Concluir",
@@ -1831,6 +1963,26 @@
         replayTutBtn: "Replay",
         installAppLbl: "📲 Install App",
         installAppBtn: "Install",
+        secAccount: "Account & Cloud Sync",
+        acctGuest: "👤 Guest (Local)",
+        acctSynced: "☁ Synced",
+        acctBonusClaimed: "🎁 Bonus claimed",
+        acctBonusDesc: "🎁 Link your account to save progress across devices & claim +2 free tips (one-time bonus).",
+        acctEmailPh: "Email",
+        acctPassPh: "Password (6+ chars)",
+        acctEmailSubmit: "Sign in / Link",
+        acctSignOut: "Sign Out",
+        acctDelete: "Delete Account",
+        acctDeleteConfirm: "Tap again to delete",
+        acctBonusToast: "🎁 Account linked! +2 Free Tips!",
+        acctSignedOut: "Signed out",
+        acctDeleted: "Account and cloud data deleted",
+        acctNeedReauth: "Please sign out and sign in again to delete your account.",
+        acctProviderOff: "This sign-in provider isn't enabled in Firebase Console yet.",
+        acctOffline: "Cloud sign-in is currently unavailable.",
+        acctEmailBad: "Enter a valid email and 6+ char password.",
+        overLinkText: "☁ Link account to sync progress & get +2 💡",
+        overLinkBtn: "Link",
         coachSkip: "Skip",
         coachNext: "Next",
         coachDone: "Done",
@@ -1910,6 +2062,26 @@
         replayTutBtn: "Ver",
         installAppLbl: "📲 Instalar App",
         installAppBtn: "Instalar",
+        secAccount: "Cuenta y Nube",
+        acctGuest: "👤 Invitado (Local)",
+        acctSynced: "☁ Sincronizado",
+        acctBonusClaimed: "🎁 Bono reclamado",
+        acctBonusDesc: "🎁 Vincula tu cuenta para sincronizar entre dispositivos y ganar +2 pistas gratis (bono único).",
+        acctEmailPh: "Correo electrónico",
+        acctPassPh: "Contraseña (6+ caract.)",
+        acctEmailSubmit: "Entrar / Vincular",
+        acctSignOut: "Cerrar sesión",
+        acctDelete: "Eliminar Cuenta",
+        acctDeleteConfirm: "Toca otra vez p/ borrar",
+        acctBonusToast: "🎁 ¡Cuenta vinculada! ¡+2 Pistas gratis!",
+        acctSignedOut: "Sesión cerrada",
+        acctDeleted: "Cuenta y datos en la nube eliminados",
+        acctNeedReauth: "Cierra sesión y vuelve a entrar para confirmar la eliminación.",
+        acctProviderOff: "Este proveedor aún no está activado en Firebase Console.",
+        acctOffline: "La nube no está disponible en este momento.",
+        acctEmailBad: "Ingresa un correo válido y contraseña de 6+ caracteres.",
+        overLinkText: "☁ Vincula tu cuenta p/ guardar progreso y ganar +2 💡",
+        overLinkBtn: "Vincular",
         coachSkip: "Saltar",
         coachNext: "Siguiente",
         coachDone: "Listo",
@@ -1989,6 +2161,26 @@
         replayTutBtn: "הצג שוב",
         installAppLbl: "📲 התקן אפליקציה",
         installAppBtn: "התקן",
+        secAccount: "חשבון וסנכרון ענן",
+        acctGuest: "👤 אורח (מקומי)",
+        acctSynced: "☁ מסונכרן",
+        acctBonusClaimed: "🎁 בונוס התקבל",
+        acctBonusDesc: "🎁 קשר את החשבון כדי לשמור התקדמות בין מכשירים ולקבל +2 רמזים חינם (בונוס חד-פעמי).",
+        acctEmailPh: "אימייל",
+        acctPassPh: "סיסמה (6+ תווים)",
+        acctEmailSubmit: "התחבר / קשר",
+        acctSignOut: "התנתק",
+        acctDelete: "מחק חשבון",
+        acctDeleteConfirm: "הקש שוב למחיקה",
+        acctBonusToast: "🎁 החשבון קושר! +2 רמזים חינם!",
+        acctSignedOut: "התנתקת מהחשבון",
+        acctDeleted: "החשבון ונתוני הענן נמחקו",
+        acctNeedReauth: "התנתק והתחבר מחדש כדי לאשר את המחיקה.",
+        acctProviderOff: "שיטת התחברות זו עדיין לא מופעלת ב-Firebase Console.",
+        acctOffline: "סנכרון הענן אינו זמין כרגע.",
+        acctEmailBad: "הזן אימייל תקין וסיסמה בת 6+ תווים.",
+        overLinkText: "☁ קשר חשבון לשמירה בענן וקבל +2 💡",
+        overLinkBtn: "קשר",
         coachSkip: "דלג",
         coachNext: "הבא",
         coachDone: "סיום",
@@ -2044,6 +2236,7 @@
     let userSettings = loadUserSettings();
     function saveUserSettings() {
       try { window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(userSettings)); } catch (_) {}
+      if (typeof scheduleCloudProfileSync === "function") scheduleCloudProfileSync();
     }
     function T() {
       return I18N[userSettings.lang] || I18N.en;
@@ -2124,6 +2317,7 @@
       try {
         window.localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify({ count: nextCount, lastDate: dt }));
       } catch (_) {}
+      if (typeof scheduleCloudProfileSync === "function") scheduleCloudProfileSync();
       return nextCount;
     }
 
@@ -2165,6 +2359,7 @@
       else if (st.nextTipAt <= 0 || st.nextTipAt <= Date.now()) st.nextTipAt = Date.now() + TIP_RECHARGE_MS;
       saveTipState(st);
       renderTipCountdownUi();
+      if (typeof scheduleCloudProfileSync === "function") scheduleCloudProfileSync();
     }
     function applySavedTipsToEngine() {
       const st = syncPassiveTips(false);
@@ -2529,6 +2724,9 @@
         authMod.onAuthStateChanged(fbAuth, (user) => {
           if (user && user.displayName && !lastUsedNickname) {
             setLastNickname(user.displayName);
+          }
+          if (typeof handleAuthUserChanged === "function") {
+            handleAuthUserChanged(user);
           }
         });
 
@@ -4243,6 +4441,18 @@
       setTxt("btnReplayTut", tr.replayTutBtn);
       setTxt("lblInstallApp", tr.installAppLbl);
       setTxt("btnInstallApp", tr.installAppBtn);
+      setTxt("setAccountTitle", tr.secAccount);
+      setTxt("acctBonusBanner", tr.acctBonusDesc);
+      setTxt("btnLinkEmailSubmit", tr.acctEmailSubmit);
+      setTxt("btnAcctSignOut", tr.acctSignOut);
+      setTxt("btnAcctDelete", tr.acctDelete);
+      setTxt("overLinkText", tr.overLinkText);
+      setTxt("btnOverLinkOpen", tr.overLinkBtn);
+      const aEm = document.getElementById("acctEmailInput");
+      const aPw = document.getElementById("acctPassInput");
+      if (aEm) aEm.placeholder = tr.acctEmailPh;
+      if (aPw) aPw.placeholder = tr.acctPassPh;
+      if (typeof syncAccountUi === "function") syncAccountUi();
       setTxt("setLangTitle", tr.secLang);
       syncFullscreenUi();
       if (onboardingOpen) renderCoachStep();
@@ -4384,6 +4594,339 @@
       });
     }
     syncInstallAppUi();
+
+    // Optional Account Linking, One-Time Reward (+2 free tips), & /users/{uid} Cloud Sync
+    const LINK_DISMISS_KEY = "rune_dash_link_dismiss_v1";
+    const COSMETICS_STORAGE_KEY = "rune_dash_cosmetics_v1";
+    let cloudProfile = { linkBonusClaimed: false, synced: false };
+    let cloudSyncTimer = null;
+    let deleteConfirmUntil = 0;
+    const acctStatusLabel = document.getElementById("acctStatusLabel");
+    const acctSyncPill = document.getElementById("acctSyncPill");
+    const acctGuestBox = document.getElementById("acctGuestBox");
+    const acctLinkedBox = document.getElementById("acctLinkedBox");
+    const acctEmailForm = document.getElementById("acctEmailForm");
+    const acctEmailInput = document.getElementById("acctEmailInput");
+    const acctPassInput = document.getElementById("acctPassInput");
+    const acctMsgEl = document.getElementById("acctMsg");
+    const overLinkBanner = document.getElementById("overLinkBanner");
+
+    function loadCosmetics() {
+      try {
+        const raw = window.localStorage.getItem(COSMETICS_STORAGE_KEY);
+        if (!raw) return { skinId: 0, trailId: 0 };
+        const p = JSON.parse(raw);
+        return {
+          skinId: Math.max(0, Math.min(100, Number(p.skinId) | 0)),
+          trailId: Math.max(0, Math.min(100, Number(p.trailId) | 0))
+        };
+      } catch (_) { return { skinId: 0, trailId: 0 }; }
+    }
+    function saveCosmetics(c) {
+      try { window.localStorage.setItem(COSMETICS_STORAGE_KEY, JSON.stringify(c)); } catch (_) {}
+    }
+    function isLinkedUser() {
+      const u = fbAuth ? fbAuth.currentUser : null;
+      return Boolean(u && !u.isAnonymous);
+    }
+    function setAcctMsg(msg, isErr = false) {
+      if (!acctMsgEl) return;
+      if (!msg) { acctMsgEl.classList.add("is-hidden"); acctMsgEl.textContent = ""; return; }
+      acctMsgEl.textContent = msg;
+      acctMsgEl.style.color = isErr ? "#fb7185" : "#10b981";
+      acctMsgEl.classList.remove("is-hidden");
+    }
+    function formatProviderLabel(u) {
+      const pid = u && u.providerData && u.providerData[0] ? u.providerData[0].providerId : "";
+      if (pid === "google.com") return "Google";
+      if (pid === "apple.com") return "Apple";
+      if (pid === "facebook.com") return "Facebook";
+      if (pid === "password") return "Email";
+      return "";
+    }
+    function syncAccountUi() {
+      const tr = T();
+      const linked = isLinkedUser();
+      const u = fbAuth ? fbAuth.currentUser : null;
+      if (acctGuestBox) acctGuestBox.classList.toggle("is-hidden", linked);
+      if (acctLinkedBox) acctLinkedBox.classList.toggle("is-hidden", !linked);
+      if (acctStatusLabel) {
+        if (linked && u) {
+          const who = u.email || u.displayName || "Player";
+          const prov = formatProviderLabel(u);
+          acctStatusLabel.textContent = prov ? `✓ ${who} (${prov})` : `✓ ${who}`;
+        } else {
+          acctStatusLabel.textContent = tr.acctGuest;
+        }
+      }
+      if (acctSyncPill) {
+        acctSyncPill.textContent = linked
+          ? (cloudProfile.linkBonusClaimed ? tr.acctBonusClaimed : (cloudProfile.synced ? tr.acctSynced : ""))
+          : "";
+      }
+      if (linked && overLinkBanner) overLinkBanner.classList.add("is-hidden");
+    }
+    function buildCloudUserPayload() {
+      const tipSt = loadTipState();
+      const strSt = loadDailyStreakRaw();
+      const cos = loadCosmetics();
+      return {
+        nickname: String(lastUsedNickname || "").slice(0, 16),
+        tips: Math.max(0, Math.min(5, tipSt.tips | 0)),
+        nextTipAt: Math.max(0, Math.floor(Number(tipSt.nextTipAt) || 0)),
+        streakCount: Math.max(0, Math.min(10000, strSt.count | 0)),
+        streakLastDate: /^\d{4}-\d{2}-\d{2}$/.test(strSt.lastDate) ? strSt.lastDate : "",
+        linkBonusClaimed: Boolean(cloudProfile.linkBonusClaimed),
+        skinId: cos.skinId,
+        trailId: cos.trailId,
+        settings: {
+          masterVol: userSettings.masterVol,
+          musicVol: userSettings.musicVol,
+          sfxVol: userSettings.sfxVol,
+          uiVol: userSettings.uiVol,
+          muted: userSettings.muted,
+          haptics: userSettings.haptics,
+          showDpad: userSettings.showDpad,
+          showActionBar: userSettings.showActionBar,
+          lang: userSettings.lang,
+          theme: currentTheme
+        },
+        updatedAt: fbMod && fbMod.serverTimestamp ? fbMod.serverTimestamp() : new Date()
+      };
+    }
+    async function writeCloudProfileNow() {
+      if (!isLinkedUser() || !fbDb || !fbMod) return;
+      const u = fbAuth.currentUser;
+      try {
+        await fbMod.setDoc(fbMod.doc(fbDb, "users", u.uid), buildCloudUserPayload(), { merge: true });
+        cloudProfile.synced = true;
+        syncAccountUi();
+      } catch (err) {
+        handleFirestoreError(err, "write", `users/${u.uid}`);
+      }
+    }
+    function scheduleCloudProfileSync() {
+      if (!isLinkedUser() || !fbDb || !fbMod) return;
+      if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => { writeCloudProfileNow(); }, 650);
+    }
+    async function handleAuthUserChanged(user) {
+      if (!user || user.isAnonymous) {
+        cloudProfile = { linkBonusClaimed: false, synced: false };
+        syncAccountUi();
+        return;
+      }
+      syncAccountUi();
+      if (!fbDb || !fbMod) return;
+      try {
+        const ref = fbMod.doc(fbDb, "users", user.uid);
+        const snap = await fbMod.getDoc(ref);
+        const data = snap.exists() ? (snap.data() || {}) : {};
+        if (typeof data.nickname === "string" && data.nickname.trim()) {
+          setLastNickname(data.nickname);
+        }
+        if (Number.isFinite(data.tips)) {
+          const localTips = loadTipState();
+          const mergedTips = Math.max(localTips.tips, Math.min(5, data.tips | 0));
+          saveTipState({
+            tips: mergedTips,
+            nextTipAt: mergedTips >= 5 ? 0 : (Number(data.nextTipAt) || localTips.nextTipAt)
+          });
+          applySavedTipsToEngine();
+        }
+        if (Number.isFinite(data.streakCount) && typeof data.streakLastDate === "string") {
+          const loc = loadDailyStreakRaw();
+          if (data.streakLastDate >= loc.lastDate && data.streakCount >= loc.count) {
+            try {
+              window.localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify({
+                count: data.streakCount | 0,
+                lastDate: data.streakLastDate
+              }));
+            } catch (_) {}
+          }
+        }
+        if (Number.isFinite(data.skinId) || Number.isFinite(data.trailId)) {
+          saveCosmetics({
+            skinId: Math.max(0, Math.min(100, Number(data.skinId) | 0)),
+            trailId: Math.max(0, Math.min(100, Number(data.trailId) | 0))
+          });
+        }
+        if (data.settings && typeof data.settings === "object") {
+          const s = data.settings;
+          if (I18N[s.lang]) userSettings.lang = s.lang;
+          if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
+          if (Number.isFinite(s.masterVol)) userSettings.masterVol = Math.max(0, Math.min(100, s.masterVol | 0));
+          if (Number.isFinite(s.musicVol)) userSettings.musicVol = Math.max(0, Math.min(100, s.musicVol | 0));
+          if (Number.isFinite(s.sfxVol)) userSettings.sfxVol = Math.max(0, Math.min(100, s.sfxVol | 0));
+          if (Number.isFinite(s.uiVol)) userSettings.uiVol = Math.max(0, Math.min(100, s.uiVol | 0));
+          if (typeof s.muted === "boolean") userSettings.muted = s.muted;
+          if (typeof s.haptics === "boolean") userSettings.haptics = s.haptics;
+          if (typeof s.showDpad === "boolean") userSettings.showDpad = s.showDpad;
+          if (typeof s.showActionBar === "boolean") userSettings.showActionBar = s.showActionBar;
+          try { window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(userSettings)); } catch (_) {}
+          applyLanguageUi();
+          applyControlsVisibility();
+          syncAudioGains();
+        }
+
+        const alreadyClaimed = Boolean(data.linkBonusClaimed);
+        cloudProfile.linkBonusClaimed = true;
+        if (!alreadyClaimed) {
+          const curTips = loadTipState().tips;
+          const boosted = Math.min(5, curTips + 2);
+          noteTipCountChanged(boosted);
+          if (engine && engine.setTips) {
+            engine.setTips(boosted);
+            latestState.tips = boosted;
+          }
+          showToast(T().acctBonusToast);
+          setAcctMsg(T().acctBonusToast, false);
+        }
+        await writeCloudProfileNow();
+        lastHudKey = "";
+      } catch (err) {
+        handleFirestoreError(err, "get", `users/${user.uid}`);
+        syncAccountUi();
+      }
+    }
+
+    function handleAuthError(err) {
+      const tr = T();
+      const code = err && err.code ? String(err.code) : "";
+      if (code === "auth/operation-not-allowed" || code === "auth/configuration-not-found" || code === "auth/invalid-oauth-client-id") {
+        setAcctMsg(tr.acctProviderOff, true);
+      } else if (code === "auth/requires-recent-login") {
+        setAcctMsg(tr.acctNeedReauth, true);
+      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setAcctMsg("", false);
+      } else {
+        setAcctMsg(err && err.message ? err.message : tr.acctOffline, true);
+      }
+    }
+
+    async function linkWithOAuthProvider(kind) {
+      const tr = T();
+      setAcctMsg("", false);
+      if (!fbAuth || !fbMod) { setAcctMsg(tr.acctOffline, true); return; }
+      try {
+        let provider = null;
+        if (kind === "google") provider = new fbMod.GoogleAuthProvider();
+        else if (kind === "apple") {
+          provider = new fbMod.OAuthProvider("apple.com");
+          provider.addScope("email");
+          provider.addScope("name");
+        } else if (kind === "facebook") {
+          provider = new fbMod.FacebookAuthProvider();
+        }
+        if (!provider) return;
+        if (fbAuth.currentUser && fbAuth.currentUser.isAnonymous && fbMod.linkWithPopup) {
+          try {
+            await fbMod.linkWithPopup(fbAuth.currentUser, provider);
+          } catch (linkErr) {
+            if (linkErr && linkErr.code === "auth/credential-already-in-use") {
+              await fbMod.signInWithPopup(fbAuth, provider);
+            } else throw linkErr;
+          }
+        } else {
+          await fbMod.signInWithPopup(fbAuth, provider);
+        }
+      } catch (err) {
+        handleAuthError(err);
+      }
+    }
+
+    async function linkWithEmailPassword() {
+      const tr = T();
+      setAcctMsg("", false);
+      if (!fbAuth || !fbMod) { setAcctMsg(tr.acctOffline, true); return; }
+      const email = (acctEmailInput ? acctEmailInput.value : "").trim();
+      const pass = acctPassInput ? acctPassInput.value : "";
+      if (!email || !email.includes("@") || pass.length < 6) {
+        setAcctMsg(tr.acctEmailBad, true);
+        return;
+      }
+      try {
+        if (fbAuth.currentUser && fbAuth.currentUser.isAnonymous && fbMod.EmailAuthProvider && fbMod.linkWithCredential) {
+          const cred = fbMod.EmailAuthProvider.credential(email, pass);
+          try {
+            await fbMod.linkWithCredential(fbAuth.currentUser, cred);
+          } catch (linkErr) {
+            if (linkErr && (linkErr.code === "auth/credential-already-in-use" || linkErr.code === "auth/email-already-in-use")) {
+              await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
+            } else throw linkErr;
+          }
+        } else {
+          try {
+            await fbMod.createUserWithEmailAndPassword(fbAuth, email, pass);
+          } catch (createErr) {
+            if (createErr && createErr.code === "auth/email-already-in-use") {
+              await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
+            } else throw createErr;
+          }
+        }
+        if (acctEmailForm) acctEmailForm.classList.add("is-hidden");
+        if (acctPassInput) acctPassInput.value = "";
+      } catch (err) {
+        handleAuthError(err);
+      }
+    }
+
+    const bindAcctBtn = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", () => { playUiClick(640); fn(); });
+    };
+    bindAcctBtn("btnLinkGoogle", () => linkWithOAuthProvider("google"));
+    bindAcctBtn("btnLinkApple", () => linkWithOAuthProvider("apple"));
+    bindAcctBtn("btnLinkFacebook", () => linkWithOAuthProvider("facebook"));
+    bindAcctBtn("btnLinkEmailToggle", () => {
+      if (acctEmailForm) acctEmailForm.classList.toggle("is-hidden");
+      setAcctMsg("", false);
+    });
+    bindAcctBtn("btnLinkEmailSubmit", linkWithEmailPassword);
+    bindAcctBtn("btnAcctSignOut", async () => {
+      if (!fbAuth || !fbMod) return;
+      try {
+        await fbMod.signOut(fbAuth);
+        setAcctMsg("", false);
+        showToast(T().acctSignedOut);
+      } catch (err) { handleAuthError(err); }
+    });
+    bindAcctBtn("btnAcctDelete", async () => {
+      if (!fbAuth || !fbMod || !fbAuth.currentUser) return;
+      const tr = T();
+      const btnDel = document.getElementById("btnAcctDelete");
+      const now = Date.now();
+      if (now > deleteConfirmUntil) {
+        deleteConfirmUntil = now + 4500;
+        if (btnDel) btnDel.textContent = tr.acctDeleteConfirm;
+        setTimeout(() => { if (btnDel && Date.now() >= deleteConfirmUntil) btnDel.textContent = tr.acctDelete; }, 4600);
+        return;
+      }
+      deleteConfirmUntil = 0;
+      if (btnDel) btnDel.textContent = tr.acctDelete;
+      const u = fbAuth.currentUser;
+      try {
+        if (fbDb && fbMod.deleteDoc) {
+          try { await fbMod.deleteDoc(fbMod.doc(fbDb, "users", u.uid)); } catch (_) {}
+        }
+        await fbMod.deleteUser(u);
+        cloudProfile = { linkBonusClaimed: false, synced: false };
+        syncAccountUi();
+        showToast(tr.acctDeleted);
+      } catch (err) { handleAuthError(err); }
+    });
+    bindAcctBtn("btnOverLinkOpen", () => {
+      openSettingsModal("settings");
+      setTimeout(() => {
+        const sec = document.getElementById("accountSection");
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+    });
+    bindAcctBtn("btnOverLinkDismiss", () => {
+      try { window.localStorage.setItem(LINK_DISMISS_KEY, "1"); } catch (_) {}
+      if (overLinkBanner) overLinkBanner.classList.add("is-hidden");
+    });
+    syncAccountUi();
 
     // Lightweight History API handling so mobile Back closes open modals
     let modalHistoryPushed = false;
@@ -5388,6 +5931,12 @@
             document.getElementById("overStats").innerHTML =
               `<div>${modeLabel} • ${tr.stage} <b>${stageNum}</b> • <b>${score.toLocaleString()}</b> pts${userRank > 0 ? ` • <b>#${userRank}</b>` : ""}${streakHtml}</div>`;
             overNickBox.classList.toggle("is-hidden", score <= 0);
+            if (overLinkBanner) {
+              let dismissed = false;
+              try { dismissed = window.localStorage.getItem(LINK_DISMISS_KEY) === "1"; } catch (_) {}
+              const showLinkPrompt = !isLinkedUser() && !dismissed && (score >= 1000 || stageNum >= 2 || isTop);
+              overLinkBanner.classList.toggle("is-hidden", !showLinkPrompt);
+            }
             overNickInput.value = currentRunSavedNick || lastUsedNickname || "";
             overNickSaved.classList.add("is-hidden");
             overAuthFallback.classList.add("is-hidden");
