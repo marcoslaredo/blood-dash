@@ -910,6 +910,9 @@
       text-align: center;
       opacity: 1;
       transform: scale(1);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
       transition: opacity 0.9s ease, transform 0.9s ease;
     }
     .splash-screen.fade-out {
@@ -981,11 +984,7 @@
       width: 0%;
       border-radius: 999px;
       background: linear-gradient(90deg, #f59e0b, #fde68a);
-      animation: splashFill 3s linear forwards;
-    }
-    @keyframes splashFill {
-      from { width: 0%; }
-      to { width: 100%; }
+      transition: width 0.06s linear;
     }
     .splash-countdown {
       font-size: 12px;
@@ -996,7 +995,7 @@
     @media (prefers-reduced-motion: reduce) {
       .splash-screen { transition: none; }
       .splash-rune { animation: none; }
-      .splash-progress-fill { animation: none; width: 100%; }
+      .splash-progress-fill { transition: none; }
       .reverse-btn.shattering { animation: none; opacity: 0; }
     }
     /* Dedicated 52px Arcane Rune Seal Reverse Button (UNO-Reverse SVG + Long-Press Drag + 6-Shard Shatter) */
@@ -1280,7 +1279,7 @@
       <div id="splashTip3">⚠ Avoid crimson hazards &amp; chain combos</div>
     </div>
     <div class="splash-progress-wrap" aria-live="polite">
-      <div class="splash-progress-track" aria-hidden="true"><div class="splash-progress-fill"></div></div>
+      <div class="splash-progress-track" aria-hidden="true"><div id="splashProgressFill" class="splash-progress-fill"></div></div>
       <div id="splashCountdown" class="splash-countdown">Starting in 3…</div>
     </div>
   </div>
@@ -1313,9 +1312,8 @@
           <span id="heartsRow" style="letter-spacing:1px; font-size:13px; line-height:1;" aria-label="Lives"></span>
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
-        <div id="coresBadge" class="cores-pill" dir="ltr">❖ 0/3</div>
-        <div style="display:flex; align-items:center; gap:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; color:var(--fg-muted);">
-          <span id="movesPar" dir="ltr">0 / PAR 4</span>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <div id="coresBadge" class="cores-pill" dir="ltr">❖ 0/3</div>
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
       </div>
@@ -4185,9 +4183,16 @@
     const ONBOARDING_STORAGE_KEY = "rune_dash_onboarding_v1";
     const splashScreenEl = document.getElementById("splashScreen");
     const splashCountdownEl = document.getElementById("splashCountdown");
+    const splashProgressFillEl = document.getElementById("splashProgressFill");
+    const SPLASH_DURATION_MS = 3000;
     let splashSec = 3;
-    let splashAutoTimer = null;
-    let splashTickTimer = null;
+    let splashRemainingMs = SPLASH_DURATION_MS;
+    let splashPaused = false;
+    let splashHoldStart = 0;
+    let splashLastTickTs = 0;
+    let splashLoopTimer = null;
+    var clearStageTimer = null;
+    var clearStageSec = 0;
     const wallWarnModal = document.getElementById("wallWarnModal");
     const btnWallWarnOk = document.getElementById("btnWallWarnOk");
     const saveToastEl = document.getElementById("saveToast");
@@ -4402,14 +4407,15 @@
     armFirstGestureAudioUnlock();
 
     function clearSplashTimers() {
-      if (splashAutoTimer) { clearTimeout(splashAutoTimer); splashAutoTimer = null; }
-      if (splashTickTimer) { clearInterval(splashTickTimer); splashTickTimer = null; }
+      if (splashLoopTimer) { clearInterval(splashLoopTimer); splashLoopTimer = null; }
+      splashPaused = false;
     }
 
     function dismissSplash(fromUserGesture = false) {
       if (!splashOpen || !splashScreenEl) return;
       clearSplashTimers();
       if (fromUserGesture) ensureAudio();
+      if (splashProgressFillEl) splashProgressFillEl.style.width = "100%";
       splashOpen = false;
       updateAudioDucking();
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4426,12 +4432,86 @@
     }
 
     if (splashScreenEl) {
-      splashScreenEl.addEventListener("click", () => dismissSplash(true));
-      splashTickTimer = setInterval(() => {
-        splashSec = Math.max(1, splashSec - 1);
-        if (splashCountdownEl) splashCountdownEl.textContent = T().splashCountdown(splashSec);
+      splashLastTickTs = performance.now();
+      splashScreenEl.addEventListener("pointerdown", (e) => {
+        if (!splashOpen) return;
+        if (e.button !== undefined && e.button !== 0) return;
+        splashHoldStart = performance.now();
+        splashPaused = true;
+      });
+      splashScreenEl.addEventListener("pointerup", () => {
+        if (!splashOpen || !splashPaused) return;
+        const heldMs = performance.now() - splashHoldStart;
+        splashPaused = false;
+        splashLastTickTs = performance.now();
+        if (heldMs < 190) {
+          dismissSplash(true);
+        }
+      });
+      const resumeSplashHold = () => {
+        if (!splashOpen || !splashPaused) return;
+        splashPaused = false;
+        splashLastTickTs = performance.now();
+      };
+      splashScreenEl.addEventListener("pointercancel", resumeSplashHold);
+      splashScreenEl.addEventListener("pointerleave", resumeSplashHold);
+
+      splashLoopTimer = setInterval(() => {
+        if (!splashOpen) { clearSplashTimers(); return; }
+        const now = performance.now();
+        const elapsed = Math.min(120, Math.max(0, now - splashLastTickTs));
+        splashLastTickTs = now;
+        if (splashPaused) return;
+        splashRemainingMs = Math.max(0, splashRemainingMs - elapsed);
+        const pct = ((SPLASH_DURATION_MS - splashRemainingMs) / SPLASH_DURATION_MS) * 100;
+        if (splashProgressFillEl) splashProgressFillEl.style.width = `${pct.toFixed(1)}%`;
+        const nextSec = Math.max(1, Math.ceil(splashRemainingMs / 1000));
+        if (nextSec !== splashSec) {
+          splashSec = nextSec;
+          if (splashCountdownEl) splashCountdownEl.textContent = T().splashCountdown(splashSec);
+        }
+        if (splashRemainingMs <= 0) {
+          dismissSplash(false);
+        }
+      }, 50);
+    }
+
+    function clearStageCountdown() {
+      if (clearStageTimer) { clearInterval(clearStageTimer); clearStageTimer = null; }
+      clearStageSec = 0;
+      const btn = document.getElementById("btnNextStage");
+      if (btn) btn.textContent = T().nextStage;
+    }
+
+    function advanceFromClearOverlay() {
+      clearStageCountdown();
+      if (!engine || lastStatus !== 1) return;
+      ensureAudio();
+      engine.nextStage();
+      const snap = engine.snapshot();
+      if (snap && snap.length > 40) drawFrame(snap);
+    }
+
+    function startStageCountdown() {
+      clearStageCountdown();
+      clearStageSec = 7;
+      const updateBtn = () => {
+        const btn = document.getElementById("btnNextStage");
+        if (btn) btn.textContent = `${T().nextStage} (${clearStageSec}s)`;
+      };
+      updateBtn();
+      clearStageTimer = setInterval(() => {
+        if (lastStatus !== 1 || isAnyModalOpen()) {
+          clearStageCountdown();
+          return;
+        }
+        clearStageSec -= 1;
+        if (clearStageSec <= 0) {
+          advanceFromClearOverlay();
+        } else {
+          updateBtn();
+        }
       }, 1000);
-      splashAutoTimer = setTimeout(() => dismissSplash(false), 3000);
     }
 
     function updateAudioDucking() {
@@ -5048,6 +5128,7 @@
     });
 
     function openSettingsModal(tab = "settings") {
+      clearStageCountdown();
       settingsOpen = true;
       pushModalHistory();
       document.getElementById("aboutEngineVal").textContent = engineLabel;
@@ -5156,6 +5237,7 @@
     }
 
     function openScoresModal() {
+      clearStageCountdown();
       selectedBoardDiff = isDailyMode ? "daily" : clampDiff(latestState.difficulty);
       scoresOpen = true;
       pushModalHistory();
@@ -5173,6 +5255,7 @@
     }
 
     function openNickActionModal(action) {
+      clearStageCountdown();
       const tr = T();
       pendingAction = action;
       nickModalOpen = true;
@@ -5213,6 +5296,7 @@
 
     function executePendingAction(action) {
       if (!engine || !action) return;
+      clearStageCountdown();
       const tr = T();
       ensureAudio();
       closeNickRestartModal();
@@ -5638,9 +5722,7 @@
     document.getElementById("btnCloseScoresX").addEventListener("click", closeScoresModal);
     scoreModal.addEventListener("click", (e) => { if (e.target === scoreModal) closeScoresModal(); });
 
-    document.getElementById("btnNextStage").addEventListener("click", () => {
-      if (engine) { ensureAudio(); engine.nextStage(); }
-    });
+    document.getElementById("btnNextStage").addEventListener("click", advanceFromClearOverlay);
     padToggleBtn.addEventListener("click", () => {
       userSettings.showDpad = !userSettings.showDpad;
       saveUserSettings();
@@ -5970,7 +6052,6 @@
         cb.classList.toggle("open", portalOpen);
         cb.textContent = portalOpen ? tr.altarOpen : `❖ ${coresCol}/${coresTot}`;
 
-        document.getElementById("movesPar").textContent = `${moves} / PAR ${parMoves}`;
         const comboEl = document.getElementById("comboBadge");
         if (combo > 1) {
           comboEl.textContent = feverLevel >= 3 ? "🔥×3" : (feverLevel >= 2 ? "🔥×2" : `×${combo}`);
@@ -6007,19 +6088,24 @@
         lastStatus = status;
         clearOverlay.classList.toggle("is-hidden", status !== 1);
         if (status === 1) {
-          if (prevStatus !== 1 && isDailyMode) {
-            recordDailyStreak(getTodayDateKey());
-            updateRivalStrip(score, difficulty);
+          if (prevStatus !== 1) {
+            if (isDailyMode) {
+              recordDailyStreak(getTodayDateKey());
+              updateRivalStrip(score, difficulty);
+            }
+            startStageCountdown();
           }
           document.getElementById("clearTitle").textContent = tr.clearTitle(stageNum);
-          const parNote = moves <= parMoves ? "★ PAR!" : `Par ${parMoves}`;
+          const parStat = moves <= parMoves ? `${moves}m / PAR ${parMoves} (★)` : `${moves}m / PAR ${parMoves}`;
           const secTxt = lastClearMs > 0 ? `${(lastClearMs / 1000).toFixed(1)}s` : "";
           const spdTxt = lastSpeedBonus > 0 ? tr.speedLbl(lastSpeedBonus) : "";
           const streak = getActiveDailyStreak();
           const streakNote = isDailyMode && streak > 0 ? `🔥 ${streak}` : "";
           const modeLabel = isDailyMode ? tr.dailyStage : diffLabel(difficulty);
-          const parts = [modeLabel, streakNote, secTxt, spdTxt, `${moves}m (${parNote})`].filter(Boolean);
+          const parts = [modeLabel, streakNote, secTxt, spdTxt, parStat].filter(Boolean);
           document.getElementById("clearStats").textContent = parts.join(" • ");
+        } else if (prevStatus === 1) {
+          clearStageCountdown();
         }
         gameOverOverlay.classList.toggle("is-hidden", status !== 2);
         if (status === 2) {
@@ -6855,7 +6941,7 @@
           pickaxeFx.life -= dt;
           if (pickaxeFx.life <= 0) pickaxeFx = null;
         }
-        engine.step(dt);
+        if (lastStatus !== 1) engine.step(dt);
         const snap = engine.snapshot();
         if (snap && snap.length > 40) drawFrame(snap);
       }
