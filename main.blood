@@ -112,6 +112,15 @@ pub fn game_next_stage(handle: u64) -> i32 {
     } ?? 0
 }
 
+/// Applies Boss Chaser collision damage at the Boss's milli-grid coordinates.
+@export("game_boss_hit")
+pub fn game_boss_hit(handle: u64, bx_milli: i32, by_milli: i32) -> i32 {
+    std.hot.try_with_box_mut<Game, i32>(handle) { mut g =>
+        g.boss_hit(bx_milli, by_milli)
+        1
+    } ?? 0
+}
+
 /// Packs the current frame state into `out` and returns the number of `i32`s written.
 @export("game_snapshot")
 pub fn game_snapshot(handle: u64, mut out: [i32]) -> i32 {

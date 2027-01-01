@@ -381,6 +381,13 @@ pub fn Game.set_tips(mut g: Game, n: i32) {
     g.tips = clamped
 }
 
+/// Applies Boss Chaser collision damage using the engine's shield, heart, and dramatic death pipeline.
+pub fn Game.boss_hit(mut g: Game, bx_milli: i32, by_milli: i32) {
+    if g.status == STATUS_PLAYING {
+        g.damage_player(bx_milli, by_milli)
+    }
+}
+
 pub fn Game.advance_next_stage(mut g: Game) {
     if g.status == STATUS_STAGE_CLEAR {
         let next = g.stage_num + 1

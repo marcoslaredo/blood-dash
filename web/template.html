@@ -1072,6 +1072,45 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
     .reverse-btn.dimmed .rev-cost { border-color: rgba(148, 163, 184, 0.5); color: #cbd5e1; }
+    .idle-hint-btn {
+      position: absolute;
+      inset-inline-end: 10px;
+      bottom: 10px;
+      z-index: 16;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid #f59e0b;
+      background: #0f172a;
+      color: #fde047;
+      opacity: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(245, 158, 11, 0.25);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .idle-hint-btn:active { transform: scale(0.92); }
+    .idle-hint-btn .hint-badge {
+      position: absolute;
+      bottom: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1.5px solid #f59e0b;
+      color: #fef08a;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
     .rev-shard {
       position: fixed;
       z-index: 96;
@@ -1459,6 +1498,12 @@
           </svg>
           <span id="revCostText" class="rev-cost" dir="ltr">-50</span>
         </button>
+
+        <!-- Floating Idle Hint Button (appears after 3s of inactivity, solid opaque seal) -->
+        <button id="btnIdleHint" type="button" class="idle-hint-btn is-hidden" aria-label="Tip" title="Tip">
+          <span style="font-size:22px; line-height:1;" aria-hidden="true">💡</span>
+          <span id="idleHintBadge" class="hint-badge" dir="ltr">3</span>
+        </button>
       </div>
     </div>
 
@@ -1694,6 +1739,18 @@
     </div>
   </div>
 
+  <!-- Pre-Stage Challenge / Boss Warning Modal (every 5th stage) -->
+  <div id="bossWarnModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Boss Stage Warning">
+    <div class="modal-card" style="max-width:316px; text-align:center;">
+      <div id="bossWarnIcon" style="font-size:32px; margin-bottom:4px;">👑⚠️</div>
+      <div id="bossWarnTitle" style="font-size:16px; font-weight:900; color:#f43f5e; margin-bottom:6px;">BOSS STAGE 5!</div>
+      <div id="bossWarnBody" style="font-size:12.5px; color:var(--fg); line-height:1.45; margin-bottom:14px;">
+        Warning: A Boss enemy is active and will hunt you across the board!
+      </div>
+      <button id="btnBossWarnStart" type="button" class="primary-btn" style="background:#e11d48; color:#ffffff;">▶ Start</button>
+    </div>
+  </div>
+
   <!-- Discreet Auto-Save Toast -->
   <div id="saveToast" class="save-toast is-hidden" aria-live="polite">✓ Saved</div>
 
@@ -1915,6 +1972,11 @@
         wallWarnBody: "Cuidado! Quebrar paredes pode mudar os pontos de parada e tornar a fase impossível de concluir. Se travar, use o botão Reiniciar (↺).",
         wallWarnOk: "Entendi",
         savedToast: "✓ Alterações salvas",
+        challengeWarnTitle: (s) => `⚡ Fase Desafio ${s}!`,
+        challengeWarnBody: "Tabuleiro mais intenso e bônus extra de pontuação. Fique atento!",
+        bossWarnTitle: (s) => `👑 FASE BOSS ${s}!`,
+        bossWarnBody: "Atenção: um inimigo Boss está ativo e vai perseguir você pelo tabuleiro!",
+        bossWarnStart: "▶ Começar",
         tipIn: (mmss) => `+1 em ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diário ${dt}`,
         toastSeedLoaded: "🎯 Fase de desafio carregada!",
@@ -2014,6 +2076,11 @@
         wallWarnBody: "Careful! Breaking walls changes stopping points and can make a stage impossible to clear. If you get stuck, use the Retry button (↺).",
         wallWarnOk: "Got it",
         savedToast: "✓ Saved",
+        challengeWarnTitle: (s) => `⚡ Challenge Stage ${s}!`,
+        challengeWarnBody: "Tougher layout with extra bonus points. Stay sharp!",
+        bossWarnTitle: (s) => `👑 BOSS STAGE ${s}!`,
+        bossWarnBody: "Warning: A Boss enemy is active and will hunt you across the board!",
+        bossWarnStart: "▶ Start",
         tipIn: (mmss) => `+1 in ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Daily ${dt}`,
         toastSeedLoaded: "🎯 Challenge stage loaded!",
@@ -2113,6 +2180,11 @@
         wallWarnBody: "¡Cuidado! Romper muros puede cambiar los puntos de parada y hacer la fase imposible. Si te atascas, usa el botón Reintentar (↺).",
         wallWarnOk: "Entendido",
         savedToast: "✓ Guardado",
+        challengeWarnTitle: (s) => `⚡ ¡Fase Desafío ${s}!`,
+        challengeWarnBody: "Tablero más intenso y bono extra de puntos. ¡Atento!",
+        bossWarnTitle: (s) => `👑 ¡FASE JEFE ${s}!`,
+        bossWarnBody: "¡Cuidado: un enemigo Jefe está activo y te perseguirá por el tablero!",
+        bossWarnStart: "▶ Empezar",
         tipIn: (mmss) => `+1 en ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diario ${dt}`,
         toastSeedLoaded: "🎯 ¡Fase de desafío cargada!",
@@ -2212,6 +2284,11 @@
         wallWarnBody: "זהירות! שבירת קירות משנה את נקודות העצירה ועלולה להפוך את השלב לבלתי פתיר. אם נתקעת, השתמש בכפתור נסה שוב (↺).",
         wallWarnOk: "הבנתי",
         savedToast: "✓ נשמר",
+        challengeWarnTitle: (s) => `⚡ שלב אתגר ${s}!`,
+        challengeWarnBody: "לוח מאתגר יותר עם בונוס ניקוד מיוחד. הישאר חד!",
+        bossWarnTitle: (s) => `👑 שלב בוס ${s}!`,
+        bossWarnBody: "אזהרה: אויב בוס פעיל וירדוף אחריך על הלוח!",
+        bossWarnStart: "▶ התחל",
         tipIn: (mmss) => `+1 בעוד ${mmss}`,
         dailyBoardTitle: (dt) => `טופ 8 • יומי ${dt}`,
         toastSeedLoaded: "🎯 שלב אתגר נטען!",
@@ -3985,6 +4062,7 @@
         },
         setTips(n) { g.tips = Math.max(0, Math.min(MAX_TIPS, n | 0)); return g.tips; },
         nextStage() { if (g.status === 1) { const nx = g.stageNum + 1; if (nx % 3 === 1 && g.hearts < MAX_HEARTS) g.hearts++; loadStage(nx); } },
+        bossHit(bx, by) { if (g.status === 0) damage(bx, by); return 1; },
         step(dt) {
           dt = Math.min(50, Math.max(0, dt)); if (!dt) return;
           if (g.shakeMs > 0) g.shakeMs = Math.max(0, g.shakeMs - dt);
@@ -4185,6 +4263,7 @@
 
     let splashOpen = true;
     let wallWarnOpen = false;
+    let bossWarnOpen = false;
     let onboardingOpen = false;
     let coachStep = 0;
     let coachRevForced = false;
@@ -4204,6 +4283,16 @@
     var clearStageSec = 0;
     const wallWarnModal = document.getElementById("wallWarnModal");
     const btnWallWarnOk = document.getElementById("btnWallWarnOk");
+    const bossWarnModal = document.getElementById("bossWarnModal");
+    const btnBossWarnStart = document.getElementById("btnBossWarnStart");
+    const btnIdleHint = document.getElementById("btnIdleHint");
+    const idleHintBadge = document.getElementById("idleHintBadge");
+    let idleHintMs = 0;
+    let lastPlayerMoving = false;
+    let lastHintDir = -1;
+    let bossChaser = null;
+    let lastSnapGrid = null; // { gw, gh, tiles, px, py, invulnMs, status, diff }
+    let warnedBossStageKey = "";
     const saveToastEl = document.getElementById("saveToast");
     const coachOverlay = document.getElementById("coachOverlay");
     const coachSpot = document.getElementById("coachSpot");
@@ -4217,7 +4306,175 @@
     let saveToastHideTimer = null;
 
     function isAnyModalOpen() {
-      return splashOpen || wallWarnOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || wallWarnOpen || bossWarnOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+    }
+
+    // Floating Idle Hint Button (3s inactivity on any stage -> solid opaque seal)
+    function resetIdleHint() {
+      idleHintMs = 0;
+      if (btnIdleHint) btnIdleHint.classList.add("is-hidden");
+    }
+    function syncIdleHintBadge() {
+      if (!idleHintBadge) return;
+      idleHintBadge.textContent = latestState.tips > 0 ? String(latestState.tips) : "+1";
+    }
+    if (btnIdleHint) {
+      btnIdleHint.addEventListener("click", (e) => {
+        e.stopPropagation();
+        resetIdleHint();
+        if (btnTip) btnTip.click();
+      });
+    }
+
+    // Pre-Stage Warning Modal (Challenge Stage in Baby/Easy; Boss Chaser in Hard/Hell)
+    function showBossWarnModal(stageNum, diff) {
+      if (!bossWarnModal) return;
+      const tr = T();
+      const hasChaser = diff >= 2;
+      bossWarnOpen = true;
+      resetIdleHint();
+      const iconEl = document.getElementById("bossWarnIcon");
+      const titleEl = document.getElementById("bossWarnTitle");
+      const bodyEl = document.getElementById("bossWarnBody");
+      if (iconEl) iconEl.textContent = hasChaser ? "👑⚠️" : "⚡❖";
+      if (titleEl) {
+        titleEl.textContent = hasChaser ? tr.bossWarnTitle(stageNum) : tr.challengeWarnTitle(stageNum);
+        titleEl.style.color = hasChaser ? "#f43f5e" : "#f59e0b";
+      }
+      if (bodyEl) bodyEl.textContent = hasChaser ? tr.bossWarnBody : tr.challengeWarnBody;
+      if (btnBossWarnStart) {
+        btnBossWarnStart.textContent = tr.bossWarnStart;
+        btnBossWarnStart.style.background = hasChaser ? "#e11d48" : "#d97706";
+      }
+      bossWarnModal.classList.remove("is-hidden");
+      updateAudioDucking();
+    }
+    function closeBossWarnModal() {
+      if (!bossWarnOpen) return;
+      bossWarnOpen = false;
+      if (bossWarnModal) bossWarnModal.classList.add("is-hidden");
+      updateAudioDucking();
+      playUiClick(660);
+    }
+    if (btnBossWarnStart) btnBossWarnStart.addEventListener("click", closeBossWarnModal);
+    if (bossWarnModal) bossWarnModal.addEventListener("click", (e) => { if (e.target === bossWarnModal) closeBossWarnModal(); });
+
+    // Visible Boss Enemy Chaser (Hard = slow & opportunistic, Hell = fast & relentless)
+    function isBossTileOpen(tiles, gw, gh, x, y) {
+      if (x < 0 || x >= gw || y < 0 || y >= gh) return false;
+      const t = tiles[y * gw + x];
+      return t !== 1 && !(t >= 7 && t <= 10);
+    }
+    function findFarthestOpenCell(tiles, gw, gh, px, py) {
+      const sx = Math.round(px), sy = Math.round(py);
+      let bestX = -1, bestY = -1, bestD = -1;
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+          if (!isBossTileOpen(tiles, gw, gh, x, y)) continue;
+          const t = tiles[y * gw + x];
+          if (t === 2) continue; // avoid static spikes on spawn
+          const d = Math.abs(x - sx) + Math.abs(y - sy);
+          if (d > bestD) { bestD = d; bestX = x; bestY = y; }
+        }
+      }
+      return bestX >= 0 ? { x: bestX, y: bestY } : null;
+    }
+    function spawnBossChaser(tiles, gw, gh, px, py, diff) {
+      if (diff < 2) { bossChaser = null; return; }
+      const spot = findFarthestOpenCell(tiles, gw, gh, px, py);
+      if (!spot) { bossChaser = null; return; }
+      const isHell = diff >= 3;
+      bossChaser = {
+        gx: spot.x, gy: spot.y,
+        px: spot.x, py: spot.y,
+        fromX: spot.x, fromY: spot.y,
+        glideMs: 0,
+        stepIntervalMs: isHell ? 950 : 2200,
+        telegraphDurMs: isHell ? 240 : 380,
+        cooldownMs: isHell ? 1100 : 2400,
+        movesSinceStep: 0,
+        diff
+      };
+    }
+    function bfsNextBossStep(tiles, gw, gh, bx, by, tx, ty) {
+      if (bx === tx && by === ty) return null;
+      const n = gw * gh;
+      const visited = new Uint8Array(n);
+      const firstDir = new Int8Array(n).fill(-1);
+      const qx = new Int16Array(n);
+      const qy = new Int16Array(n);
+      let head = 0, tail = 0;
+      const sIdx = by * gw + bx;
+      visited[sIdx] = 1;
+      qx[tail] = bx; qy[tail] = by; tail++;
+      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      while (head < tail) {
+        const cx = qx[head], cy = qy[head]; head++;
+        const cIdx = cy * gw + cx;
+        for (let d = 0; d < 4; d++) {
+          const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+          if (!isBossTileOpen(tiles, gw, gh, nx, ny)) continue;
+          const nIdx = ny * gw + nx;
+          if (visited[nIdx]) continue;
+          visited[nIdx] = 1;
+          const fd = firstDir[cIdx] === -1 ? d : firstDir[cIdx];
+          firstDir[nIdx] = fd;
+          if (nx === tx && ny === ty) {
+            return { x: bx + dirs[fd][0], y: by + dirs[fd][1] };
+          }
+          qx[tail] = nx; qy[tail] = ny; tail++;
+        }
+      }
+      // Fallback: greedy Manhattan step if player is behind an isolated breakable wall
+      let best = null, bestD = 9999;
+      for (const [dx, dy] of dirs) {
+        const nx = bx + dx, ny = by + dy;
+        if (!isBossTileOpen(tiles, gw, gh, nx, ny)) continue;
+        const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
+        if (dist < bestD) { bestD = dist; best = { x: nx, y: ny }; }
+      }
+      return best;
+    }
+    function tickBossChaser(dt) {
+      if (!bossChaser || !lastSnapGrid || lastSnapGrid.status !== 0 || isAnyModalOpen()) return;
+      const { gw, gh, tiles, px, py, invulnMs } = lastSnapGrid;
+      if (bossChaser.glideMs > 0) {
+        bossChaser.glideMs = Math.max(0, bossChaser.glideMs - dt);
+        const t = 1 - bossChaser.glideMs / 140;
+        bossChaser.px = bossChaser.fromX + (bossChaser.gx - bossChaser.fromX) * t;
+        bossChaser.py = bossChaser.fromY + (bossChaser.gy - bossChaser.fromY) * t;
+      } else {
+        bossChaser.px = bossChaser.gx;
+        bossChaser.py = bossChaser.gy;
+      }
+      bossChaser.cooldownMs = Math.max(0, bossChaser.cooldownMs - dt);
+      if (bossChaser.cooldownMs <= 0) {
+        const next = bfsNextBossStep(tiles, gw, gh, bossChaser.gx, bossChaser.gy, Math.round(px), Math.round(py));
+        if (next) {
+          bossChaser.fromX = bossChaser.px;
+          bossChaser.fromY = bossChaser.py;
+          bossChaser.gx = next.x;
+          bossChaser.gy = next.y;
+          bossChaser.glideMs = 140;
+        }
+        bossChaser.cooldownMs = bossChaser.stepIntervalMs;
+        bossChaser.movesSinceStep = 0;
+      }
+      // Collision check against player
+      if (invulnMs === 0 && engine && engine.bossHit) {
+        const dist = Math.hypot(bossChaser.px - px, bossChaser.py - py);
+        if (dist < 0.62) {
+          engine.bossHit(Math.round(bossChaser.px * 1000), Math.round(bossChaser.py * 1000));
+          // Knock Boss back to farthest cell if player survives via shield/hearts
+          const spot = findFarthestOpenCell(tiles, gw, gh, px, py);
+          if (spot) {
+            bossChaser.gx = bossChaser.px = bossChaser.fromX = spot.x;
+            bossChaser.gy = bossChaser.py = bossChaser.fromY = spot.y;
+            bossChaser.glideMs = 0;
+            bossChaser.cooldownMs = bossChaser.stepIntervalMs + 500;
+          }
+        }
+      }
     }
 
     // Fullscreen API (auto-hidden when unsupported, e.g., iOS Safari)
@@ -4694,6 +4951,13 @@
 
     function sendSwipe(dir, fx, fy) {
       if (!engine || isAnyModalOpen() || breakStunMs > 0) return;
+      resetIdleHint();
+      if (bossChaser && bossChaser.diff === 2) {
+        bossChaser.movesSinceStep += 1;
+        if (bossChaser.movesSinceStep >= 2 && bossChaser.cooldownMs > bossChaser.telegraphDurMs) {
+          bossChaser.cooldownMs = bossChaser.telegraphDurMs;
+        }
+      }
       ensureAudio();
       engine.swipe(dir);
       if (!hasSwipedOnce) {
@@ -5138,6 +5402,7 @@
 
     function openSettingsModal(tab = "settings") {
       clearStageCountdown();
+      resetIdleHint();
       breakStunMs = 0;
       settingsOpen = true;
       pushModalHistory();
@@ -5316,6 +5581,10 @@
       breakStunMs = 0;
       pickaxeFx = null;
       wallStrikeMap.clear();
+      resetIdleHint();
+      bossChaser = null;
+      warnedBossStageKey = "";
+      closeBossWarnModal();
       prevTrackedScore = 0;
       prevTrackedPortal = false;
       prevTrackedFever = 1;
@@ -5434,7 +5703,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #wallWarnModal, #coachOverlay, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #btnIdleHint, #splashScreen, #wallWarnModal, #bossWarnModal, #coachOverlay, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -5998,14 +6267,32 @@
       prevTrackedFever = feverLevel;
 
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost, reverseLeft, reverseCost, isBoss };
+      lastPlayerMoving = snap[20] === 1;
+      lastHintDir = hintDir;
+      syncIdleHintBadge();
+      const tBaseSnap = snapVer >= 7 ? 49 : (snapVer >= 6 ? 46 : (snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40)));
+      const tilesSlice = snap.subarray(tBaseSnap, tBaseSnap + gw * gh);
+      lastSnapGrid = { gw, gh, tiles: tilesSlice, px, py, invulnMs, status, diff: difficulty };
+
       const wallStageKey = `${stageNum}|${seedLo}`;
       if (wallStageKey !== trackedWallStageKey) {
         trackedWallStageKey = wallStageKey;
         wallStrikeMap.clear();
         breakStunMs = 0;
         pickaxeFx = null;
+        resetIdleHint();
+        bossChaser = null;
+        if (isBoss && status === 0 && wallStageKey !== warnedBossStageKey) {
+          warnedBossStageKey = wallStageKey;
+          if (difficulty >= 2) spawnBossChaser(tilesSlice, gw, gh, px, py, difficulty);
+          showBossWarnModal(stageNum, difficulty);
+        }
       }
-      if (status !== 0 && breakStunMs > 0) breakStunMs = 0;
+      if (status !== 0) {
+        if (breakStunMs > 0) breakStunMs = 0;
+        resetIdleHint();
+        if (status === 1) bossChaser = null;
+      }
 
       playSfx(sfxFlags, combo);
       if (sfxFlags & (4096 | 8192)) {
@@ -6949,6 +7236,78 @@
         ctx.globalAlpha = 1;
       }
 
+      // 3. Visible Boss Enemy Chaser (Hard & Hell Boss stages)
+      if (bossChaser && (status === 0 || status === 3)) {
+        const bx = (bossChaser.px + 0.5) * cellW;
+        const by = (bossChaser.py + 0.5) * cellH;
+        const telegraph = bossChaser.cooldownMs <= bossChaser.telegraphDurMs && status === 0;
+        const teleFrac = telegraph ? (1 - bossChaser.cooldownMs / Math.max(1, bossChaser.telegraphDurMs)) : 0;
+        const br = cellW * (0.42 + (telegraph ? 0.05 * Math.sin(teleFrac * Math.PI) : 0.02 * Math.sin(tSec * 6)));
+
+        ctx.save();
+        ctx.translate(bx, by);
+        // Crimson pulsing aura (intensifies right before stepping as a clear telegraph)
+        const auraR = br * (telegraph ? (1.85 + 0.35 * teleFrac) : (1.52 + 0.12 * Math.sin(tSec * 5)));
+        const bg = ctx.createRadialGradient(0, 0, br * 0.25, 0, 0, auraR);
+        bg.addColorStop(0, telegraph ? "rgba(244, 63, 94, 0.72)" : "rgba(225, 29, 72, 0.45)");
+        bg.addColorStop(1, "rgba(225, 29, 72, 0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating crimson arcane ring
+        ctx.save();
+        ctx.rotate(tSec * (bossChaser.diff >= 3 ? 3.8 : 2.1));
+        ctx.strokeStyle = telegraph ? "#fde047" : "#f43f5e";
+        ctx.lineWidth = Math.max(1.8, cellW * (telegraph ? 0.07 : 0.048));
+        ctx.setLineDash([br * 0.6, br * 0.35]);
+        ctx.beginPath();
+        ctx.arc(0, 0, br * 1.18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // High-contrast obsidian horned diamond/sentinel silhouette
+        ctx.fillStyle = "#0b0d14";
+        ctx.strokeStyle = telegraph ? "#fde047" : "#fb7185";
+        ctx.lineWidth = Math.max(2.0, cellW * 0.065);
+        ctx.beginPath();
+        ctx.moveTo(0, -br * 1.06);
+        ctx.lineTo(br * 0.52, -br * 0.52);
+        ctx.lineTo(br * 1.02, -br * 0.12);
+        ctx.lineTo(br * 0.76, br * 0.74);
+        ctx.lineTo(0, br * 0.96);
+        ctx.lineTo(-br * 0.76, br * 0.74);
+        ctx.lineTo(-br * 1.02, -br * 0.12);
+        ctx.lineTo(-br * 0.52, -br * 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crimson inner core crest
+        ctx.fillStyle = "#e11d48";
+        ctx.beginPath();
+        ctx.moveTo(0, -br * 0.62);
+        ctx.lineTo(br * 0.38, -br * 0.18);
+        ctx.lineTo(0, br * 0.42);
+        ctx.lineTo(-br * 0.38, -br * 0.18);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing golden-amber eyes tracking the player
+        const ang = Math.atan2(py - bossChaser.py, px - bossChaser.px);
+        const ex = Math.cos(ang) * br * 0.14;
+        const ey = Math.sin(ang) * br * 0.14;
+        ctx.fillStyle = telegraph ? "#ffffff" : "#fde047";
+        const er = Math.max(2.0, br * 0.17);
+        ctx.beginPath();
+        ctx.arc(ex - br * 0.28, ey - br * 0.10, er, 0, Math.PI * 2);
+        ctx.arc(ex + br * 0.28, ey - br * 0.10, er, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       const pColors = [pal.playerGlow, pal.gem, pal.core, pal.portal, pal.hazard, "#0ea5e9", pal.warp];
       for (let k = 0; k < nPart; k++) {
         const b = partStart + k * 5;
@@ -7048,9 +7407,21 @@
             if (v.shakeMs > 0) v.shakeMs = Math.max(0, v.shakeMs - dt);
           }
         }
+        if (lastStatus === 0 && !lastPlayerMoving && lastHintDir < 0) {
+          idleHintMs += dt;
+          if (idleHintMs >= 3000 && btnIdleHint && btnIdleHint.classList.contains("is-hidden")) {
+            syncIdleHintBadge();
+            btnIdleHint.classList.remove("is-hidden");
+          }
+        } else {
+          resetIdleHint();
+        }
+        tickBossChaser(dt);
         if (lastStatus !== 1) engine.step(dt);
         const snap = engine.snapshot();
         if (snap && snap.length > 40) drawFrame(snap);
+      } else {
+        resetIdleHint();
       }
       requestAnimationFrame(loop);
     }
@@ -7110,6 +7481,7 @@
           setTips: (n) => (w.game_set_tips ? w.game_set_tips(handle, n) : n),
           reverse: () => (w.game_reverse ? w.game_reverse(handle) : 0),
           nextStage: () => w.game_next_stage(handle),
+          bossHit: (bx, by) => (w.game_boss_hit ? w.game_boss_hit(handle, bx, by) : 0),
           snapshot: () => {
             const n = w.game_snapshot(handle, snapPtr, SNAP_CAP);
             return n > 0 ? new Int32Array(w.memory.buffer, snapPtr, n) : null;
