@@ -4166,6 +4166,7 @@
       btnFullscreen.textContent = active ? "🗗" : "⛶";
       btnFullscreen.setAttribute("aria-pressed", active ? "true" : "false");
       btnFullscreen.title = T().fullscreenTitle;
+      if (typeof syncInstallAppUi === "function") syncInstallAppUi();
     }
     if (btnFullscreen) {
       btnFullscreen.addEventListener("click", () => {
@@ -4559,17 +4560,14 @@
     let deferredPrompt = null;
     const installAppRow = document.getElementById("installAppRow");
     const btnInstallApp = document.getElementById("btnInstallApp");
-    function isRunningInstalledPwa() {
-      return Boolean(
-        (window.matchMedia && (
-          window.matchMedia("(display-mode: standalone)").matches ||
-          window.matchMedia("(display-mode: fullscreen)").matches
-        )) || window.navigator.standalone === true
-      );
-    }
+    const isInstalledPWA = () => Boolean(
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !(document.fullscreenElement || document.webkitFullscreenElement))
+    );
     function syncInstallAppUi() {
       if (!installAppRow) return;
-      installAppRow.classList.toggle("is-hidden", !deferredPrompt || isRunningInstalledPwa());
+      installAppRow.classList.toggle("is-hidden", !deferredPrompt || isInstalledPWA());
     }
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
