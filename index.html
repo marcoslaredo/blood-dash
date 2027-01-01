@@ -457,6 +457,27 @@
       color: var(--fg);
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     }
+    .modal-card-sticky {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
+    }
+    .modal-sticky-head {
+      flex-shrink: 0;
+      padding: 12px 14px 8px;
+      background: var(--glass-strong);
+      border-bottom: 1px solid var(--glass-divider);
+      z-index: 2;
+    }
+    .modal-scroll-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 10px 14px 14px;
+    }
 
     /* Scoreboard Rows */
     .score-list {
@@ -1377,16 +1398,19 @@
 
   <!-- Settings & About Modal -->
   <div id="settingsModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Settings and About">
-    <div class="modal-card">
-      <div class="hud-row" style="margin-bottom:8px;">
-        <div style="display:flex; align-items:center; gap:7px;">
-          <span style="font-size:18px; line-height:1;">⚙</span>
-          <div id="settingsHeading" style="font-size:16px; font-weight:800; line-height:1.1;">Settings</div>
+    <div class="modal-card modal-card-sticky">
+      <div class="modal-sticky-head">
+        <div class="hud-row">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span style="font-size:18px; line-height:1;">⚙</span>
+            <div id="settingsHeading" style="font-size:16px; font-weight:800; line-height:1.1;">Settings</div>
+          </div>
+          <button id="btnCloseSettingsX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
         </div>
-        <button id="btnCloseSettingsX" type="button" aria-label="Close" style="width:30px; height:30px; border-radius:8px; border:1px solid var(--btn-border); background:var(--btn-bg); color:var(--fg); font-size:15px; cursor:pointer;">✕</button>
       </div>
 
-      <div class="seg-tabs" role="tablist">
+      <div class="modal-scroll-body">
+        <div class="seg-tabs" role="tablist">
         <button id="tabBtnSettings" type="button" class="seg-btn active" role="tab">⚙ Settings</button>
         <button id="tabBtnAbout" type="button" class="seg-btn" role="tab">ℹ About</button>
       </div>
@@ -1445,6 +1469,10 @@
             <span id="lblReplayTut">🎓 Interactive Tutorial</span>
             <button id="btnReplayTut" type="button" class="toggle-pill">Replay</button>
           </div>
+          <div id="installAppRow" class="toggle-row is-hidden">
+            <span id="lblInstallApp">📲 Install App</span>
+            <button id="btnInstallApp" type="button" class="toggle-pill on">Install</button>
+          </div>
         </div>
 
         <!-- Language Selector -->
@@ -1482,6 +1510,7 @@
             <a href="https://github.com/marcoslaredo/blood-dash" target="_blank" rel="noopener noreferrer" class="auth-fallback-link">github.com/marcoslaredo/blood-dash</a>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -1721,6 +1750,8 @@
         fullscreenTitle: "Tela cheia",
         replayTutLbl: "🎓 Tutorial Interativo",
         replayTutBtn: "Rever",
+        installAppLbl: "📲 Instalar App",
+        installAppBtn: "Instalar",
         coachSkip: "Pular",
         coachNext: "Próximo",
         coachDone: "Concluir",
@@ -1798,6 +1829,8 @@
         fullscreenTitle: "Fullscreen",
         replayTutLbl: "🎓 Interactive Tutorial",
         replayTutBtn: "Replay",
+        installAppLbl: "📲 Install App",
+        installAppBtn: "Install",
         coachSkip: "Skip",
         coachNext: "Next",
         coachDone: "Done",
@@ -1875,6 +1908,8 @@
         fullscreenTitle: "Pantalla completa",
         replayTutLbl: "🎓 Tutorial Interactivo",
         replayTutBtn: "Ver",
+        installAppLbl: "📲 Instalar App",
+        installAppBtn: "Instalar",
         coachSkip: "Saltar",
         coachNext: "Siguiente",
         coachDone: "Listo",
@@ -1952,6 +1987,8 @@
         fullscreenTitle: "מסך מלא",
         replayTutLbl: "🎓 הדרכה אינטראקטיבית",
         replayTutBtn: "הצג שוב",
+        installAppLbl: "📲 התקן אפליקציה",
+        installAppBtn: "התקן",
         coachSkip: "דלג",
         coachNext: "הבא",
         coachDone: "סיום",
@@ -4204,6 +4241,8 @@
       setTxt("lblThemeMode", tr.themeLbl);
       setTxt("lblReplayTut", tr.replayTutLbl);
       setTxt("btnReplayTut", tr.replayTutBtn);
+      setTxt("lblInstallApp", tr.installAppLbl);
+      setTxt("btnInstallApp", tr.installAppBtn);
       setTxt("setLangTitle", tr.secLang);
       syncFullscreenUi();
       if (onboardingOpen) renderCoachStep();
@@ -4306,8 +4345,82 @@
       updateAudioDucking();
     }
 
+    // In-app PWA Install button (beforeinstallprompt)
+    let deferredPrompt = null;
+    const installAppRow = document.getElementById("installAppRow");
+    const btnInstallApp = document.getElementById("btnInstallApp");
+    function isRunningInstalledPwa() {
+      return Boolean(
+        (window.matchMedia && (
+          window.matchMedia("(display-mode: standalone)").matches ||
+          window.matchMedia("(display-mode: fullscreen)").matches
+        )) || window.navigator.standalone === true
+      );
+    }
+    function syncInstallAppUi() {
+      if (!installAppRow) return;
+      installAppRow.classList.toggle("is-hidden", !deferredPrompt || isRunningInstalledPwa());
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      syncInstallAppUi();
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredPrompt = null;
+      syncInstallAppUi();
+    });
+    if (btnInstallApp) {
+      btnInstallApp.addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        playUiClick(680);
+        const promptEvt = deferredPrompt;
+        deferredPrompt = null;
+        syncInstallAppUi();
+        try {
+          await promptEvt.prompt();
+          await promptEvt.userChoice;
+        } catch (_) {}
+      });
+    }
+    syncInstallAppUi();
+
+    // Lightweight History API handling so mobile Back closes open modals
+    let modalHistoryPushed = false;
+    let closingFromPopstate = false;
+    function pushModalHistory() {
+      if (modalHistoryPushed) return;
+      try {
+        if (window.history && window.history.pushState) {
+          window.history.pushState({ runeDashModal: true }, "");
+          modalHistoryPushed = true;
+        }
+      } catch (_) {}
+    }
+    function popModalHistoryIfNoneOpen() {
+      if (!modalHistoryPushed || closingFromPopstate) return;
+      if (settingsOpen || scoresOpen || nickModalOpen) return;
+      modalHistoryPushed = false;
+      try {
+        if (window.history && window.history.back) window.history.back();
+      } catch (_) {}
+    }
+    window.addEventListener("popstate", () => {
+      if (!modalHistoryPushed && !settingsOpen && !scoresOpen && !nickModalOpen) return;
+      modalHistoryPushed = false;
+      closingFromPopstate = true;
+      try {
+        if (nickModalOpen) closeNickRestartModal();
+        if (settingsOpen) closeSettingsModal();
+        if (scoresOpen) closeScoresModal();
+      } finally {
+        closingFromPopstate = false;
+      }
+    });
+
     function openSettingsModal(tab = "settings") {
       settingsOpen = true;
+      pushModalHistory();
       document.getElementById("aboutEngineVal").textContent = engineLabel;
       const isAbout = tab === "about";
       document.getElementById("settingsTabBody").classList.toggle("is-hidden", isAbout);
@@ -4315,16 +4428,19 @@
       document.getElementById("tabBtnSettings").classList.toggle("active", !isAbout);
       document.getElementById("tabBtnAbout").classList.toggle("active", isAbout);
       syncSettingsInputs();
+      syncInstallAppUi();
       settingsModal.classList.remove("is-hidden");
       playUiClick(620);
       updateAudioDucking();
     }
 
     function closeSettingsModal() {
+      if (!settingsOpen) return;
       settingsOpen = false;
       settingsModal.classList.add("is-hidden");
       playUiClick(520);
       updateAudioDucking();
+      popModalHistoryIfNoneOpen();
     }
 
     function toggleMuteAll() {
@@ -4402,23 +4518,27 @@
     function openScoresModal() {
       selectedBoardDiff = isDailyMode ? "daily" : clampDiff(latestState.difficulty);
       scoresOpen = true;
+      pushModalHistory();
       refreshScoresModal();
       scoreModal.classList.remove("is-hidden");
       playUiClick(620);
       updateAudioDucking();
     }
     function closeScoresModal() {
+      if (!scoresOpen) return;
       scoresOpen = false;
       scoreModal.classList.add("is-hidden");
       updateAudioDucking();
+      popModalHistoryIfNoneOpen();
     }
 
     function openNickActionModal(action) {
       const tr = T();
       pendingAction = action;
+      nickModalOpen = true;
+      pushModalHistory();
       closeScoresModal();
       setPaused(false);
-      nickModalOpen = true;
       const diffName = diffLabel(latestState.difficulty);
       document.getElementById("nickModalSub").textContent =
         `${latestState.score.toLocaleString()} pts • ${tr.stage} ${latestState.stage} (${diffName})`;
@@ -4443,10 +4563,12 @@
     }
 
     function closeNickRestartModal() {
+      if (!nickModalOpen) return;
       nickModalOpen = false;
       pendingAction = null;
       nickModal.classList.add("is-hidden");
       updateAudioDucking();
+      popModalHistoryIfNoneOpen();
     }
 
     function executePendingAction(action) {
