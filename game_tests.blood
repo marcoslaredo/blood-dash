@@ -566,3 +566,51 @@ test "breakable walls crack and break on consecutive hits, reverse dash works on
     assert g.score == 200 - REVERSE_COST_MIN
     assert !g.reverse_dash()
 }
+
+test "portal exit sliding into spike with active i-frames never tunnels past spike" {
+    let g = Game.new(777)
+    let gw = g.stage.width
+    g.stage.sentinels.clear()
+    for i in 0..g.stage.tiles.len() {
+        g.stage.tiles[i] = TILE_EMPTY
+    }
+    for x in 0..gw {
+        g.stage.tiles[cell_idx(gw, x, 0)] = TILE_WALL
+        g.stage.tiles[cell_idx(gw, x, g.stage.height - 1)] = TILE_WALL
+    }
+    for y in 0..g.stage.height {
+        g.stage.tiles[cell_idx(gw, 0, y)] = TILE_WALL
+        g.stage.tiles[cell_idx(gw, gw - 1, y)] = TILE_WALL
+    }
+    // Warp A at (2, 1) -> Warp B at (4, 1), static spike directly below Warp B at (4, 2)
+    let wa = cell_idx(gw, 2, 1)
+    let wb = cell_idx(gw, 4, 1)
+    g.stage.tiles[wa] = TILE_WARP_A
+    g.stage.tiles[wb] = TILE_WARP_B
+    g.stage.warp_a_idx = wa.to_i32()
+    g.stage.warp_b_idx = wb.to_i32()
+    g.stage.tiles[cell_idx(gw, 4, 2)] = TILE_SPIKE
+    g.cell_x = 1
+    g.cell_y = 1
+    g.player_x_milli = 1000
+    g.player_y_milli = 1000
+    g.hearts = 4
+    g.invuln_ms = 1100
+    g.has_shield = false
+    g.status = STATUS_PLAYING
+
+    // Dash right into Warp A -> exits at Warp B (4, 1)
+    g.swipe(DIR_RIGHT)
+    for _ in 0..10 { g.step(30) }
+    assert g.cell_x == 4 && g.cell_y == 1 && !g.is_moving
+
+    // Dash down into spike at (4, 2) while invuln_ms is still > 0
+    assert g.invuln_ms > 0
+    g.swipe(DIR_DOWN)
+    for _ in 0..10 { g.step(30) }
+    assert g.status == STATUS_DYING
+    assert g.cell_y == 2
+    assert !g.is_moving
+    assert g.hearts == 3
+}
+
