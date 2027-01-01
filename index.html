@@ -1706,8 +1706,8 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.3.0 - 955fc86</span></div>
-          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.01 - 12:53</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.3.0 - 6ad8c2c</span></div>
+          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.01 - 13:00</span></div>
           <div class="about-kv" style="align-items:flex-start;"><span id="abLblCreators" class="about-k">Authors</span><span class="about-v" style="text-align:end; line-height:1.35;">Marcos Laredo<br />Gemini Helium<br />Antigravity</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">WASM</span></div>
@@ -1904,8 +1904,8 @@
     const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.3.0 - 955fc86";
-    const BUILD_DATE = "2027.01.01 - 12:53";
+    const APP_VERSION = "v2.3.0 - 6ad8c2c";
+    const BUILD_DATE = "2027.01.01 - 13:00";
     window.APP_VERSION = APP_VERSION;
     window.BUILD_DATE = BUILD_DATE;
     console.info(`❖ Rune Dash ${APP_VERSION} (${BUILD_DATE} UTC)`);
@@ -7042,9 +7042,13 @@
       ctx.globalAlpha = 1;
 
       const blink = invulnMs > 0 && Math.floor(invulnMs / 70) % 2 === 0;
+      const isStunned = breakStunMs > 0 && status === 0;
+      const stunFrac = isStunned ? Math.max(0, Math.min(1, breakStunMs / 1000)) : 0;
+      const stunSway = isStunned ? Math.sin((1 - stunFrac) * Math.PI * 5.0) * 0.24 * stunFrac : 0;
+
       if (!blink && status !== 2) {
         let sxScale = 1, syScale = 1;
-        if (squashMs > 0) {
+        if (!isStunned && squashMs > 0) {
           if (squashDir >= 4) {
             const d = squashDir - 4, amt = Math.min(1, squashMs / 90) * 0.24;
             if (d === 1 || d === 3) { sxScale = 1 + amt; syScale = 1 - amt * 0.72; }
@@ -7056,7 +7060,20 @@
           }
         }
         const pr = cellW * 0.35;
-        ctx.save(); ctx.translate(pCx, pCy); ctx.scale(sxScale, syScale);
+        ctx.save();
+        if (isStunned) {
+          const sitEase = Math.min(1, stunFrac * 3.5);
+          sxScale = 1 + 0.16 * sitEase;
+          syScale = 1 - 0.20 * sitEase;
+          // Anchor at bottom-center so the base stays planted while the top sways dizzy left/right
+          ctx.translate(pCx, pCy + pr + pr * 0.14 * sitEase);
+          ctx.transform(1, 0, stunSway, 1, 0, 0);
+          ctx.scale(sxScale, syScale);
+          ctx.translate(0, -pr);
+        } else {
+          ctx.translate(pCx, pCy);
+          ctx.scale(sxScale, syScale);
+        }
         if (feverLevel >= 2) {
           const fRad = pr * (1.62 + 0.18 * Math.sin(tSec * 14));
           const fg = ctx.createRadialGradient(0, 0, pr * 0.5, 0, 0, fRad);
@@ -7095,27 +7112,42 @@
           ctx.fillStyle = pal.player; roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.42); ctx.fill(); ctx.shadowBlur = 0;
         }
 
-        let ex = 0, ey = 0;
-        if (moveDir === 0) ey = -pr * 0.22; else if (moveDir === 1) ex = pr * 0.22; else if (moveDir === 2) ey = pr * 0.22; else if (moveDir === 3) ex = -pr * 0.22;
-        ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.17;
-        ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.fill();
-        if (isLight) {
-          ctx.fillStyle = "#ffffff";
+        if (isStunned) {
+          // Dizzy X X eyes inside the swaying upper face
+          const xr = pr * 0.19;
+          const ey = -pr * 0.08;
+          ctx.strokeStyle = pal.playerEye;
+          ctx.lineWidth = Math.max(2.0, pr * 0.14);
+          ctx.lineCap = "round";
           ctx.beginPath();
-          ctx.arc(ex - pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
-          ctx.arc(ex + pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
-          ctx.fill();
+          for (const cxEye of [-pr * 0.28, pr * 0.28]) {
+            ctx.moveTo(cxEye - xr, ey - xr); ctx.lineTo(cxEye + xr, ey + xr);
+            ctx.moveTo(cxEye + xr, ey - xr); ctx.lineTo(cxEye - xr, ey + xr);
+          }
+          ctx.stroke();
+        } else {
+          let ex = 0, ey = 0;
+          if (moveDir === 0) ey = -pr * 0.22; else if (moveDir === 1) ex = pr * 0.22; else if (moveDir === 2) ey = pr * 0.22; else if (moveDir === 3) ex = -pr * 0.22;
+          ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.17;
+          ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.fill();
+          if (isLight) {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(ex - pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
+            ctx.arc(ex + pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
       }
 
-      // 1. Post-Break Stun Feedback (1.0s): 4 spinning yellow/white stars orbiting over player's head
-      if (breakStunMs > 0 && status === 0) {
-        const frac = Math.max(0, Math.min(1, breakStunMs / 1000));
+      // 1. Post-Break Stun Feedback (1.0s): 4 spinning yellow/white stars orbiting over player's swaying head
+      if (isStunned) {
+        const frac = stunFrac;
         const alpha = Math.min(1, frac * 4.0);
         const pr = cellW * 0.35;
-        const haloX = pCx;
-        const haloY = pCy - pr * 1.24;
+        const haloX = pCx - stunSway * pr * 1.7;
+        const haloY = pCy - pr * 0.96;
         const rx = pr * 0.96;
         const ry = pr * 0.30;
         const baseAng = (1 - frac) * Math.PI * 5.6;
