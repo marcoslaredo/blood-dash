@@ -960,24 +960,43 @@
       color: rgba(244, 244, 245, 0.9);
       text-align: start;
     }
-    .splash-play-btn {
+    .splash-progress-wrap {
       width: 100%;
       max-width: 240px;
-      padding: 13px 22px;
-      border-radius: 14px;
-      border: 1px solid rgba(251, 191, 36, 0.65);
-      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
-      color: #18181b;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
     }
-    .splash-play-btn:active { transform: scale(0.97); }
+    .splash-progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .splash-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fde68a);
+      animation: splashFill 3s linear forwards;
+    }
+    @keyframes splashFill {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+    .splash-countdown {
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(244, 244, 245, 0.72);
+      letter-spacing: 0.02em;
+    }
     @media (prefers-reduced-motion: reduce) {
       .splash-screen { transition: none; }
       .splash-rune { animation: none; }
+      .splash-progress-fill { animation: none; width: 100%; }
       .reverse-btn.shattering { animation: none; opacity: 0; }
     }
     /* Dedicated 52px Arcane Rune Seal Reverse Button (UNO-Reverse SVG + Long-Press Drag + 6-Shard Shatter) */
@@ -1260,7 +1279,10 @@
       <div id="splashTip2">❖ Collect crystals to awaken the Altar</div>
       <div id="splashTip3">⚠ Avoid crimson hazards &amp; chain combos</div>
     </div>
-    <button id="btnStartSplash" type="button" class="splash-play-btn">▶ Play</button>
+    <div class="splash-progress-wrap" aria-live="polite">
+      <div class="splash-progress-track" aria-hidden="true"><div class="splash-progress-fill"></div></div>
+      <div id="splashCountdown" class="splash-countdown">Starting in 3…</div>
+    </div>
   </div>
 
   <div id="appWindow" class="app-window">
@@ -1876,7 +1898,7 @@
         splashTip1: "👆 Deslize para cruzar entre paredes arcanas",
         splashTip2: "❖ Colete os cristais para acender o Altar",
         splashTip3: "⚠ Desvie dos inimigos rubros e encadeie combos",
-        splashPlay: "▶ Jogar",
+        splashCountdown: (s) => `Iniciando em ${s}… • Toque p/ pular`,
         revBtn: "↩ Reverso", bossTag: "👑 BOSS", riskPop: "⚡ RISCO!",
         revNeed: (c) => `Precisa de ${c} pts durante o dash para Reverso`,
         wallWarnTitle: "Cuidado com os batentes!",
@@ -1975,7 +1997,7 @@
         splashTip1: "👆 Swipe to dash between arcane walls",
         splashTip2: "❖ Collect crystals to awaken the Altar",
         splashTip3: "⚠ Avoid crimson hazards & chain combos",
-        splashPlay: "▶ Play",
+        splashCountdown: (s) => `Starting in ${s}… • Tap to skip`,
         revBtn: "↩ Reverse", bossTag: "👑 BOSS", riskPop: "⚡ RISK!",
         revNeed: (c) => `Need ${c} pts mid-dash to Reverse`,
         wallWarnTitle: "Watch your stops!",
@@ -2074,7 +2096,7 @@
         splashTip1: "👆 Desliza para cruzar entre muros arcanos",
         splashTip2: "❖ Recoge cristales para encender el Altar",
         splashTip3: "⚠ Esquiva enemigos carmesí y encadena combos",
-        splashPlay: "▶ Jugar",
+        splashCountdown: (s) => `Iniciando en ${s}… • Toca p/ saltar`,
         revBtn: "↩ Reverso", bossTag: "👑 JEFE", riskPop: "⚡ ¡RIESGO!",
         revNeed: (c) => `Necesitas ${c} pts en el dash para Reverso`,
         wallWarnTitle: "¡Cuidado con los topes!",
@@ -2173,7 +2195,7 @@
         splashTip1: "👆 החלק כדי לזנק בין קירות הרונות",
         splashTip2: "❖ אסוף קריסטלים כדי להאיר את המזבח",
         splashTip3: "⚠ הימנע מאויבים אדומים וצבור קומבו",
-        splashPlay: "▶ שחק",
+        splashCountdown: (s) => `מתחיל בעוד ${s}… • הקש לדילוג`,
         revBtn: "↩ אחורה", bossTag: "👑 בוס", riskPop: "⚡ סיכון!",
         revNeed: (c) => `נדרשות ${c} נק׳ בזמן תנועה לאחורה`,
         wallWarnTitle: "זהירות עם נקודות העצירה!",
@@ -4155,7 +4177,10 @@
     const WALL_WARN_KEY = "blood_dash_wall_warn_v1";
     const ONBOARDING_STORAGE_KEY = "rune_dash_onboarding_v1";
     const splashScreenEl = document.getElementById("splashScreen");
-    const btnStartSplash = document.getElementById("btnStartSplash");
+    const splashCountdownEl = document.getElementById("splashCountdown");
+    let splashSec = 3;
+    let splashAutoTimer = null;
+    let splashTickTimer = null;
     const wallWarnModal = document.getElementById("wallWarnModal");
     const btnWallWarnOk = document.getElementById("btnWallWarnOk");
     const saveToastEl = document.getElementById("saveToast");
@@ -4356,9 +4381,28 @@
     if (btnWallWarnOk) btnWallWarnOk.addEventListener("click", closeWallWarn);
     if (wallWarnModal) wallWarnModal.addEventListener("click", (e) => { if (e.target === wallWarnModal) closeWallWarn(); });
 
-    function dismissSplash() {
+    function armFirstGestureAudioUnlock() {
+      const unlock = () => {
+        ensureAudio();
+        document.removeEventListener("pointerdown", unlock);
+        document.removeEventListener("touchstart", unlock);
+        document.removeEventListener("keydown", unlock);
+      };
+      document.addEventListener("pointerdown", unlock, { passive: true });
+      document.addEventListener("touchstart", unlock, { passive: true });
+      document.addEventListener("keydown", unlock, { passive: true });
+    }
+    armFirstGestureAudioUnlock();
+
+    function clearSplashTimers() {
+      if (splashAutoTimer) { clearTimeout(splashAutoTimer); splashAutoTimer = null; }
+      if (splashTickTimer) { clearInterval(splashTickTimer); splashTickTimer = null; }
+    }
+
+    function dismissSplash(fromUserGesture = false) {
       if (!splashOpen || !splashScreenEl) return;
-      ensureAudio();
+      clearSplashTimers();
+      if (fromUserGesture) ensureAudio();
       splashOpen = false;
       updateAudioDucking();
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4373,7 +4417,15 @@
         startOnboarding(false);
       }, 920);
     }
-    if (btnStartSplash) btnStartSplash.addEventListener("click", dismissSplash);
+
+    if (splashScreenEl) {
+      splashScreenEl.addEventListener("click", () => dismissSplash(true));
+      splashTickTimer = setInterval(() => {
+        splashSec = Math.max(1, splashSec - 1);
+        if (splashCountdownEl) splashCountdownEl.textContent = T().splashCountdown(splashSec);
+      }, 1000);
+      splashAutoTimer = setTimeout(() => dismissSplash(false), 3000);
+    }
 
     function updateAudioDucking() {
       audioDucked = isAnyModalOpen() || lastStatus === 2;
@@ -4426,7 +4478,7 @@
       setTxt("splashTip1", tr.splashTip1);
       setTxt("splashTip2", tr.splashTip2);
       setTxt("splashTip3", tr.splashTip3);
-      setTxt("btnStartSplash", tr.splashPlay);
+      setTxt("splashCountdown", tr.splashCountdown(splashSec));
       setTxt("btnDaily", tr.dailyBtn);
       document.querySelectorAll("button[data-diff]").forEach((btn) => {
         btn.textContent = diffLabel(Number(btn.dataset.diff));
