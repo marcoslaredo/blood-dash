@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#101216" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Rune Dash" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" href="data:," />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>Rune Dash — Full-Screen Mobile Arcade (Blood -> WASM)</title>
   <style>
     * { box-sizing: border-box; }
@@ -1050,6 +1054,82 @@
       text-decoration: underline;
     }
     .is-hidden { display: none !important; }
+    @media (max-width: 390px) {
+      .theme-btn { width: 24px; font-size: 12px; }
+    }
+    .coach-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      pointer-events: auto;
+    }
+    .coach-spot {
+      position: fixed;
+      border-radius: 12px;
+      border: 2px solid #f59e0b;
+      box-shadow: 0 0 0 9999px rgba(6, 8, 12, 0.74), 0 0 18px rgba(245, 158, 11, 0.55);
+      pointer-events: none;
+      transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+    }
+    .coach-card {
+      position: fixed;
+      width: min(300px, calc(100vw - 24px));
+      background: var(--glass-strong);
+      border: 1px solid var(--gold-border);
+      border-radius: 14px;
+      padding: 11px 13px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: top 0.22s ease, left 0.22s ease;
+    }
+    .coach-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      font-weight: 600;
+    }
+    .coach-step {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--gold-bg);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .coach-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .coach-btn-skip {
+      background: transparent;
+      border: none;
+      color: var(--fg-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+    .coach-btn-next {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border: none;
+      color: #111216;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .coach-btn-next:active { transform: scale(0.95); }
   </style>
 </head>
 <body>
@@ -1083,6 +1163,7 @@
           <button id="btnRetryTop" type="button" class="theme-btn" aria-label="Retry Stage" title="Retry Stage">↺</button>
           <button id="btnMuteTop" type="button" class="theme-btn" aria-label="Mute or Unmute Audio" title="Mute / Unmute">🔊</button>
           <button id="btnPause" type="button" class="theme-btn" aria-label="Pause Game" title="Pause">⏸</button>
+          <button id="btnFullscreen" type="button" class="theme-btn is-hidden" aria-label="Fullscreen" title="Fullscreen">⛶</button>
           <button id="btnSettings" type="button" class="theme-btn" aria-label="Settings and About" title="Settings">⚙</button>
         </div>
       </div>
@@ -1360,6 +1441,10 @@
             <span id="lblThemeMode">☀ Theme</span>
             <button id="togThemeMode" type="button" class="toggle-pill on">Dark</button>
           </div>
+          <div class="toggle-row">
+            <span id="lblReplayTut">🎓 Interactive Tutorial</span>
+            <button id="btnReplayTut" type="button" class="toggle-pill">Replay</button>
+          </div>
         </div>
 
         <!-- Language Selector -->
@@ -1441,6 +1526,21 @@
           <button id="btnNickSkipRestart" type="button" class="secondary-btn">Skip</button>
           <button id="btnNickCancel" type="button" class="secondary-btn">Cancel</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Session Onboarding Coach Marks -->
+  <div id="coachOverlay" class="coach-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Tutorial">
+    <div id="coachSpot" class="coach-spot"></div>
+    <div id="coachCard" class="coach-card">
+      <div class="coach-top">
+        <span id="coachStepBadge" class="coach-step">1/4</span>
+        <span id="coachText"></span>
+      </div>
+      <div class="coach-actions">
+        <button id="btnCoachSkip" type="button" class="coach-btn-skip">Skip</button>
+        <button id="btnCoachNext" type="button" class="coach-btn-next">Next</button>
       </div>
     </div>
   </div>
@@ -1617,7 +1717,19 @@
         tipIn: (mmss) => `+1 em ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diário ${dt}`,
         toastSeedLoaded: "🎯 Fase de desafio carregada!",
-        rewardTipToast: "🎁 +1 Dica recebida!"
+        rewardTipToast: "🎁 +1 Dica recebida!",
+        fullscreenTitle: "Tela cheia",
+        replayTutLbl: "🎓 Tutorial Interativo",
+        replayTutBtn: "Rever",
+        coachSkip: "Pular",
+        coachNext: "Próximo",
+        coachDone: "Concluir",
+        coachSteps: [
+          "Escolha a dificuldade ou encare o Desafio Diário.",
+          "Veja o ranking global/diário (🏆) ou reinicie se travar (↺).",
+          "Ajuste áudio, idioma, tema e barra inferior nas Configurações.",
+          "Selo de Reverso: 1× por fase no dash — segure para arrastar."
+        ]
       },
       en: {
         stage: "STAGE", dailyStage: "DAILY", dailyBtn: "📅 Daily",
@@ -1682,7 +1794,19 @@
         tipIn: (mmss) => `+1 in ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Daily ${dt}`,
         toastSeedLoaded: "🎯 Challenge stage loaded!",
-        rewardTipToast: "🎁 +1 Tip granted!"
+        rewardTipToast: "🎁 +1 Tip granted!",
+        fullscreenTitle: "Fullscreen",
+        replayTutLbl: "🎓 Interactive Tutorial",
+        replayTutBtn: "Replay",
+        coachSkip: "Skip",
+        coachNext: "Next",
+        coachDone: "Done",
+        coachSteps: [
+          "Pick a difficulty mode or jump into the Daily Run.",
+          "Check global/daily leaderboards (🏆) or retry if stuck (↺).",
+          "Customize audio, language, theme & bottom bar in Settings.",
+          "Reverse Seal: 1× per stage mid-dash — long-press to drag."
+        ]
       },
       es: {
         stage: "FASE", dailyStage: "DIARIO", dailyBtn: "📅 Diario",
@@ -1747,7 +1871,19 @@
         tipIn: (mmss) => `+1 en ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diario ${dt}`,
         toastSeedLoaded: "🎯 ¡Fase de desafío cargada!",
-        rewardTipToast: "🎁 ¡+1 Pista recibida!"
+        rewardTipToast: "🎁 ¡+1 Pista recibida!",
+        fullscreenTitle: "Pantalla completa",
+        replayTutLbl: "🎓 Tutorial Interactivo",
+        replayTutBtn: "Ver",
+        coachSkip: "Saltar",
+        coachNext: "Siguiente",
+        coachDone: "Listo",
+        coachSteps: [
+          "Elige una dificultad o juega el Reto Diario.",
+          "Mira el ranking global/diario (🏆) o reintenta si te atascas (↺).",
+          "Ajusta audio, idioma, tema y barra inferior en Ajustes.",
+          "Sello Reverso: 1× por fase en el dash — mantén para arrastrar."
+        ]
       },
       he: {
         stage: "שלב", dailyStage: "יומי", dailyBtn: "📅 יומי",
@@ -1812,7 +1948,19 @@
         tipIn: (mmss) => `+1 בעוד ${mmss}`,
         dailyBoardTitle: (dt) => `טופ 8 • יומי ${dt}`,
         toastSeedLoaded: "🎯 שלב אתגר נטען!",
-        rewardTipToast: "🎁 התקבל +1 רמז!"
+        rewardTipToast: "🎁 התקבל +1 רמז!",
+        fullscreenTitle: "מסך מלא",
+        replayTutLbl: "🎓 הדרכה אינטראקטיבית",
+        replayTutBtn: "הצג שוב",
+        coachSkip: "דלג",
+        coachNext: "הבא",
+        coachDone: "סיום",
+        coachSteps: [
+          "בחר רמת קושי או שחק באתגר היומי.",
+          "צפה בדירוג העולמי/יומי (🏆) או נסה שוב אם נתקעת (↺).",
+          "כוון שמע, שפה, ערכת נושא וסרגל תחתון בהגדרות.",
+          "חותם אחורה: פעם 1 בשלב בזמן תנועה — לחץ ארוך לגרירה."
+        ]
       }
     };
 
@@ -3739,18 +3887,167 @@
 
     let splashOpen = true;
     let wallWarnOpen = false;
+    let onboardingOpen = false;
+    let coachStep = 0;
+    let coachRevForced = false;
     const WALL_WARN_KEY = "blood_dash_wall_warn_v1";
+    const ONBOARDING_STORAGE_KEY = "rune_dash_onboarding_v1";
     const splashScreenEl = document.getElementById("splashScreen");
     const btnStartSplash = document.getElementById("btnStartSplash");
     const wallWarnModal = document.getElementById("wallWarnModal");
     const btnWallWarnOk = document.getElementById("btnWallWarnOk");
     const saveToastEl = document.getElementById("saveToast");
+    const coachOverlay = document.getElementById("coachOverlay");
+    const coachSpot = document.getElementById("coachSpot");
+    const coachCard = document.getElementById("coachCard");
+    const coachStepBadge = document.getElementById("coachStepBadge");
+    const coachText = document.getElementById("coachText");
+    const btnCoachSkip = document.getElementById("btnCoachSkip");
+    const btnCoachNext = document.getElementById("btnCoachNext");
+    const btnFullscreen = document.getElementById("btnFullscreen");
     let saveToastTimer = null;
     let saveToastHideTimer = null;
 
     function isAnyModalOpen() {
-      return splashOpen || wallWarnOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || wallWarnOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
     }
+
+    // Fullscreen API (auto-hidden when unsupported, e.g., iOS Safari)
+    function isFullscreenSupported() {
+      const el = document.documentElement;
+      return Boolean(
+        (document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+        el && (el.requestFullscreen || el.webkitRequestFullscreen)
+      );
+    }
+    function syncFullscreenUi() {
+      if (!btnFullscreen) return;
+      if (!isFullscreenSupported()) {
+        btnFullscreen.classList.add("is-hidden");
+        return;
+      }
+      btnFullscreen.classList.remove("is-hidden");
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btnFullscreen.textContent = active ? "🗗" : "⛶";
+      btnFullscreen.setAttribute("aria-pressed", active ? "true" : "false");
+      btnFullscreen.title = T().fullscreenTitle;
+    }
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener("click", () => {
+        playUiClick(620);
+        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        try {
+          if (active) {
+            const fn = document.exitFullscreen || document.webkitExitFullscreen;
+            if (fn) Promise.resolve(fn.call(document)).catch(() => {});
+          } else {
+            const el = document.documentElement;
+            const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+            if (fn) Promise.resolve(fn.call(el)).catch(() => {});
+          }
+        } catch (_) {}
+      });
+      document.addEventListener("fullscreenchange", syncFullscreenUi);
+      document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+      syncFullscreenUi();
+    }
+
+    // 4-Step First-Session Onboarding (Coach Marks with spotlight)
+    function getCoachTargetRect(step) {
+      if (step === 0) {
+        const el = document.getElementById("diffBar");
+        return el ? el.getBoundingClientRect() : null;
+      }
+      if (step === 1) {
+        const a = document.getElementById("btnScoresTop");
+        const b = document.getElementById("btnRetryTop");
+        if (a && b) {
+          const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+          const left = Math.min(ra.left, rb.left), top = Math.min(ra.top, rb.top);
+          const right = Math.max(ra.right, rb.right), bottom = Math.max(ra.bottom, rb.bottom);
+          return { left, top, right, bottom, width: right - left, height: bottom - top };
+        }
+        return (a || b) ? (a || b).getBoundingClientRect() : null;
+      }
+      if (step === 2) {
+        const el = document.getElementById("btnSettings");
+        return el ? el.getBoundingClientRect() : null;
+      }
+      const el = document.getElementById("btnReverse");
+      return el ? el.getBoundingClientRect() : null;
+    }
+    function restoreCoachRevVisibility() {
+      if (coachRevForced) {
+        const rev = document.getElementById("btnReverse");
+        if (rev) rev.classList.add("is-hidden");
+        coachRevForced = false;
+      }
+    }
+    function renderCoachStep() {
+      if (!onboardingOpen || !coachOverlay || !coachSpot || !coachCard) return;
+      const tr = T();
+      const steps = tr.coachSteps || I18N.en.coachSteps;
+      const rev = document.getElementById("btnReverse");
+      if (coachStep === 3 && rev && rev.classList.contains("is-hidden")) {
+        rev.classList.remove("is-hidden");
+        coachRevForced = true;
+      } else if (coachStep !== 3) {
+        restoreCoachRevVisibility();
+      }
+      const rect = getCoachTargetRect(coachStep);
+      const vw = window.innerWidth || 360;
+      const vh = window.innerHeight || 640;
+      const pad = 6;
+      const sx = rect ? Math.max(4, rect.left - pad) : vw * 0.5 - 40;
+      const sy = rect ? Math.max(4, rect.top - pad) : vh * 0.5 - 20;
+      const sw = rect ? Math.min(vw - sx - 4, rect.width + pad * 2) : 80;
+      const sh = rect ? Math.min(vh - sy - 4, rect.height + pad * 2) : 40;
+      coachSpot.style.left = `${Math.round(sx)}px`;
+      coachSpot.style.top = `${Math.round(sy)}px`;
+      coachSpot.style.width = `${Math.round(sw)}px`;
+      coachSpot.style.height = `${Math.round(sh)}px`;
+
+      coachStepBadge.textContent = `${coachStep + 1}/4`;
+      coachText.textContent = steps[coachStep] || "";
+      btnCoachSkip.textContent = tr.coachSkip;
+      btnCoachNext.textContent = coachStep >= 3 ? tr.coachDone : tr.coachNext;
+
+      const cardW = Math.min(300, vw - 24);
+      const cardH = coachCard.offsetHeight || 104;
+      const isRtl = document.documentElement.dir === "rtl";
+      const anchorX = isRtl ? (sx + sw - cardW) : sx;
+      const cx = Math.max(12, Math.min(vw - cardW - 12, anchorX));
+      const belowY = sy + sh + 12;
+      const aboveY = sy - cardH - 12;
+      const cy = (belowY + cardH <= vh - 12) ? belowY : Math.max(12, aboveY);
+      coachCard.style.left = `${Math.round(cx)}px`;
+      coachCard.style.top = `${Math.round(cy)}px`;
+    }
+    function startOnboarding(force = false) {
+      if (!coachOverlay) return;
+      if (!force) {
+        try { if (window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1") return; } catch (_) {}
+      }
+      onboardingOpen = true;
+      coachStep = 0;
+      coachOverlay.classList.remove("is-hidden");
+      updateAudioDucking();
+      requestAnimationFrame(renderCoachStep);
+    }
+    function finishOnboarding() {
+      restoreCoachRevVisibility();
+      onboardingOpen = false;
+      if (coachOverlay) coachOverlay.classList.add("is-hidden");
+      try { window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "1"); } catch (_) {}
+      updateAudioDucking();
+      playUiClick(660);
+    }
+    if (btnCoachSkip) btnCoachSkip.addEventListener("click", finishOnboarding);
+    if (btnCoachNext) btnCoachNext.addEventListener("click", () => {
+      playUiClick(640);
+      if (coachStep >= 3) finishOnboarding();
+      else { coachStep += 1; renderCoachStep(); }
+    });
 
     function showSavedToast() {
       if (!saveToastEl) return;
@@ -3804,10 +4101,14 @@
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduceMotion) {
         splashScreenEl.classList.add("is-hidden");
+        startOnboarding(false);
         return;
       }
       splashScreenEl.classList.add("fade-out");
-      setTimeout(() => { splashScreenEl.classList.add("is-hidden"); }, 920);
+      setTimeout(() => {
+        splashScreenEl.classList.add("is-hidden");
+        startOnboarding(false);
+      }, 920);
     }
     if (btnStartSplash) btnStartSplash.addEventListener("click", dismissSplash);
 
@@ -3901,7 +4202,11 @@
       setTxt("lblShowDpad", tr.showDpad);
       setTxt("lblShowActionBar", tr.showActionBar);
       setTxt("lblThemeMode", tr.themeLbl);
+      setTxt("lblReplayTut", tr.replayTutLbl);
+      setTxt("btnReplayTut", tr.replayTutBtn);
       setTxt("setLangTitle", tr.secLang);
+      syncFullscreenUi();
+      if (onboardingOpen) renderCoachStep();
       setTxt("aboutTagline", tr.aboutTagline);
       setTxt("abLblVersion", tr.abVersion);
       setTxt("abLblCreators", tr.abCreators);
@@ -4270,7 +4575,7 @@
     const SWIPE_THRESHOLD = 18;
 
     function isInteractiveTarget(el) {
-      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #wallWarnModal, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
+      return !!(el && el.closest && el.closest("button, input, textarea, label, a, #btnReverse, #splashScreen, #wallWarnModal, #coachOverlay, #diffBar, #scoreModal, #settingsModal, #nickModal, #pauseOverlay, #gameOverOverlay"));
     }
 
     function handleGestureStart(x, y, target) {
@@ -4420,6 +4725,12 @@
       lastHudKey = "";
       playUiClick(660);
       showSavedToast();
+    });
+    const btnReplayTut = document.getElementById("btnReplayTut");
+    if (btnReplayTut) btnReplayTut.addEventListener("click", () => {
+      closeSettingsModal();
+      playUiClick(680);
+      startOnboarding(true);
     });
     for (const btn of langButtons) {
       btn.addEventListener("click", () => {
@@ -5665,8 +5976,8 @@
       requestAnimationFrame(loop);
     }
 
-    window.addEventListener("resize", () => { syncBoardSize(); applyReverseBtnPos(); });
-    window.addEventListener("orientationchange", () => setTimeout(() => { syncBoardSize(); applyReverseBtnPos(); }, 60));
+    window.addEventListener("resize", () => { syncBoardSize(); applyReverseBtnPos(); if (onboardingOpen) renderCoachStep(); });
+    window.addEventListener("orientationchange", () => setTimeout(() => { syncBoardSize(); applyReverseBtnPos(); if (onboardingOpen) renderCoachStep(); }, 60));
     if (window.ResizeObserver) new ResizeObserver(() => { syncBoardSize(); applyReverseBtnPos(); }).observe(stageArea);
 
     async function boot() {
