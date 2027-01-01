@@ -4149,6 +4149,8 @@
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
     let floatingPopups = [];
+    let bonkStarsMs = 0;
+    let pickaxeFx = null;
     let prevTrackedScore = 0;
     let prevTrackedPortal = false;
     let prevTrackedFever = 1;
@@ -5211,6 +5213,8 @@
       closeScoresModal();
       setPaused(false);
       floatingPopups = [];
+      bonkStarsMs = 0;
+      pickaxeFx = null;
       prevTrackedScore = 0;
       prevTrackedPortal = false;
       prevTrackedFever = 1;
@@ -5896,6 +5900,14 @@
 
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost, reverseLeft, reverseCost, isBoss };
       playSfx(sfxFlags, combo);
+      if (sfxFlags & 8192) {
+        const dx = moveDir === 1 ? 1 : (moveDir === 3 ? -1 : 0);
+        const dy = moveDir === 2 ? 1 : (moveDir === 0 ? -1 : 0);
+        pickaxeFx = { gx: px + 0.5 + dx * 0.55, gy: py + 0.5 + dy * 0.55, dir: moveDir, life: 420, maxLife: 420 };
+        bonkStarsMs = 0;
+      } else if (sfxFlags & 2) {
+        bonkStarsMs = 460;
+      }
       if (sfxFlags & 4096) maybeShowWallWarn();
 
       // Update Reverse seal visibility (stays visible while cracking; reappears on next stage / retry)
@@ -6641,6 +6653,108 @@
         ctx.restore();
       }
 
+      // 1. Wall Collision Feedback: 4 spinning yellow/white stars orbiting over player's head
+      if (bonkStarsMs > 0 && status === 0) {
+        const frac = Math.max(0, Math.min(1, bonkStarsMs / 460));
+        const alpha = Math.min(1, frac * 2.2);
+        const pr = cellW * 0.35;
+        const haloX = pCx;
+        const haloY = pCy - pr * 1.18;
+        const rx = pr * 0.92;
+        const ry = pr * 0.28;
+        const baseAng = (1 - frac) * Math.PI * 3.4;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        for (let i = 0; i < 4; i++) {
+          const a = baseAng + (i * Math.PI * 0.5);
+          const sx = haloX + Math.cos(a) * rx;
+          const sy = haloY + Math.sin(a) * ry;
+          const rOut = Math.max(2.6, cellW * (0.11 + 0.03 * Math.sin(a)));
+          const rIn = rOut * 0.42;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(a * 1.5);
+          ctx.beginPath();
+          for (let p = 0; p < 8; p++) {
+            const r = p % 2 === 0 ? rOut : rIn;
+            const pa = (p * Math.PI) / 4;
+            if (p === 0) ctx.moveTo(Math.cos(pa) * r, Math.sin(pa) * r);
+            else ctx.lineTo(Math.cos(pa) * r, Math.sin(pa) * r);
+          }
+          ctx.closePath();
+          ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#ffffff";
+          ctx.fill();
+          ctx.strokeStyle = isLight ? "rgba(180, 83, 9, 0.75)" : "rgba(0, 0, 0, 0.55)";
+          ctx.lineWidth = Math.max(0.8, cellW * 0.025);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      // 2. Wall Breaking Feedback: swinging arcane pickaxe at the impact point
+      if (pickaxeFx && pickaxeFx.life > 0) {
+        const prog = 1 - Math.max(0, Math.min(1, pickaxeFx.life / pickaxeFx.maxLife));
+        const alpha = prog < 0.7 ? 1 : Math.max(0, (1 - prog) / 0.3);
+        const ix = pickaxeFx.gx * cellW;
+        const iy = pickaxeFx.gy * cellH;
+        const sz = cellW * 0.68;
+        // Wind-up (0..0.22) -> snappy strike (0.22..0.55) -> settle (0.55..1)
+        let swingAng = -0.9;
+        if (prog < 0.22) swingAng = -0.45 - (prog / 0.22) * 0.65;
+        else if (prog < 0.55) swingAng = -1.1 + ((prog - 0.22) / 0.33) * 1.55;
+        else swingAng = 0.45 + ((prog - 0.55) / 0.45) * 0.12;
+        const flipX = pickaxeFx.dir === 3 ? -1 : 1;
+        const baseRot = pickaxeFx.dir === 0 ? -Math.PI * 0.25 : (pickaxeFx.dir === 2 ? Math.PI * 0.25 : 0);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(ix, iy);
+        // Subtle impact ring at strike peak
+        if (prog >= 0.35 && prog <= 0.85) {
+          const rp = (prog - 0.35) / 0.5;
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = Math.max(1.5, cellW * 0.05 * (1 - rp));
+          ctx.beginPath();
+          ctx.arc(0, 0, cellW * (0.18 + rp * 0.42), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.scale(flipX, 1);
+        ctx.rotate(baseRot + swingAng);
+        // Pivot at handle grip, head swings into (0, 0)
+        ctx.translate(-sz * 0.22, sz * 0.22);
+        // Wooden handle
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = Math.max(2.6, sz * 0.14);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.36, sz * 0.36);
+        ctx.lineTo(sz * 0.26, -sz * 0.26);
+        ctx.stroke();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = Math.max(1.1, sz * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.30, sz * 0.30);
+        ctx.lineTo(sz * 0.20, -sz * 0.20);
+        ctx.stroke();
+        // Curved steel/arcane pickaxe head
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = Math.max(3.0, sz * 0.17);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.06, -sz * 0.42);
+        ctx.quadraticCurveTo(sz * 0.26, -sz * 0.26, sz * 0.44, sz * 0.06);
+        ctx.stroke();
+        // Bright golden tip glint
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(sz * 0.44, sz * 0.06, Math.max(1.6, sz * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
       const pColors = [pal.playerGlow, pal.gem, pal.core, pal.portal, pal.hazard, "#0ea5e9", pal.warp];
       for (let k = 0; k < nPart; k++) {
         const b = partStart + k * 5;
@@ -6729,6 +6843,11 @@
         for (let i = floatingPopups.length - 1; i >= 0; i--) {
           floatingPopups[i].life -= dt;
           if (floatingPopups[i].life <= 0) floatingPopups.splice(i, 1);
+        }
+        if (bonkStarsMs > 0) bonkStarsMs = Math.max(0, bonkStarsMs - dt);
+        if (pickaxeFx) {
+          pickaxeFx.life -= dt;
+          if (pickaxeFx.life <= 0) pickaxeFx = null;
         }
         engine.step(dt);
         const snap = engine.snapshot();
