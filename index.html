@@ -4198,7 +4198,6 @@
       });
       document.addEventListener("fullscreenchange", syncFullscreenUi);
       document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
-      syncFullscreenUi();
     }
 
     // 4-Step First-Session Onboarding (Coach Marks with spotlight)
@@ -4572,17 +4571,19 @@
     }
 
     // In-app PWA Install button (beforeinstallprompt)
-    let deferredPrompt = null;
-    const installAppRow = document.getElementById("installAppRow");
+    var deferredPrompt = null;
     const btnInstallApp = document.getElementById("btnInstallApp");
-    const isInstalledPWA = () => Boolean(
-      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
-      window.navigator.standalone === true ||
-      (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !(document.fullscreenElement || document.webkitFullscreenElement))
-    );
+    function isInstalledPWA() {
+      return Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !(document.fullscreenElement || document.webkitFullscreenElement))
+      );
+    }
     function syncInstallAppUi() {
-      if (!installAppRow) return;
-      installAppRow.classList.toggle("is-hidden", !deferredPrompt || isInstalledPWA());
+      const row = document.getElementById("installAppRow");
+      if (!row) return;
+      row.classList.toggle("is-hidden", !deferredPrompt || isInstalledPWA());
     }
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
@@ -4611,13 +4612,9 @@
     // Optional Account Linking, One-Time Reward (+2 free tips), & /users/{uid} Cloud Sync
     const LINK_DISMISS_KEY = "rune_dash_link_dismiss_v1";
     const COSMETICS_STORAGE_KEY = "rune_dash_cosmetics_v1";
-    let cloudProfile = { linkBonusClaimed: false, synced: false };
+    var cloudProfile = { linkBonusClaimed: false, synced: false };
     let cloudSyncTimer = null;
     let deleteConfirmUntil = 0;
-    const acctStatusLabel = document.getElementById("acctStatusLabel");
-    const acctSyncPill = document.getElementById("acctSyncPill");
-    const acctGuestBox = document.getElementById("acctGuestBox");
-    const acctLinkedBox = document.getElementById("acctLinkedBox");
     const acctEmailForm = document.getElementById("acctEmailForm");
     const acctEmailInput = document.getElementById("acctEmailInput");
     const acctPassInput = document.getElementById("acctPassInput");
@@ -4661,23 +4658,29 @@
       const tr = T();
       const linked = isLinkedUser();
       const u = fbAuth ? fbAuth.currentUser : null;
-      if (acctGuestBox) acctGuestBox.classList.toggle("is-hidden", linked);
-      if (acctLinkedBox) acctLinkedBox.classList.toggle("is-hidden", !linked);
-      if (acctStatusLabel) {
+      const gBox = document.getElementById("acctGuestBox");
+      const lBox = document.getElementById("acctLinkedBox");
+      const sLbl = document.getElementById("acctStatusLabel");
+      const sPill = document.getElementById("acctSyncPill");
+      const oBan = document.getElementById("overLinkBanner");
+      if (gBox) gBox.classList.toggle("is-hidden", linked);
+      if (lBox) lBox.classList.toggle("is-hidden", !linked);
+      if (sLbl) {
         if (linked && u) {
           const who = u.email || u.displayName || "Player";
           const prov = formatProviderLabel(u);
-          acctStatusLabel.textContent = prov ? `✓ ${who} (${prov})` : `✓ ${who}`;
+          sLbl.textContent = prov ? `✓ ${who} (${prov})` : `✓ ${who}`;
         } else {
-          acctStatusLabel.textContent = tr.acctGuest;
+          sLbl.textContent = tr.acctGuest;
         }
       }
-      if (acctSyncPill) {
-        acctSyncPill.textContent = linked
-          ? (cloudProfile.linkBonusClaimed ? tr.acctBonusClaimed : (cloudProfile.synced ? tr.acctSynced : ""))
+      if (sPill) {
+        const cp = cloudProfile || { linkBonusClaimed: false, synced: false };
+        sPill.textContent = linked
+          ? (cp.linkBonusClaimed ? tr.acctBonusClaimed : (cp.synced ? tr.acctSynced : ""))
           : "";
       }
-      if (linked && overLinkBanner) overLinkBanner.classList.add("is-hidden");
+      if (linked && oBan) oBan.classList.add("is-hidden");
     }
     function buildCloudUserPayload() {
       const tipSt = loadTipState();
@@ -4977,12 +4980,18 @@
       const isAccount = tab === "account";
       const isAbout = tab === "about";
       const isSettings = !isAccount && !isAbout;
-      document.getElementById("settingsTabBody").classList.toggle("is-hidden", !isSettings);
-      document.getElementById("accountTabBody").classList.toggle("is-hidden", !isAccount);
-      document.getElementById("aboutTabBody").classList.toggle("is-hidden", !isAbout);
-      document.getElementById("tabBtnSettings").classList.toggle("active", isSettings);
-      document.getElementById("tabBtnAccount").classList.toggle("active", isAccount);
-      document.getElementById("tabBtnAbout").classList.toggle("active", isAbout);
+      const setB = document.getElementById("settingsTabBody");
+      const accB = document.getElementById("accountTabBody");
+      const abtB = document.getElementById("aboutTabBody");
+      const tSet = document.getElementById("tabBtnSettings");
+      const tAcc = document.getElementById("tabBtnAccount");
+      const tAbt = document.getElementById("tabBtnAbout");
+      if (setB) setB.classList.toggle("is-hidden", !isSettings);
+      if (accB) accB.classList.toggle("is-hidden", !isAccount);
+      if (abtB) abtB.classList.toggle("is-hidden", !isAbout);
+      if (tSet) tSet.classList.toggle("active", isSettings);
+      if (tAcc) tAcc.classList.toggle("active", isAccount);
+      if (tAbt) tAbt.classList.toggle("active", isAbout);
       syncSettingsInputs();
       syncInstallAppUi();
       syncAccountUi();
