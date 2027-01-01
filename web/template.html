@@ -4152,8 +4152,10 @@
     let hasSwipedOnce = false;
     let swipeFlash = { dir: -1, alpha: 0, x: 0, y: 0 };
     let floatingPopups = [];
-    let bonkStarsMs = 0;
+    let breakStunMs = 0;
     let pickaxeFx = null;
+    let wallStrikeMap = new Map();
+    let trackedWallStageKey = "";
     let prevTrackedScore = 0;
     let prevTrackedPortal = false;
     let prevTrackedFever = 1;
@@ -4684,7 +4686,7 @@
     }
 
     function sendSwipe(dir, fx, fy) {
-      if (!engine || isAnyModalOpen()) return;
+      if (!engine || isAnyModalOpen() || breakStunMs > 0) return;
       ensureAudio();
       engine.swipe(dir);
       if (!hasSwipedOnce) {
@@ -5129,6 +5131,7 @@
 
     function openSettingsModal(tab = "settings") {
       clearStageCountdown();
+      breakStunMs = 0;
       settingsOpen = true;
       pushModalHistory();
       document.getElementById("aboutEngineVal").textContent = engineLabel;
@@ -5303,8 +5306,9 @@
       closeScoresModal();
       setPaused(false);
       floatingPopups = [];
-      bonkStarsMs = 0;
+      breakStunMs = 0;
       pickaxeFx = null;
+      wallStrikeMap.clear();
       prevTrackedScore = 0;
       prevTrackedPortal = false;
       prevTrackedFever = 1;
@@ -5987,14 +5991,42 @@
       prevTrackedFever = feverLevel;
 
       latestState = { score, stage: stageNum, difficulty, tips, tipCost, retryCost, reverseLeft, reverseCost, isBoss };
+      const wallStageKey = `${stageNum}|${seedLo}`;
+      if (wallStageKey !== trackedWallStageKey) {
+        trackedWallStageKey = wallStageKey;
+        wallStrikeMap.clear();
+        breakStunMs = 0;
+        pickaxeFx = null;
+      }
+      if (status !== 0 && breakStunMs > 0) breakStunMs = 0;
+
       playSfx(sfxFlags, combo);
-      if (sfxFlags & 8192) {
-        const dx = moveDir === 1 ? 1 : (moveDir === 3 ? -1 : 0);
-        const dy = moveDir === 2 ? 1 : (moveDir === 0 ? -1 : 0);
-        pickaxeFx = { gx: px + 0.5 + dx * 0.55, gy: py + 0.5 + dy * 0.55, dir: moveDir, life: 420, maxLife: 420 };
-        bonkStarsMs = 0;
-      } else if (sfxFlags & 2) {
-        bonkStarsMs = 460;
+      if (sfxFlags & (4096 | 8192)) {
+        const hitDir = (moveDir >= 0 && moveDir <= 3)
+          ? moveDir
+          : ((squashDir >= 0 && squashDir <= 3) ? squashDir : 1);
+        const dx = hitDir === 1 ? 1 : (hitDir === 3 ? -1 : 0);
+        const dy = hitDir === 2 ? 1 : (hitDir === 0 ? -1 : 0);
+        const wx = Math.round(px) + dx;
+        const wy = Math.round(py) + dy;
+        const wIdx = (wx >= 0 && wx < gw && wy >= 0 && wy < gh) ? (wy * gw + wx) : -1;
+        const isBreak = Boolean(sfxFlags & 8192);
+        pickaxeFx = { dir: hitDir, life: isBreak ? 420 : 340, maxLife: isBreak ? 420 : 340, isBreak };
+        if (isBreak) {
+          if (wIdx >= 0) wallStrikeMap.delete(wIdx);
+          breakStunMs = 1000;
+        } else if (wIdx >= 0) {
+          const tBase = snapVer >= 7 ? 49 : (snapVer >= 6 ? 46 : (snapVer >= 5 ? 43 : (snapVer >= 3 ? 41 : 40)));
+          const wt = snap[tBase + wIdx];
+          const isReinfW = wt === 9 || wt === 10;
+          const maxStrikes = isReinfW ? 4 : 3;
+          const prev = wallStrikeMap.get(wIdx);
+          wallStrikeMap.set(wIdx, {
+            strikes: prev ? Math.min(maxStrikes, prev.strikes + 1) : 1,
+            maxStrikes,
+            shakeMs: 150
+          });
+        }
       }
       if (sfxFlags & 4096) maybeShowWallWarn();
 
@@ -6178,12 +6210,17 @@
             const isIndest = tile === 1;
             const isReinf = tile === 9 || tile === 10;
             const isCracked = tile === 8 || tile === 10;
+            const dmg = isCracked ? wallStrikeMap.get(i) : null;
+            const wShake = (dmg && dmg.shakeMs > 0) ? (dmg.shakeMs / 150) * cellW * 0.055 : 0;
+            const ox = wShake ? (Math.random() - 0.5) * 2 * wShake : 0;
+            const oy = wShake ? (Math.random() - 0.5) * 2 * wShake : 0;
+            const wtx = tx + ox, wty = ty + oy, wcx = cx + ox, wcy = cy + oy;
             if (isLight) {
-              roundRectPath(ctx, tx + pad, ty + pad + cellH * 0.035, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
+              roundRectPath(ctx, wtx + pad, wty + pad + cellH * 0.035, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
               ctx.fillStyle = "rgba(140, 118, 90, 0.09)";
               ctx.fill();
             }
-            roundRectPath(ctx, tx + pad, ty + pad, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
+            roundRectPath(ctx, wtx + pad, wty + pad, cellW - pad * 2, cellH - pad * 2, cellW * 0.16);
             ctx.fillStyle = isIndest
               ? (isLight ? "#cbd5e1" : "#11131b")
               : (isReinf ? (isLight ? "#d6d3d1" : "#252938") : pal.wallFill);
@@ -6195,7 +6232,7 @@
             ctx.stroke();
 
             const ip = cellW * 0.20;
-            roundRectPath(ctx, tx + ip, ty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
+            roundRectPath(ctx, wtx + ip, wty + ip, cellW - ip * 2, cellH - ip * 2, cellW * 0.08);
             ctx.fillStyle = isIndest
               ? (isLight ? "#94a3b8" : "#1b1f2e")
               : (isReinf ? (isLight ? "#a8a29e" : "#334155") : pal.wallInner);
@@ -6206,30 +6243,63 @@
               const dr = cellW * 0.10;
               ctx.fillStyle = isBoss ? "rgba(244, 63, 94, 0.55)" : (isLight ? "rgba(71,85,105,0.45)" : "rgba(148,163,184,0.34)");
               ctx.beginPath();
-              ctx.moveTo(cx, cy - dr); ctx.lineTo(cx + dr, cy); ctx.lineTo(cx, cy + dr); ctx.lineTo(cx - dr, cy);
+              ctx.moveTo(wcx, wcy - dr); ctx.lineTo(wcx + dr, wcy); ctx.lineTo(wcx, wcy + dr); ctx.lineTo(wcx - dr, wcy);
               ctx.closePath(); ctx.fill();
             } else if (isReinf) {
               // 4 corner metallic rivets on reinforced walls
               const rv = cellW * 0.28, rr = Math.max(1.2, cellW * 0.042);
               ctx.fillStyle = isLight ? "#57534e" : "#cbd5e1";
               for (const [rx, ry] of [[-rv, -rv], [rv, -rv], [-rv, rv], [rv, rv]]) {
-                ctx.beginPath(); ctx.arc(cx + rx, cy + ry, rr, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(wcx + rx, wcy + ry, rr, 0, Math.PI * 2); ctx.fill();
               }
             }
             if (isCracked) {
-              // Jagged fracture cracks signaling imminent break
+              const strikes = dmg ? dmg.strikes : 1;
+              const maxS = dmg ? dmg.maxStrikes : (isReinf ? 4 : 3);
+              // Stage 1: small hairline crack | Stage 2: branching cracks | Stage 3: chipped/partially shattered
+              const dmgStage = strikes >= (maxS - 1) ? 3 : (strikes >= 2 ? 2 : 1);
               ctx.save();
               ctx.strokeStyle = isReinf ? "#fbbf24" : (isLight ? "#7c2d12" : "#fde047");
-              ctx.lineWidth = Math.max(1.5, cellW * 0.055);
+              ctx.lineWidth = Math.max(1.3, cellW * (dmgStage >= 3 ? 0.062 : (dmgStage === 2 ? 0.05 : 0.038)));
               ctx.lineCap = "round";
+              ctx.lineJoin = "round";
               ctx.beginPath();
-              ctx.moveTo(tx + cellW * 0.22, ty + cellH * 0.18);
-              ctx.lineTo(cx - cellW * 0.04, cy - cellH * 0.04);
-              ctx.lineTo(cx + cellW * 0.14, cy + cellH * 0.08);
-              ctx.lineTo(tx + cellW * 0.78, ty + cellH * 0.80);
-              ctx.moveTo(cx - cellW * 0.04, cy - cellH * 0.04);
-              ctx.lineTo(tx + cellW * 0.24, ty + cellH * 0.76);
+              // Stage 1: 1-2 fine lines
+              ctx.moveTo(wtx + cellW * 0.24, wty + cellH * 0.22);
+              ctx.lineTo(wcx - cellW * 0.03, wcy - cellH * 0.02);
+              ctx.lineTo(wcx + cellW * 0.14, wcy + cellH * 0.10);
+              if (dmgStage >= 2) {
+                // Stage 2: larger branching cracks
+                ctx.lineTo(wtx + cellW * 0.78, wty + cellH * 0.78);
+                ctx.moveTo(wcx - cellW * 0.03, wcy - cellH * 0.02);
+                ctx.lineTo(wtx + cellW * 0.22, wty + cellH * 0.76);
+                ctx.moveTo(wcx + cellW * 0.14, wcy + cellH * 0.10);
+                ctx.lineTo(wtx + cellW * 0.76, wty + cellH * 0.30);
+              }
+              if (dmgStage >= 3) {
+                // Stage 3: extra deep cross-fracture
+                ctx.moveTo(wtx + cellW * 0.52, wty + cellH * 0.16);
+                ctx.lineTo(wcx + cellW * 0.02, wcy + cellH * 0.22);
+                ctx.lineTo(wtx + cellW * 0.42, wty + cellH * 0.84);
+              }
               ctx.stroke();
+              if (dmgStage >= 3) {
+                // Partially shattered/chipped corner chunk + small rubble debris
+                ctx.fillStyle = pal.boardBg;
+                ctx.beginPath();
+                ctx.moveTo(wtx + cellW * 0.62, wty + pad);
+                ctx.lineTo(wtx + cellW - pad, wty + pad);
+                ctx.lineTo(wtx + cellW - pad, wty + cellH * 0.42);
+                ctx.lineTo(wtx + cellW * 0.74, wty + cellH * 0.30);
+                ctx.closePath();
+                ctx.fill();
+                // Tiny chipped debris fragments
+                ctx.fillStyle = isReinf ? "#fbbf24" : pal.wallStroke;
+                const chipR = Math.max(1.4, cellW * 0.055);
+                ctx.fillRect(wtx + cellW * 0.78, wty + cellH * 0.14, chipR, chipR);
+                ctx.fillRect(wtx + cellW * 0.85, wty + cellH * 0.26, chipR * 0.85, chipR * 0.85);
+                ctx.fillRect(wtx + cellW * 0.68, wty + cellH * 0.10, chipR * 0.75, chipR * 0.75);
+              }
               ctx.restore();
             }
           } else if (tile === 2) {
@@ -6745,23 +6815,23 @@
         ctx.restore();
       }
 
-      // 1. Wall Collision Feedback: 4 spinning yellow/white stars orbiting over player's head
-      if (bonkStarsMs > 0 && status === 0) {
-        const frac = Math.max(0, Math.min(1, bonkStarsMs / 460));
-        const alpha = Math.min(1, frac * 2.2);
+      // 1. Post-Break Stun Feedback (1.0s): 4 spinning yellow/white stars orbiting over player's head
+      if (breakStunMs > 0 && status === 0) {
+        const frac = Math.max(0, Math.min(1, breakStunMs / 1000));
+        const alpha = Math.min(1, frac * 4.0);
         const pr = cellW * 0.35;
         const haloX = pCx;
-        const haloY = pCy - pr * 1.18;
-        const rx = pr * 0.92;
-        const ry = pr * 0.28;
-        const baseAng = (1 - frac) * Math.PI * 3.4;
+        const haloY = pCy - pr * 1.24;
+        const rx = pr * 0.96;
+        const ry = pr * 0.30;
+        const baseAng = (1 - frac) * Math.PI * 5.6;
         ctx.save();
         ctx.globalAlpha = alpha;
         for (let i = 0; i < 4; i++) {
           const a = baseAng + (i * Math.PI * 0.5);
           const sx = haloX + Math.cos(a) * rx;
           const sy = haloY + Math.sin(a) * ry;
-          const rOut = Math.max(2.6, cellW * (0.11 + 0.03 * Math.sin(a)));
+          const rOut = Math.max(3.0, cellW * (0.12 + 0.03 * Math.sin(a)));
           const rIn = rOut * 0.42;
           ctx.save();
           ctx.translate(sx, sy);
@@ -6776,8 +6846,8 @@
           ctx.closePath();
           ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#ffffff";
           ctx.fill();
-          ctx.strokeStyle = isLight ? "rgba(180, 83, 9, 0.75)" : "rgba(0, 0, 0, 0.55)";
-          ctx.lineWidth = Math.max(0.8, cellW * 0.025);
+          ctx.strokeStyle = isLight ? "rgba(180, 83, 9, 0.8)" : "rgba(0, 0, 0, 0.65)";
+          ctx.lineWidth = Math.max(0.9, cellW * 0.028);
           ctx.stroke();
           ctx.restore();
         }
@@ -6785,63 +6855,88 @@
         ctx.globalAlpha = 1;
       }
 
-      // 2. Wall Breaking Feedback: swinging arcane pickaxe at the impact point
-      if (pickaxeFx && pickaxeFx.life > 0) {
+      // 2. Wall Strike & Break Feedback: visible pickaxe held in character's hand swinging toward the wall
+      if (pickaxeFx && pickaxeFx.life > 0 && status === 0) {
         const prog = 1 - Math.max(0, Math.min(1, pickaxeFx.life / pickaxeFx.maxLife));
-        const alpha = prog < 0.7 ? 1 : Math.max(0, (1 - prog) / 0.3);
-        const ix = pickaxeFx.gx * cellW;
-        const iy = pickaxeFx.gy * cellH;
-        const sz = cellW * 0.68;
-        // Wind-up (0..0.22) -> snappy strike (0.22..0.55) -> settle (0.55..1)
-        let swingAng = -0.9;
-        if (prog < 0.22) swingAng = -0.45 - (prog / 0.22) * 0.65;
-        else if (prog < 0.55) swingAng = -1.1 + ((prog - 0.22) / 0.33) * 1.55;
-        else swingAng = 0.45 + ((prog - 0.55) / 0.45) * 0.12;
-        const flipX = pickaxeFx.dir === 3 ? -1 : 1;
-        const baseRot = pickaxeFx.dir === 0 ? -Math.PI * 0.25 : (pickaxeFx.dir === 2 ? Math.PI * 0.25 : 0);
+        const alpha = prog < 0.72 ? 1 : Math.max(0, (1 - prog) / 0.28);
+        const dir = pickaxeFx.dir;
+        const dx = dir === 1 ? 1 : (dir === 3 ? -1 : 0);
+        const dy = dir === 2 ? 1 : (dir === 0 ? -1 : 0);
+        const sz = cellW * (pickaxeFx.isBreak ? 0.96 : 0.86);
+        // Grip positioned at character's forward hand so pickaxe swings clearly into the wall edge
+        const handX = pCx + dx * cellW * 0.20;
+        const handY = pCy + dy * cellH * 0.20;
+        // Wind-up (0..0.24) -> snappy strike (0.24..0.58) -> brief follow-through (0.58..1)
+        let swingAng = -0.95;
+        if (prog < 0.24) swingAng = -0.55 - (prog / 0.24) * 0.70;
+        else if (prog < 0.58) swingAng = -1.25 + ((prog - 0.24) / 0.34) * 1.75;
+        else swingAng = 0.50 + ((prog - 0.58) / 0.42) * 0.14;
+        const flipX = dir === 3 ? -1 : 1;
+        const dirRot = dir === 0 ? -Math.PI * 0.5 : (dir === 2 ? Math.PI * 0.5 : 0);
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(ix, iy);
-        // Subtle impact ring at strike peak
-        if (prog >= 0.35 && prog <= 0.85) {
-          const rp = (prog - 0.35) / 0.5;
+        // Impact sparks/dust at the wall edge right when the pickaxe hits
+        if (prog >= 0.38 && prog <= 0.92) {
+          const sp = (prog - 0.38) / 0.54;
+          const ix = pCx + dx * cellW * 0.56;
+          const iy = pCy + dy * cellH * 0.56;
           ctx.strokeStyle = "#fde047";
-          ctx.lineWidth = Math.max(1.5, cellW * 0.05 * (1 - rp));
+          ctx.lineWidth = Math.max(1.8, cellW * 0.055 * (1 - sp));
           ctx.beginPath();
-          ctx.arc(0, 0, cellW * (0.18 + rp * 0.42), 0, Math.PI * 2);
+          ctx.arc(ix, iy, cellW * (0.14 + sp * (pickaxeFx.isBreak ? 0.48 : 0.30)), 0, Math.PI * 2);
           ctx.stroke();
+          for (let s = 0; s < 4; s++) {
+            const sa = (s * Math.PI * 0.5) + 0.4 + sp * 0.6;
+            const sr = cellW * (0.12 + sp * 0.34);
+            ctx.fillStyle = s % 2 === 0 ? "#fde047" : "#f8fafc";
+            ctx.beginPath();
+            ctx.arc(ix + Math.cos(sa) * sr, iy + Math.sin(sa) * sr, Math.max(1.5, cellW * 0.05 * (1 - sp * 0.6)), 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+
+        ctx.translate(handX, handY);
+        ctx.rotate(dirRot);
         ctx.scale(flipX, 1);
-        ctx.rotate(baseRot + swingAng);
-        // Pivot at handle grip, head swings into (0, 0)
-        ctx.translate(-sz * 0.22, sz * 0.22);
-        // Wooden handle
+        ctx.rotate(swingAng);
+        // Dark contrast halo behind handle & head for crisp readability on both Dark & Light themes
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "rgba(9, 11, 16, 0.78)";
+        ctx.lineWidth = Math.max(5.2, sz * 0.21);
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.10, sz * 0.12);
+        ctx.lineTo(sz * 0.48, -sz * 0.42);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sz * 0.18, -sz * 0.58);
+        ctx.quadraticCurveTo(sz * 0.52, -sz * 0.42, sz * 0.66, -sz * 0.04);
+        ctx.stroke();
+
+        // Warm wooden handle
         ctx.strokeStyle = "#b45309";
-        ctx.lineWidth = Math.max(2.6, sz * 0.14);
-        ctx.lineCap = "round";
+        ctx.lineWidth = Math.max(3.2, sz * 0.13);
         ctx.beginPath();
-        ctx.moveTo(-sz * 0.36, sz * 0.36);
-        ctx.lineTo(sz * 0.26, -sz * 0.26);
+        ctx.moveTo(-sz * 0.10, sz * 0.12);
+        ctx.lineTo(sz * 0.48, -sz * 0.42);
         ctx.stroke();
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = Math.max(1.1, sz * 0.05);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = Math.max(1.2, sz * 0.045);
         ctx.beginPath();
-        ctx.moveTo(-sz * 0.30, sz * 0.30);
-        ctx.lineTo(sz * 0.20, -sz * 0.20);
+        ctx.moveTo(-sz * 0.04, sz * 0.06);
+        ctx.lineTo(sz * 0.42, -sz * 0.36);
         ctx.stroke();
-        // Curved steel/arcane pickaxe head
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = Math.max(3.0, sz * 0.17);
-        ctx.lineCap = "round";
+
+        // Bright steel pickaxe head + glowing golden tip
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = Math.max(3.6, sz * 0.15);
         ctx.beginPath();
-        ctx.moveTo(-sz * 0.06, -sz * 0.42);
-        ctx.quadraticCurveTo(sz * 0.26, -sz * 0.26, sz * 0.44, sz * 0.06);
+        ctx.moveTo(sz * 0.18, -sz * 0.58);
+        ctx.quadraticCurveTo(sz * 0.52, -sz * 0.42, sz * 0.66, -sz * 0.04);
         ctx.stroke();
-        // Bright golden tip glint
         ctx.fillStyle = "#fde047";
         ctx.beginPath();
-        ctx.arc(sz * 0.44, sz * 0.06, Math.max(1.6, sz * 0.08), 0, Math.PI * 2);
+        ctx.arc(sz * 0.66, -sz * 0.04, Math.max(2.0, sz * 0.08), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -6936,10 +7031,15 @@
           floatingPopups[i].life -= dt;
           if (floatingPopups[i].life <= 0) floatingPopups.splice(i, 1);
         }
-        if (bonkStarsMs > 0) bonkStarsMs = Math.max(0, bonkStarsMs - dt);
+        if (breakStunMs > 0) breakStunMs = Math.max(0, breakStunMs - dt);
         if (pickaxeFx) {
           pickaxeFx.life -= dt;
           if (pickaxeFx.life <= 0) pickaxeFx = null;
+        }
+        if (wallStrikeMap.size > 0) {
+          for (const v of wallStrikeMap.values()) {
+            if (v.shakeMs > 0) v.shakeMs = Math.max(0, v.shakeMs - dt);
+          }
         }
         if (lastStatus !== 1) engine.step(dt);
         const snap = engine.snapshot();
