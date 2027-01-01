@@ -742,7 +742,7 @@
     /* Settings & About Modal Controls */
     .seg-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 4px;
       padding: 3px;
       border-radius: 10px;
@@ -751,13 +751,16 @@
       margin-bottom: 10px;
     }
     .seg-btn {
-      padding: 6px 8px;
+      padding: 6px 4px;
       border: 1px solid transparent;
       border-radius: 8px;
       background: transparent;
       color: var(--fg-muted);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       cursor: pointer;
     }
     .seg-btn.active {
@@ -1493,9 +1496,10 @@
 
       <div class="modal-scroll-body">
         <div class="seg-tabs" role="tablist">
-        <button id="tabBtnSettings" type="button" class="seg-btn active" role="tab">⚙ Settings</button>
-        <button id="tabBtnAbout" type="button" class="seg-btn" role="tab">ℹ About</button>
-      </div>
+          <button id="tabBtnSettings" type="button" class="seg-btn active" role="tab">⚙ Settings</button>
+          <button id="tabBtnAccount" type="button" class="seg-btn" role="tab">👤 Account</button>
+          <button id="tabBtnAbout" type="button" class="seg-btn" role="tab">ℹ About</button>
+        </div>
 
       <!-- TAB 1: SETTINGS -->
       <div id="settingsTabBody">
@@ -1557,9 +1561,25 @@
           </div>
         </div>
 
-        <!-- Account & Cloud Sync -->
-        <div id="accountSection" class="set-section">
+        <!-- Language Selector -->
+        <div class="set-section" style="margin-bottom:8px;">
+          <div id="setLangTitle" class="set-title">Language</div>
+          <div class="lang-grid">
+            <button type="button" class="lang-btn" data-lang="pt">🇧🇷 PT-BR</button>
+            <button type="button" class="lang-btn" data-lang="en">🇺🇸 EN</button>
+            <button type="button" class="lang-btn" data-lang="es">🇪🇸 ES</button>
+            <button type="button" class="lang-btn" data-lang="he">🇮🇱 עברית</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ACCOUNT -->
+      <div id="accountTabBody" class="is-hidden">
+        <div id="accountSection" class="set-section" style="margin-bottom:8px;">
           <div id="setAccountTitle" class="set-title">Account &amp; Cloud Sync</div>
+          <div id="acctSyncHelper" style="font-size:11px; color:var(--fg-muted); line-height:1.35; margin-bottom:8px;">
+            Syncs your nickname, tips, daily streak &amp; settings across devices.
+          </div>
           <div class="acct-status">
             <span id="acctStatusLabel" style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">👤 Guest (Local)</span>
             <span id="acctSyncPill" style="font-size:10.5px; color:var(--fg-muted); flex-shrink:0;"></span>
@@ -1586,20 +1606,9 @@
           </div>
           <div id="acctMsg" class="acct-msg is-hidden"></div>
         </div>
-
-        <!-- Language Selector -->
-        <div class="set-section" style="margin-bottom:8px;">
-          <div id="setLangTitle" class="set-title">Language</div>
-          <div class="lang-grid">
-            <button type="button" class="lang-btn" data-lang="pt">🇧🇷 PT-BR</button>
-            <button type="button" class="lang-btn" data-lang="en">🇺🇸 EN</button>
-            <button type="button" class="lang-btn" data-lang="es">🇪🇸 ES</button>
-            <button type="button" class="lang-btn" data-lang="he">🇮🇱 עברית</button>
-          </div>
-        </div>
       </div>
 
-      <!-- TAB 2: ABOUT -->
+      <!-- TAB 3: ABOUT -->
       <div id="aboutTabBody" class="is-hidden">
         <div class="set-section" style="text-align:center;">
           <div style="font-size:26px; margin-bottom:2px;">❖</div>
@@ -1821,7 +1830,8 @@
         saveDailyDesc: "Salvar sua pontuação no Top 500 global antes de iniciar o Desafio Diário?",
         saveAndSwitch: (d) => `Salvar e ir para ${d}`, saveAndRestart: "Salvar e Reiniciar",
         skipSwitch: "Pular e Trocar", skipRestart: "Pular e Reiniciar", cancel: "Cancelar",
-        tabSettings: "⚙ Configurações", tabAbout: "ℹ Sobre", done: "Concluir",
+        tabSettings: "⚙ Config.", tabAccount: "👤 Conta", tabAbout: "ℹ Sobre", done: "Concluir",
+        acctSyncHelper: "Sincroniza apelido, dicas, streak diário e ajustes entre dispositivos.",
         secAudio: "Mixer de Áudio (Camadas)", volMaster: "🔊 Volume Geral", volMusic: "🎵 Música de Fundo",
         volSfx: "⚡ Efeitos do Jogo (SFX)", volUi: "🔔 Alertas & Altar (UI)",
         muteAll: "🔇 Mudo Geral", haptics: "📳 Vibração (Háptica)",
@@ -1920,7 +1930,8 @@
         saveDailyDesc: "Save your score to the global Top 500 board before starting today's Daily Run?",
         saveAndSwitch: (d) => `Save & Switch to ${d}`, saveAndRestart: "Save Score & Restart",
         skipSwitch: "Skip & Switch", skipRestart: "Skip & Restart", cancel: "Cancel",
-        tabSettings: "⚙ Settings", tabAbout: "ℹ About", done: "Done",
+        tabSettings: "⚙ Settings", tabAccount: "👤 Account", tabAbout: "ℹ About", done: "Done",
+        acctSyncHelper: "Syncs your nickname, tips, daily streak & settings across devices.",
         secAudio: "Audio Mixer (Layers)", volMaster: "🔊 Master Volume", volMusic: "🎵 Background Music",
         volSfx: "⚡ Gameplay SFX", volUi: "🔔 UI & Altar Alerts",
         muteAll: "🔇 Mute All Audio", haptics: "📳 Vibration / Haptics",
@@ -2019,7 +2030,8 @@
         saveDailyDesc: "¿Guardar tu puntuación en el Top 500 antes de iniciar el Reto Diario?",
         saveAndSwitch: (d) => `Guardar e ir a ${d}`, saveAndRestart: "Guardar y Reiniciar",
         skipSwitch: "Saltar y Cambiar", skipRestart: "Saltar y Reiniciar", cancel: "Cancelar",
-        tabSettings: "⚙ Ajustes", tabAbout: "ℹ Acerca de", done: "Listo",
+        tabSettings: "⚙ Ajustes", tabAccount: "👤 Cuenta", tabAbout: "ℹ Acerca", done: "Listo",
+        acctSyncHelper: "Sincroniza apodo, pistas, racha diaria y ajustes entre dispositivos.",
         secAudio: "Mezclador de Audio (Capas)", volMaster: "🔊 Volumen General", volMusic: "🎵 Música de Fondo",
         volSfx: "⚡ Efectos de Juego (SFX)", volUi: "🔔 Alertas y Altar (UI)",
         muteAll: "🔇 Silenciar Todo", haptics: "📳 Vibración (Háptica)",
@@ -2118,7 +2130,8 @@
         saveDailyDesc: "לשמור את הניקוד שלך בטופ 500 לפני התחלת האתגר היומי?",
         saveAndSwitch: (d) => `שמור ועבור ל-${d}`, saveAndRestart: "שמור והתחל מחדש",
         skipSwitch: "דלג והחלף", skipRestart: "דלג והתחל מחדש", cancel: "ביטול",
-        tabSettings: "⚙ הגדרות", tabAbout: "ℹ אודות", done: "סיום",
+        tabSettings: "⚙ הגדרות", tabAccount: "👤 חשבון", tabAbout: "ℹ אודות", done: "סיום",
+        acctSyncHelper: "מסנכרן כינוי, רמזים, רצף יומי והגדרות בין מכשירים.",
         secAudio: "מיקסר שמע (שכבות)", volMaster: "🔊 עוצמה ראשית", volMusic: "🎵 מוזיקת רקע",
         volSfx: "⚡ אפקטי משחק (SFX)", volUi: "🔔 התראות ומזבח (UI)",
         muteAll: "🔇 השתק הכל", haptics: "📳 רטט (הפטיקה)",
@@ -4426,7 +4439,9 @@
       setTxt("btnCloseScores", tr.backToGame);
       setTxt("settingsHeading", tr.tabSettings.replace(/^⚙\s*/, ""));
       setTxt("tabBtnSettings", tr.tabSettings);
+      setTxt("tabBtnAccount", tr.tabAccount);
       setTxt("tabBtnAbout", tr.tabAbout);
+      setTxt("acctSyncHelper", tr.acctSyncHelper);
       setTxt("setAudioTitle", tr.secAudio);
       setTxt("lblVolMaster", tr.volMaster);
       setTxt("lblVolMusic", tr.volMusic);
@@ -4914,11 +4929,7 @@
       } catch (err) { handleAuthError(err); }
     });
     bindAcctBtn("btnOverLinkOpen", () => {
-      openSettingsModal("settings");
-      setTimeout(() => {
-        const sec = document.getElementById("accountSection");
-        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 60);
+      openSettingsModal("account");
     });
     bindAcctBtn("btnOverLinkDismiss", () => {
       try { window.localStorage.setItem(LINK_DISMISS_KEY, "1"); } catch (_) {}
@@ -4963,13 +4974,18 @@
       settingsOpen = true;
       pushModalHistory();
       document.getElementById("aboutEngineVal").textContent = engineLabel;
+      const isAccount = tab === "account";
       const isAbout = tab === "about";
-      document.getElementById("settingsTabBody").classList.toggle("is-hidden", isAbout);
+      const isSettings = !isAccount && !isAbout;
+      document.getElementById("settingsTabBody").classList.toggle("is-hidden", !isSettings);
+      document.getElementById("accountTabBody").classList.toggle("is-hidden", !isAccount);
       document.getElementById("aboutTabBody").classList.toggle("is-hidden", !isAbout);
-      document.getElementById("tabBtnSettings").classList.toggle("active", !isAbout);
+      document.getElementById("tabBtnSettings").classList.toggle("active", isSettings);
+      document.getElementById("tabBtnAccount").classList.toggle("active", isAccount);
       document.getElementById("tabBtnAbout").classList.toggle("active", isAbout);
       syncSettingsInputs();
       syncInstallAppUi();
+      syncAccountUi();
       settingsModal.classList.remove("is-hidden");
       playUiClick(620);
       updateAudioDucking();
@@ -5328,6 +5344,7 @@
 
     // Settings & About Modal bindings (auto-saves on the fly with discreet toast)
     document.getElementById("tabBtnSettings").addEventListener("click", () => openSettingsModal("settings"));
+    document.getElementById("tabBtnAccount").addEventListener("click", () => openSettingsModal("account"));
     document.getElementById("tabBtnAbout").addEventListener("click", () => openSettingsModal("about"));
     document.getElementById("btnCloseSettingsX").addEventListener("click", closeSettingsModal);
     settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) closeSettingsModal(); });
