@@ -1656,7 +1656,8 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" style="font-family:monospace;">v2.2.0</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.3.0 - c8d8fdb</span></div>
+          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.01 - 11:46</span></div>
           <div class="about-kv"><span id="abLblCreators" class="about-k">Creators</span><span class="about-v">Marcos Laredo &amp; Antigravity AI</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">Blood v0.0.26 → WebAssembly</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">WASM</span></div>
@@ -1841,7 +1842,11 @@
     const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.2.0";
+    const APP_VERSION = "v2.3.0 - c8d8fdb";
+    const BUILD_DATE = "2027.01.01 - 11:46";
+    window.APP_VERSION = APP_VERSION;
+    window.BUILD_DATE = BUILD_DATE;
+    console.info(`❖ Rune Dash ${APP_VERSION} (${BUILD_DATE} UTC)`);
 
     const I18N = {
       pt: {
@@ -1879,7 +1884,7 @@
         showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "🎨 Tema Visual",
         diffs: ["Bebê", "Fácil", "Difícil", "Inferno"],
         dark: "Escuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Exibição",
-        aboutTagline: "Arcade Arcano de Dash & Precisão", abVersion: "Versão", abCreators: "Criadores",
+        aboutTagline: "Arcade Arcano de Dash & Precisão", abVersion: "Versão", abPublished: "Publicado", abCreators: "Criadores",
         abLang: "Linguagem Base", abEngine: "Motor Ativo", abAudio: "Áudio", abAudioVal: "Web Audio Procedural (3 camadas)",
         abCloud: "Scoreboards",
         aboutCredits: "Criado por Marcos Laredo & Antigravity AI usando a linguagem Blood compilada para WebAssembly, gráficos Canvas 2D procedurais, trilha e efeitos sintetizados em tempo real e fotos open-source.",
@@ -1978,7 +1983,7 @@
         showActionBar: "▬ Show Bottom Action Bar", themeLbl: "🎨 Theme",
         diffs: ["Baby", "Easy", "Hard", "Hell"],
         dark: "Dark", light: "Light", on: "ON", off: "OFF", secLang: "Display Language",
-        aboutTagline: "Arcane Swipe-Dash Arcade", abVersion: "Version", abCreators: "Creators",
+        aboutTagline: "Arcane Swipe-Dash Arcade", abVersion: "Version", abPublished: "Published", abCreators: "Creators",
         abLang: "Core Language", abEngine: "Active Runtime", abAudio: "Audio", abAudioVal: "Procedural Web Audio (3 layers)",
         abCloud: "Leaderboards",
         aboutCredits: "Created by Marcos Laredo & Antigravity AI using the Blood language compiled to standalone WebAssembly, procedural HTML5 Canvas graphics, real-time synthesized music & SFX, and open-source photography.",
@@ -2077,7 +2082,7 @@
         showActionBar: "▬ Mostrar Barra Inferior", themeLbl: "🎨 Tema Visual",
         diffs: ["Bebé", "Fácil", "Difícil", "Infierno"],
         dark: "Oscuro", light: "Claro", on: "ON", off: "OFF", secLang: "Idioma de Pantalla",
-        aboutTagline: "Arcade Arcano de Dash y Precisión", abVersion: "Versión", abCreators: "Creadores",
+        aboutTagline: "Arcade Arcano de Dash y Precisión", abVersion: "Versión", abPublished: "Publicado", abCreators: "Creadores",
         abLang: "Lenguaje Base", abEngine: "Motor Activo", abAudio: "Audio", abAudioVal: "Web Audio Procedural (3 capas)",
         abCloud: "Rankings",
         aboutCredits: "Creado por Marcos Laredo y Antigravity AI con el lenguaje Blood compilado a WebAssembly, gráficos Canvas 2D procedurales, música y efectos sintetizados en tiempo real y fotos open-source.",
@@ -2176,7 +2181,7 @@
         showActionBar: "▬ הצג סרגל תחתון", themeLbl: "🎨 ערכת נושא",
         diffs: ["תינוק", "קל", "קשה", "גיהנום"],
         dark: "כהה", light: "בהיר", on: "פעיל", off: "כבוי", secLang: "שפת תצוגה",
-        aboutTagline: "ארקייד רונות, תנופה ודיוק", abVersion: "גרסה", abCreators: "יוצרים",
+        aboutTagline: "ארקייד רונות, תנופה ודיוק", abVersion: "גרסה", abPublished: "פורסם", abCreators: "יוצרים",
         abLang: "שפת ליבה", abEngine: "מנוע פעיל", abAudio: "שמע", abAudioVal: "Web Audio פרוצדורלי (3 שכבות)",
         abCloud: "לוחות שיאים",
         aboutCredits: "נוצר על ידי Marcos Laredo ו-Antigravity AI בשפת Blood המהודרת ל-WebAssembly, גרפיקת Canvas 2D פרוצדורלית, מוזיקה ואפקטים בזמן אמת ותמונות בקוד פתוח.",
@@ -4541,6 +4546,7 @@
       if (onboardingOpen) renderCoachStep();
       setTxt("aboutTagline", tr.aboutTagline);
       setTxt("abLblVersion", tr.abVersion);
+      setTxt("abLblPublished", tr.abPublished);
       setTxt("abLblCreators", tr.abCreators);
       setTxt("abLblLang", tr.abLang);
       setTxt("abLblEngine", tr.abEngine);
