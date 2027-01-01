@@ -4002,7 +4002,19 @@
           if (g.coresCol >= g.stage.coresTotal && !g.portalOpen) { g.portalOpen = true; g.sfx |= 16; burst(g.stage.px * 1000, g.stage.py * 1000, 20, 3); }
         } else if (it === 3) { g.stage.items[i] = 0; g.hasShield = true; addScore(20); g.sfx |= 128; burst(cx * 1000, cy * 1000, 12, 5); }
         const t = g.stage.tiles[i];
-        if (t === 2 || (t === 4 && pulsePhase() === 2)) { g.px = cx * 1000; g.py = cy * 1000; hurt(cx * 1000, cy * 1000); return true; }
+        if (t === 2) {
+          const hadShield = g.hasShield;
+          g.px = cx * 1000; g.py = cy * 1000; g.invulnMs = 0; g.moving = false; g.qDir = -1; g.qTtl = 0;
+          hurt(cx * 1000, cy * 1000);
+          if (hadShield && g.status === 0) {
+            const bx = cx - (DX[g.moveDir] || 0), by = cy - (DY[g.moveDir] || 0);
+            if (bx >= 0 && bx < gw && by >= 0 && by < g.stage.gh && !isWall(g.stage.tiles[by * gw + bx])) {
+              g.cx = bx; g.cy = by; g.px = bx * 1000; g.py = by * 1000;
+            }
+          }
+          return true;
+        }
+        if (t === 4 && pulsePhase() === 2) { g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; g.qTtl = 0; hurt(cx * 1000, cy * 1000); return true; }
         if (t === 3 && g.portalOpen) {
           g.px = cx * 1000; g.py = cy * 1000; g.moving = false; g.qDir = -1; g.qTtl = 0; clearHint();
           const cap = g.stage.par + 6;
@@ -4062,7 +4074,7 @@
         },
         setTips(n) { g.tips = Math.max(0, Math.min(MAX_TIPS, n | 0)); return g.tips; },
         nextStage() { if (g.status === 1) { const nx = g.stageNum + 1; if (nx % 3 === 1 && g.hearts < MAX_HEARTS) g.hearts++; loadStage(nx); } },
-        bossHit(bx, by) { if (g.status === 0) damage(bx, by); return 1; },
+        bossHit(bx, by) { if (g.status === 0) hurt(bx, by); return 1; },
         step(dt) {
           dt = Math.min(50, Math.max(0, dt)); if (!dt) return;
           if (g.shakeMs > 0) g.shakeMs = Math.max(0, g.shakeMs - dt);
