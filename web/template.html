@@ -1697,9 +1697,11 @@
               <button id="btnLinkEmailToggle" type="button" class="acct-btn">✉ Email</button>
             </div>
             <div id="acctEmailForm" class="acct-email-form is-hidden">
+              <input id="acctNickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Display name (optional)" class="nick-input" />
               <input id="acctEmailInput" type="email" autocomplete="email" placeholder="Email" class="nick-input" />
               <input id="acctPassInput" type="password" autocomplete="current-password" placeholder="Password (6+ chars)" class="nick-input" />
               <button id="btnLinkEmailSubmit" type="button" class="acct-btn" style="background:var(--gold-bg); border-color:var(--gold-border); color:var(--gold-text);">Sign in / Link</button>
+              <button id="btnAcctForgot" type="button" style="border:0; background:none; color:var(--fg-muted); font-size:11px; text-decoration:underline; cursor:pointer; padding:2px 0;">Forgot password?</button>
             </div>
           </div>
           <div id="acctLinkedBox" class="is-hidden">
@@ -1806,6 +1808,21 @@
         </div>
       </div>
       <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- Account Conflict Resolution Modal -->
+  <div id="acctConflictModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Account Conflict">
+    <div class="modal-card" style="max-width:320px; text-align:center;">
+      <div style="font-size:26px; margin-bottom:4px;">⚠️</div>
+      <div id="acctConflictTitle" style="font-size:15px; font-weight:800; color:var(--fg); margin-bottom:6px;">Account already exists</div>
+      <div id="acctConflictBody" style="font-size:12px; color:var(--fg-muted); line-height:1.45; margin-bottom:14px;">
+        Choose whether to recover the existing account progress or overwrite it with your current guest progress.
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btnConflictRecover" type="button" class="primary-btn" style="background:#0ea5e9; color:#ffffff;">Recover existing progress</button>
+        <button id="btnConflictOverwrite" type="button" class="secondary-btn" style="color:#f43f5e; border-color:rgba(244,63,94,0.4);">Overwrite with guest progress</button>
+      </div>
     </div>
   </div>
 
@@ -2953,9 +2970,27 @@
           : fsMod.getFirestore(fbApp);
         fbAuth = authMod.getAuth(fbApp);
 
+        let autoAnonTried = false;
+        const makeGuestNick = (uid) => {
+          const src = String(uid || Math.random().toString(36).slice(2));
+          let h = 2166136261 >>> 0;
+          for (let i = 0; i < src.length; i++) {
+            h ^= src.charCodeAt(i);
+            h = Math.imul(h, 16777619) >>> 0;
+          }
+          const slug = (h.toString(36) + src.replace(/[^a-z0-9]/gi, "").toLowerCase()).slice(0, 8).padEnd(8, "0");
+          return `user_${slug}`;
+        };
         authMod.onAuthStateChanged(fbAuth, (user) => {
-          if (user && user.displayName && !lastUsedNickname) {
-            setLastNickname(user.displayName);
+          if (!user && !autoAnonTried && authMod.signInAnonymously) {
+            autoAnonTried = true;
+            authMod.signInAnonymously(fbAuth).catch(() => {
+              if (!lastUsedNickname) setLastNickname(makeGuestNick(""));
+            });
+            return;
+          }
+          if (user && !lastUsedNickname) {
+            setLastNickname(user.displayName ? user.displayName : makeGuestNick(user.uid));
           }
           if (typeof handleAuthUserChanged === "function") {
             handleAuthUserChanged(user);
@@ -4758,20 +4793,86 @@
           provider = new fbMod.FacebookAuthProvider();
         }
         if (!provider) return;
+        const performSignIn = async () => {
+          await fbMod.signInWithPopup(fbAuth, provider);
+        };
         if (fbAuth.currentUser && fbAuth.currentUser.isAnonymous && fbMod.linkWithPopup) {
           try {
             await fbMod.linkWithPopup(fbAuth.currentUser, provider);
           } catch (linkErr) {
             if (linkErr && linkErr.code === "auth/credential-already-in-use") {
-              await fbMod.signInWithPopup(fbAuth, provider);
+              if (guestHasProgress()) { openAcctConflictModal(performSignIn); return; }
+              await performSignIn();
             } else throw linkErr;
           }
         } else {
-          await fbMod.signInWithPopup(fbAuth, provider);
+          await performSignIn();
         }
       } catch (err) {
         handleAuthError(err);
       }
+    }
+
+    const acctNickInput = document.getElementById("acctNickInput");
+    const acctConflictModal = document.getElementById("acctConflictModal");
+    let pendingConflictAction = null;
+    let pendingGuestSnapshot = null;
+    let overwriteAfterAuth = false;
+
+    function guestHasProgress() {
+      const w = loadWallet();
+      return Boolean(w.silver > 0 || w.gold > 0 || w.ownedSkins.length > 1 || (latestState && latestState.score > 0));
+    }
+    function closeAcctConflictModal() {
+      pendingConflictAction = null;
+      if (acctConflictModal) acctConflictModal.classList.add("is-hidden");
+    }
+    function openAcctConflictModal(signInFn) {
+      const tr = T();
+      pendingConflictAction = signInFn;
+      const w = loadWallet();
+      pendingGuestSnapshot = { wallet: { ...w, ownedSkins: [...w.ownedSkins] }, nick: (acctNickInput && acctNickInput.value.trim()) || lastUsedNickname };
+      const tEl = document.getElementById("acctConflictTitle");
+      const bEl = document.getElementById("acctConflictBody");
+      const rEl = document.getElementById("btnConflictRecover");
+      const oEl = document.getElementById("btnConflictOverwrite");
+      if (tEl) tEl.textContent = tr.acctConflictTitle || "Account already exists";
+      if (bEl) bEl.textContent = tr.acctConflictBody || "Recover existing account progress or overwrite it with your current guest progress?";
+      if (rEl) rEl.textContent = tr.acctRecoverBtn || "Recover existing progress";
+      if (oEl) oEl.textContent = tr.acctOverwriteBtn || "Overwrite with guest progress";
+      if (acctConflictModal) acctConflictModal.classList.remove("is-hidden");
+    }
+    const btnConflictRecover = document.getElementById("btnConflictRecover");
+    const btnConflictOverwrite = document.getElementById("btnConflictOverwrite");
+    if (btnConflictRecover) {
+      btnConflictRecover.addEventListener("click", async () => {
+        const fn = pendingConflictAction;
+        overwriteAfterAuth = false;
+        closeAcctConflictModal();
+        if (fn) { try { await fn(); } catch (err) { handleAuthError(err); } }
+      });
+    }
+    if (btnConflictOverwrite) {
+      btnConflictOverwrite.addEventListener("click", async () => {
+        const fn = pendingConflictAction;
+        overwriteAfterAuth = true;
+        closeAcctConflictModal();
+        if (fn) {
+          try {
+            await fn();
+            if (pendingGuestSnapshot) {
+              if (pendingGuestSnapshot.nick) setLastNickname(pendingGuestSnapshot.nick);
+              saveWallet(pendingGuestSnapshot.wallet, false);
+              await writeCloudProfileNow();
+            }
+          } catch (err) {
+            handleAuthError(err);
+          } finally {
+            overwriteAfterAuth = false;
+            pendingGuestSnapshot = null;
+          }
+        }
+      });
     }
 
     async function linkWithEmailPassword() {
@@ -4780,31 +4881,56 @@
       if (!fbAuth || !fbMod) { setAcctMsg(tr.acctOffline, true); return; }
       const email = (acctEmailInput ? acctEmailInput.value : "").trim();
       const pass = acctPassInput ? acctPassInput.value : "";
+      const chosenNick = (acctNickInput ? acctNickInput.value : "").trim().slice(0, 16);
       if (!email || !email.includes("@") || pass.length < 6) {
         setAcctMsg(tr.acctEmailBad, true);
         return;
       }
+      const performEmailSignIn = async () => {
+        await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
+        if (chosenNick) setLastNickname(chosenNick);
+        if (acctEmailForm) acctEmailForm.classList.add("is-hidden");
+        if (acctPassInput) acctPassInput.value = "";
+      };
       try {
         if (fbAuth.currentUser && fbAuth.currentUser.isAnonymous && fbMod.EmailAuthProvider && fbMod.linkWithCredential) {
           const cred = fbMod.EmailAuthProvider.credential(email, pass);
           try {
             await fbMod.linkWithCredential(fbAuth.currentUser, cred);
+            if (chosenNick) { setLastNickname(chosenNick); scheduleCloudProfileSync(); }
           } catch (linkErr) {
             if (linkErr && (linkErr.code === "auth/credential-already-in-use" || linkErr.code === "auth/email-already-in-use")) {
-              await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
+              if (guestHasProgress()) { openAcctConflictModal(performEmailSignIn); return; }
+              await performEmailSignIn();
             } else throw linkErr;
           }
         } else {
           try {
             await fbMod.createUserWithEmailAndPassword(fbAuth, email, pass);
+            if (chosenNick) { setLastNickname(chosenNick); scheduleCloudProfileSync(); }
           } catch (createErr) {
             if (createErr && createErr.code === "auth/email-already-in-use") {
-              await fbMod.signInWithEmailAndPassword(fbAuth, email, pass);
+              if (guestHasProgress()) { openAcctConflictModal(performEmailSignIn); return; }
+              await performEmailSignIn();
             } else throw createErr;
           }
         }
         if (acctEmailForm) acctEmailForm.classList.add("is-hidden");
         if (acctPassInput) acctPassInput.value = "";
+      } catch (err) {
+        handleAuthError(err);
+      }
+    }
+
+    async function sendForgotPassword() {
+      const tr = T();
+      setAcctMsg("", false);
+      if (!fbAuth || !fbMod || !fbMod.sendPasswordResetEmail) { setAcctMsg(tr.acctOffline, true); return; }
+      const email = (acctEmailInput ? acctEmailInput.value : "").trim();
+      if (!email || !email.includes("@")) { setAcctMsg(tr.acctEmailBad, true); return; }
+      try {
+        await fbMod.sendPasswordResetEmail(fbAuth, email);
+        setAcctMsg(tr.acctResetSent || "Password reset email sent!", false);
       } catch (err) {
         handleAuthError(err);
       }
@@ -4822,6 +4948,7 @@
       setAcctMsg("", false);
     });
     bindAcctBtn("btnLinkEmailSubmit", linkWithEmailPassword);
+    bindAcctBtn("btnAcctForgot", sendForgotPassword);
     bindAcctBtn("btnAcctSignOut", async () => {
       if (!fbAuth || !fbMod) return;
       try {
