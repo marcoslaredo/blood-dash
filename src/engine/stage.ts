@@ -17,6 +17,8 @@ export const ITEM_GEM = 1;
 export const ITEM_CORE = 2;
 export const ITEM_SHIELD = 3;
 export const ITEM_RISK_CORE = 4;
+export const ITEM_COIN_SILVER = 5;
+export const ITEM_COIN_GOLD = 6;
 
 export const DIR_UP = 0;
 export const DIR_RIGHT = 1;
@@ -1918,6 +1920,38 @@ function decorateStageBlocoB(st: StageData): void {
     } else {
       break;
     }
+  }
+
+  // Spawn Silver & Gold coins on reachable empty cells (never alters tiles or BFS solvability)
+  const reach = solveReachability(st.tiles, gw, gh, st.start_x, st.start_y);
+  const start_i = cellIdx(gw, st.start_x, st.start_y);
+  const portal_i = cellIdx(gw, st.portal_x, st.portal_y);
+  const coin_cands: number[] = [];
+  for (let i = 0; i < cells; i++) {
+    if (i !== start_i && i !== portal_i && st.tiles[i] === TILE_EMPTY && st.items[i] === ITEM_NONE && reach.touch_dist[i] >= 1) {
+      coin_cands.push(i);
+    }
+  }
+  const silver_target = 2 + st.difficulty;
+  const gold_target = boss ? 2 : (st.stage_num >= 2 || st.difficulty >= DIFF_HARD ? 1 : 0);
+  const pickCoinCell = (): number => {
+    if (coin_cands.length === 0) return -1;
+    const p = rng.nextBelow(coin_cands.length);
+    const cell = coin_cands[p];
+    const last = coin_cands.length - 1;
+    coin_cands[p] = coin_cands[last];
+    coin_cands.length = last;
+    return cell;
+  };
+  for (let g = 0; g < gold_target; g++) {
+    const ci = pickCoinCell();
+    if (ci < 0) break;
+    st.items[ci] = ITEM_COIN_GOLD;
+  }
+  for (let s = 0; s < silver_target; s++) {
+    const ci = pickCoinCell();
+    if (ci < 0) break;
+    st.items[ci] = ITEM_COIN_SILVER;
   }
 }
 
