@@ -1722,8 +1722,8 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - 2a203a4</span></div>
-          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 16:52</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - 7a08131</span></div>
+          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 16:58</span></div>
           <div class="about-kv" style="align-items:flex-start;"><span id="abLblCreators" class="about-k">Authors</span><span class="about-v" style="text-align:end; line-height:1.35;">Marcos Laredo<br />Gemini Helium<br />Antigravity</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">TypeScript (Single Engine)</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">TypeScript</span></div>
@@ -1981,10 +1981,10 @@
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const WALLET_STORAGE_KEY = "blood_dash_wallet_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.4.0 - 2a203a4";
+    const APP_VERSION = "v2.4.0 - 7a08131";
     const APP_SEMVER = "2.4.0";
-    const APP_COMMIT = "2a203a4";
-    const BUILD_DATE = "2027.01.02 - 16:52";
+    const APP_COMMIT = "7a08131";
+    const BUILD_DATE = "2027.01.02 - 16:58";
     window.APP_VERSION = APP_VERSION;
     window.APP_SEMVER = APP_SEMVER;
     window.APP_COMMIT = APP_COMMIT;
@@ -6774,16 +6774,61 @@
       }
 
       const nPart = snap[pos++], partStart = pos; pos += nPart * 5;
-      const nTrail = snap[pos++];
+      const nTrail = snap[pos++]; pos += nTrail * 3;
       const skinTrailCol = eqSkin && (eqSkin.primary || eqSkin.body);
       const trailCol = skinTrailCol || (feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#f59e0b" : pal.playerGlow));
-      for (let t = 0; t < nTrail; t++) {
-        const tx = (snap[pos] / 1000 + 0.5) * cellW, ty = (snap[pos + 1] / 1000 + 0.5) * cellH;
-        const alpha = Math.max(0, Math.min(1, snap[pos + 2] / 1000)); pos += 3;
-        const r = cellW * (0.16 + 0.16 * alpha);
-        ctx.fillStyle = trailCol; ctx.globalAlpha = alpha * (feverLevel >= 2 ? 0.65 : (isLight ? 0.42 : 0.52));
-        roundRectPath(ctx, tx - r, ty - r, r * 2, r * 2, r * 0.45); ctx.fill();
+      const nowPerf = performance.now();
+      const rtStageKey = `${stageNum}:${snap[28] >>> 0}:${status === 2 ? "over" : "live"}`;
+      if (!window.__runeTrailState || window.__runeTrailState.key !== rtStageKey) {
+        window.__runeTrailState = { key: rtStageKey, items: [], lastRow: null, lastCol: null, idx: 0 };
       }
+      const rt = window.__runeTrailState;
+      const curCol = Math.round(px);
+      const curRow = Math.round(py);
+      if (status === 0) {
+        if (rt.lastCol !== null && (curCol !== rt.lastCol || curRow !== rt.lastRow)) {
+          const RUNE_GLYPHS = ["ᚠ","ᚢ","ᚦ","ᚨ","ᚱ","ᚲ","ᚷ","ᚹ","ᚺ","ᚾ","ᛁ","ᛃ","ᛇ","ᛈ","ᛉ","ᛊ","ᛏ","ᛒ","ᛖ","ᛗ","ᛚ","ᛜ","ᛞ","ᛟ"];
+          const steps = Math.max(Math.abs(curCol - rt.lastCol), Math.abs(curRow - rt.lastRow));
+          for (let st = 0; st < Math.min(steps, 16); st++) {
+            const frac = st / steps;
+            const c = Math.round(rt.lastCol + (curCol - rt.lastCol) * frac);
+            const r = Math.round(rt.lastRow + (curRow - rt.lastRow) * frac);
+            rt.items.push({ row: r, col: c, glyph: RUNE_GLYPHS[rt.idx++ % RUNE_GLYPHS.length], createdAt: nowPerf, color: trailCol });
+          }
+        }
+        rt.lastCol = curCol;
+        rt.lastRow = curRow;
+      }
+      const RUNE_TTL_MS = 1000;
+      const alive = [];
+      for (let i = 0; i < rt.items.length; i++) {
+        const it = rt.items[i];
+        const age = nowPerf - it.createdAt;
+        if (age < RUNE_TTL_MS) {
+          alive.push(it);
+          const rawA = Math.max(0, 1 - age / RUNE_TTL_MS);
+          const alpha = Math.pow(rawA, 0.85);
+          const tx = (it.col + 0.5) * cellW;
+          const ty = (it.row + 0.5) * cellH;
+          const haloR = cellW * (0.24 + 0.14 * rawA);
+          ctx.save();
+          ctx.globalAlpha = alpha * (isLight ? 0.18 : 0.22);
+          ctx.fillStyle = it.color;
+          ctx.beginPath();
+          ctx.arc(tx, ty, haloR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = alpha * (feverLevel >= 2 ? 0.95 : (isLight ? 0.78 : 0.9));
+          ctx.fillStyle = it.color;
+          ctx.shadowColor = it.color;
+          ctx.shadowBlur = cellW * 0.28 * rawA;
+          ctx.font = `700 ${Math.max(12, Math.round(cellW * 0.48))}px "Segoe UI Symbol", "Noto Sans Runic", serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(it.glyph, tx, ty + cellH * 0.02);
+          ctx.restore();
+        }
+      }
+      rt.items = alive;
       ctx.globalAlpha = 1;
 
       const blink = invulnMs > 0 && Math.floor(invulnMs / 70) % 2 === 0;
