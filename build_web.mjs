@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -66,6 +66,11 @@ writeFileSync(webOutPath, html, "utf8");
 writeFileSync(rootOutPath, html, "utf8");
 writeFileSync(webVersionPath, versionJson, "utf8");
 writeFileSync(rootVersionPath, versionJson, "utf8");
+const publicSkinsSrc = fileURLToPath(new URL("./public/skins", import.meta.url));
+const webSkinsDst = fileURLToPath(new URL("./web/public/skins", import.meta.url));
+if (existsSync(publicSkinsSrc)) {
+  cpSync(publicSkinsSrc, webSkinsDst, { recursive: true, force: true });
+}
 console.log(
   `Built index.html, web/index.html & version.json (${html.length} bytes, ${versionFull}, published ${buildDate} UTC, TS engine bundle: ${engineJs.length} bytes, zero embedded API keys)`
 );

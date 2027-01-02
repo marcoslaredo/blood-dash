@@ -1807,7 +1807,8 @@
           <button id="btnCloseShop" type="button" class="theme-btn" aria-label="Close">✕</button>
         </div>
       </div>
-      <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; max-height:58vh; overflow-y:auto; padding-inline-end:2px;"></div>
+      <div id="shopTabs" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:9px;"></div>
+      <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; max-height:54vh; overflow-y:auto; padding-inline-end:2px;"></div>
     </div>
   </div>
 
@@ -2063,6 +2064,7 @@
         shopTitle: "🎨 Loja de Skins", shopFree: "Grátis", shopBuy: "Comprar", shopEquip: "Equipar", shopEquipped: "Equipada",
         shopNeedCoins: "Moedas insuficientes", shopUnlocked: (n) => `✨ Skin ${n} desbloqueada!`,
         skinNames: { classic: "Clássico", frost: "Gelo", ember: "Brasa", venom: "Veneno", amethyst: "Ametista", solar: "Solar" },
+        shopCats: { all: "Todos", basic: "Básicos", animals: "Animais", nature: "Natureza", vikings: "Vikings", rpg: "RPG" },
         updateAvailable: "🔄 Nova versão disponível",
         updateReload: "Atualizar",
         abLblShortcuts: "Atalhos de Teclado",
@@ -2178,6 +2180,7 @@
         shopTitle: "🎨 Skin Shop", shopFree: "Free", shopBuy: "Buy", shopEquip: "Equip", shopEquipped: "Equipped",
         shopNeedCoins: "Not enough coins", shopUnlocked: (n) => `✨ Unlocked ${n} skin!`,
         skinNames: { classic: "Classic", frost: "Frostbite", ember: "Ember", venom: "Venom", amethyst: "Amethyst", solar: "Solar Crown" },
+        shopCats: { all: "All", basic: "Basic", animals: "Animals", nature: "Nature", vikings: "Vikings", rpg: "RPG" },
         updateAvailable: "🔄 New version available",
         updateReload: "Reload",
         abLblShortcuts: "Keyboard Shortcuts",
@@ -2293,6 +2296,7 @@
         shopTitle: "🎨 Tienda de Skins", shopFree: "Gratis", shopBuy: "Comprar", shopEquip: "Equipar", shopEquipped: "Equipada",
         shopNeedCoins: "Monedas insuficientes", shopUnlocked: (n) => `✨ ¡Skin ${n} desbloqueada!`,
         skinNames: { classic: "Clásico", frost: "Escarcha", ember: "Brasa", venom: "Veneno", amethyst: "Amatista", solar: "Solar" },
+        shopCats: { all: "Todos", basic: "Básicos", animals: "Animales", nature: "Naturaleza", vikings: "Vikingos", rpg: "RPG" },
         rewardTipToast: "🎁 ¡+1 Pista recibida!",
         fullscreenTitle: "Pantalla completa",
         replayTutLbl: "🎓 Tutorial Interactivo",
@@ -2400,6 +2404,7 @@
         shopTitle: "🎨 חנות סקינים", shopFree: "חינם", shopBuy: "קנה", shopEquip: "בחר", shopEquipped: "נבחר",
         shopNeedCoins: "אין מספיק מטבעות", shopUnlocked: (n) => `✨ סקין ${n} נפתח!`,
         skinNames: { classic: "קלאסי", frost: "כפור", ember: "גחלת", venom: "ארס", amethyst: "אמטיסט", solar: "כתר שמש" },
+        shopCats: { all: "הכל", basic: "בסיסי", animals: "חיות", nature: "טבע", vikings: "ויקינגים", rpg: "RPG" },
         updateAvailable: "🔄 גרסה חדשה זמינה",
         updateReload: "רענן",
         abLblShortcuts: "קיצורי מקלדת",
@@ -4491,7 +4496,22 @@
       const w = loadWallet();
       return RuneDashEngine.getSkinById(w.equippedSkin) || RuneDashEngine.SKINS[0];
     }
+    const spriteSheetCache = {};
+    function getSpriteSheetImage(sprite) {
+      if (!sprite || !sprite.path) return null;
+      let img = spriteSheetCache[sprite.path];
+      if (!img) {
+        img = new Image();
+        img.decoding = "async";
+        img.src = sprite.path;
+        spriteSheetCache[sprite.path] = img;
+      }
+      return (img.complete && img.naturalWidth > 0) ? img : null;
+    }
+    const SHOP_CATS = ["all", "basic", "animals", "nature", "vikings", "rpg"];
+    let activeShopCat = "all";
     const shopModal = document.getElementById("shopModal");
+    const shopTabs = document.getElementById("shopTabs");
     const shopGrid = document.getElementById("shopGrid");
     function renderShopGrid() {
       if (!shopGrid) return;
@@ -4500,8 +4520,23 @@
       const titleEl = document.getElementById("shopTitle");
       if (titleEl) titleEl.textContent = tr.shopTitle || "🎨 Skin Shop";
       syncCoinHud();
+      if (shopTabs) {
+        shopTabs.innerHTML = "";
+        for (const cat of SHOP_CATS) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const active = activeShopCat === cat;
+          btn.textContent = (tr.shopCats && tr.shopCats[cat]) || cat;
+          btn.style.cssText = `border:1px solid ${active ? "#10b981" : "var(--glass-border)"}; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; cursor:pointer; background:${active ? "#10b981" : "var(--glass)"}; color:${active ? "#052e16" : "var(--fg)"};`;
+          btn.addEventListener("click", () => { activeShopCat = cat; playUiClick(580); renderShopGrid(); });
+          shopTabs.appendChild(btn);
+        }
+      }
       shopGrid.innerHTML = "";
-      for (const skin of RuneDashEngine.SKINS) {
+      const list = activeShopCat === "all"
+        ? RuneDashEngine.SKINS
+        : RuneDashEngine.SKINS.filter((s) => s.category === activeShopCat);
+      for (const skin of list) {
         const owned = w.ownedSkins.includes(skin.id);
         const equipped = w.equippedSkin === skin.id;
         const canAfford = skin.currency === "free" || (skin.currency === "silver" ? w.silver >= skin.price : w.gold >= skin.price);
@@ -4517,11 +4552,14 @@
         const btnLabel = equipped ? (tr.shopEquipped || "Equipped") : (owned ? (tr.shopEquip || "Equip") : (tr.shopBuy || "Buy"));
         const btnBg = equipped ? "#059669" : (owned ? "#0ea5e9" : (canAfford ? "#f59e0b" : "rgba(148,163,184,0.28)"));
         const btnCol = equipped || owned ? "#ffffff" : (canAfford ? "#1c1917" : "var(--fg-muted)");
+        const previewHtml = skin.sprite
+          ? `<div style="width:42px; height:42px; border-radius:10px; background-color:${swatchBg}; background-image:url('${skin.sprite.path}'); background-size:${skin.sprite.gridSize * 100}% ${skin.sprite.gridSize * 100}%; background-position:${skin.sprite.col * 25}% ${skin.sprite.row * 25}%; background-repeat:no-repeat; box-shadow:0 0 10px ${skin.glow || swatchBg};"></div>`
+          : `<div style="width:36px; height:36px; border-radius:9px; background:${swatchBg}; box-shadow:0 0 10px ${skin.glow || "rgba(34,211,238,0.4)"}; display:flex; align-items:center; justify-content:center; gap:5px;">
+              <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
+              <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
+            </div>`;
         card.innerHTML = `
-          <div style="width:30px; height:30px; border-radius:9px; background:${swatchBg}; box-shadow:0 0 10px ${skin.glow || "rgba(34,211,238,0.4)"}; display:flex; align-items:center; justify-content:center; gap:5px;">
-            <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
-            <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
-          </div>
+          ${previewHtml}
           <div style="font-size:12px; font-weight:800; color:var(--fg);">${name}</div>
           ${priceHtml || `<span style="font-size:10.5px; color:var(--fg-muted);">${skin.currency === "free" ? (tr.shopFree || "Free") : "✓"}</span>`}
           <button type="button" data-skin-id="${skin.id}" style="width:100%; border:0; border-radius:8px; padding:5px 8px; font-size:11px; font-weight:800; background:${btnBg}; color:${btnCol}; cursor:${equipped ? "default" : "pointer"};">${btnLabel}</button>
@@ -6791,7 +6829,23 @@
         }
         if (hasShield) { ctx.strokeStyle = "#0ea5e9"; ctx.lineWidth = Math.max(2, cellW * 0.06); ctx.beginPath(); ctx.arc(0, 0, pr * 1.38, 0, Math.PI * 2); ctx.stroke(); }
 
-        if (isLight) {
+        const spImg = eqSkin && eqSkin.sprite ? getSpriteSheetImage(eqSkin.sprite) : null;
+        if (spImg) {
+          const sp = eqSkin.sprite;
+          const sw = spImg.naturalWidth / sp.gridSize;
+          const sh = spImg.naturalHeight / sp.gridSize;
+          ctx.shadowColor = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : (eqSkin.primary || pal.playerGlow));
+          ctx.shadowBlur = cellW * (feverLevel >= 2 ? 0.52 : 0.36);
+          ctx.fillStyle = eqSkin.primary || pal.player;
+          roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.38);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.save();
+          roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.38);
+          ctx.clip();
+          ctx.drawImage(spImg, sp.col * sw, sp.row * sh, sw, sh, -pr, -pr, pr * 2, pr * 2);
+          ctx.restore();
+        } else if (isLight && !(eqSkin && eqSkin.body)) {
           // Radiant Sunlit Golden Hero in Light Mode (warm amber-gold gradient + golden glow + sparkling eyes!)
           const hg = ctx.createRadialGradient(0, 0, pr * 0.3, 0, 0, pr * 1.65);
           hg.addColorStop(0, "rgba(250, 204, 21, 0.42)");
@@ -6823,7 +6877,7 @@
           // Dizzy X X eyes inside the swaying upper face
           const xr = pr * 0.19;
           const ey = -pr * 0.08;
-          ctx.strokeStyle = pal.playerEye;
+          ctx.strokeStyle = spImg ? "#ffffff" : pal.playerEye;
           ctx.lineWidth = Math.max(2.0, pr * 0.14);
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -6832,12 +6886,12 @@
             ctx.moveTo(cxEye + xr, ey - xr); ctx.lineTo(cxEye - xr, ey + xr);
           }
           ctx.stroke();
-        } else {
+        } else if (!spImg) {
           let ex = 0, ey = 0;
           if (moveDir === 0) ey = -pr * 0.22; else if (moveDir === 1) ex = pr * 0.22; else if (moveDir === 2) ey = pr * 0.22; else if (moveDir === 3) ex = -pr * 0.22;
           ctx.fillStyle = pal.playerEye; const eyeR = pr * 0.17;
           ctx.beginPath(); ctx.arc(ex - pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.arc(ex + pr * 0.26, ey - pr * 0.04, eyeR, 0, Math.PI * 2); ctx.fill();
-          if (isLight) {
+          if (isLight && !(eqSkin && eqSkin.body)) {
             ctx.fillStyle = "#ffffff";
             ctx.beginPath();
             ctx.arc(ex - pr * 0.26 - eyeR * 0.28, ey - pr * 0.04 - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
