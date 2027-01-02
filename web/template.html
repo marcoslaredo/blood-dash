@@ -14,6 +14,7 @@
   <title>Rune Dash — Full-Screen Mobile Arcade</title>
   <style>
     * { box-sizing: border-box; }
+    @media (hover: none) and (pointer: coarse) { .kbd-shortcuts-section { display: none !important; } }
 
     :root {
       --bg-base: #101216;
@@ -1722,6 +1723,18 @@
           <div class="about-kv"><span id="abLblAudio" class="about-k">Audio</span><span id="abValAudio" class="about-v">Procedural Web Audio (3 layers)</span></div>
           <div class="about-kv"><span id="abLblCloud" class="about-k">Leaderboards</span><span class="about-v">Cloud Run + Firestore Top 500</span></div>
         </div>
+        <div class="set-section kbd-shortcuts-section" style="margin-bottom:8px;">
+          <div id="abLblShortcuts" class="set-label" style="margin-bottom:6px;">Keyboard Shortcuts</div>
+          <div id="kbdShortcutsList" style="display:grid; grid-template-columns:auto 1fr; gap:4px 10px; font-size:11.5px; color:var(--fg-muted); align-items:center;">
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">WASD / Arrows</span><span id="scMove">Dash</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">Space</span><span id="scSpace">Reverse dash / Next stage</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">Enter</span><span id="scEnter">Confirm / Next stage</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">H / T</span><span id="scHint">Use tip</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">R</span><span id="scRestart">Restart stage (confirm)</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">M</span><span id="scMute">Mute / Unmute</span>
+            <span dir="ltr" style="font-family:monospace; font-weight:700; color:var(--fg);">P / Esc</span><span id="scPause">Pause / Close modal</span>
+          </div>
+        </div>
         <div class="set-section" style="margin-bottom:8px;">
           <div id="aboutCredits" style="font-size:11px; color:var(--fg-muted); line-height:1.45;">
             Built with love using Blood compiled to standalone WebAssembly, procedural HTML5 Canvas graphics, real-time synthesized music &amp; SFX, and open-source photography.
@@ -1756,6 +1769,21 @@
         Warning: A Boss enemy is active and will hunt you across the board!
       </div>
       <button id="btnBossWarnStart" type="button" class="primary-btn" style="background:#e11d48; color:#ffffff;">▶ Start</button>
+    </div>
+  </div>
+
+  <!-- Keyboard Restart Confirmation Modal (triggered by R during active gameplay) -->
+  <div id="restartConfirmModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Restart Stage Confirmation">
+    <div class="modal-card" style="max-width:300px; text-align:center;">
+      <div style="font-size:26px; margin-bottom:4px;">↺</div>
+      <div id="restartConfirmTitle" style="font-size:15px; font-weight:800; color:var(--fg); margin-bottom:6px;">Restart stage?</div>
+      <div id="restartConfirmBody" style="font-size:12.5px; color:var(--fg-muted); line-height:1.45; margin-bottom:14px;">
+        This resets your current stage progress.
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="btnRestartConfirmCancel" type="button" class="secondary-btn" style="flex:1;">Cancel</button>
+        <button id="btnRestartConfirmOk" type="button" class="primary-btn" style="flex:1; background:#e11d48; color:#ffffff;">Restart</button>
+      </div>
     </div>
   </div>
 
@@ -1994,6 +2022,12 @@
         toastSeedLoaded: "🎯 Fase de desafio carregada!",
         updateAvailable: "🔄 Nova versão disponível",
         updateReload: "Atualizar",
+        abLblShortcuts: "Atalhos de Teclado",
+        scMove: "Deslizar", scSpace: "Reverter / Próxima fase", scEnter: "Confirmar / Próxima fase",
+        scHint: "Usar dica", scRestart: "Reiniciar fase (confirma)", scMute: "Mudo / Som", scPause: "Pausar / Fechar",
+        rcTitle: (s) => `Reiniciar Fase ${s}?`,
+        rcBody: (c) => c > 0 ? `Reinicia o progresso da fase. Custo: ${c} pts.` : "Reinicia o progresso da fase atual.",
+        rcCancel: "Cancelar", rcOk: "Reiniciar",
         rewardTipToast: "🎁 +1 Dica recebida!",
         fullscreenTitle: "Tela cheia",
         replayTutLbl: "🎓 Tutorial Interativo",
@@ -2100,6 +2134,12 @@
         toastSeedLoaded: "🎯 Challenge stage loaded!",
         updateAvailable: "🔄 New version available",
         updateReload: "Reload",
+        abLblShortcuts: "Keyboard Shortcuts",
+        scMove: "Dash", scSpace: "Reverse dash / Next stage", scEnter: "Confirm / Next stage",
+        scHint: "Use tip", scRestart: "Restart stage (confirm)", scMute: "Mute / Unmute", scPause: "Pause / Close modal",
+        rcTitle: (s) => `Restart Stage ${s}?`,
+        rcBody: (c) => c > 0 ? `Resets current stage progress. Cost: ${c} pts.` : "Resets current stage progress.",
+        rcCancel: "Cancel", rcOk: "Restart",
         rewardTipToast: "🎁 +1 Tip granted!",
         fullscreenTitle: "Fullscreen",
         replayTutLbl: "🎓 Interactive Tutorial",
@@ -2310,6 +2350,12 @@
         toastSeedLoaded: "🎯 שלב אתגר נטען!",
         updateAvailable: "🔄 גרסה חדשה זמינה",
         updateReload: "רענן",
+        abLblShortcuts: "קיצורי מקלדת",
+        scMove: "החלקה", scSpace: "היפוך / שלב הבא", scEnter: "אישור / שלב הבא",
+        scHint: "השתמש ברמז", scRestart: "אתחול שלב (אישור)", scMute: "השתק / הפעל שמע", scPause: "השהיה / סגור",
+        rcTitle: (s) => `לאתחל שלב ${s}?`,
+        rcBody: (c) => c > 0 ? `מאפס את התקדמות השלב. עלות: ${c} נק'.` : "מאפס את התקדמות השלב הנוכחי.",
+        rcCancel: "ביטול", rcOk: "אתחל",
         rewardTipToast: "🎁 התקבל +1 רמז!",
         fullscreenTitle: "מסך מלא",
         replayTutLbl: "🎓 הדרכה אינטראקטיבית",
@@ -3570,8 +3616,9 @@
     let saveToastTimer = null;
     let saveToastHideTimer = null;
 
+    let restartConfirmOpen = false;
     function isAnyModalOpen() {
-      return splashOpen || wallWarnOpen || bossWarnOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || wallWarnOpen || bossWarnOpen || restartConfirmOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
     }
 
     // Floating Idle Hint Button (3s inactivity on any stage -> solid opaque seal)
@@ -5427,9 +5474,42 @@
       btnReverse.addEventListener("click", (e) => { e.stopPropagation(); });
     }
 
+    const restartConfirmModal = document.getElementById("restartConfirmModal");
+    const btnRestartConfirmCancel = document.getElementById("btnRestartConfirmCancel");
+    const btnRestartConfirmOk = document.getElementById("btnRestartConfirmOk");
+    function openRestartConfirm() {
+      if (!restartConfirmModal || !engine || lastStatus !== 0) return;
+      const tr = T();
+      const titleEl = document.getElementById("restartConfirmTitle");
+      const bodyEl = document.getElementById("restartConfirmBody");
+      const stage = latestState.stage || 1;
+      const cost = latestState.retryCost || 0;
+      if (titleEl) titleEl.textContent = tr.rcTitle ? tr.rcTitle(stage) : `Restart Stage ${stage}?`;
+      if (bodyEl) bodyEl.textContent = tr.rcBody ? tr.rcBody(cost) : "Resets current stage progress.";
+      if (btnRestartConfirmCancel) btnRestartConfirmCancel.textContent = tr.rcCancel || "Cancel";
+      if (btnRestartConfirmOk) btnRestartConfirmOk.textContent = tr.rcOk || "Restart";
+      restartConfirmOpen = true;
+      restartConfirmModal.classList.remove("is-hidden");
+      updateAudioDucking();
+    }
+    function closeRestartConfirm() {
+      if (!restartConfirmOpen) return;
+      restartConfirmOpen = false;
+      if (restartConfirmModal) restartConfirmModal.classList.add("is-hidden");
+      updateAudioDucking();
+    }
+    if (btnRestartConfirmCancel) btnRestartConfirmCancel.addEventListener("click", closeRestartConfirm);
+    if (btnRestartConfirmOk) btnRestartConfirmOk.addEventListener("click", () => { closeRestartConfirm(); doPaidRetry(); });
+    if (restartConfirmModal) restartConfirmModal.addEventListener("click", (e) => { if (e.target === restartConfirmModal) closeRestartConfirm(); });
+
     window.addEventListener("keydown", (e) => {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (restartConfirmOpen) {
+        if (e.key === "Escape") { e.preventDefault(); closeRestartConfirm(); }
+        else if (e.key === "Enter") { e.preventDefault(); closeRestartConfirm(); doPaidRetry(); }
+        return;
+      }
       if (wallWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeWallWarn(); } return; }
       if (bossWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeBossWarnModal(); } return; }
       if (nickModalOpen) { if (e.key === "Escape") closeNickRestartModal(); return; }
@@ -5445,7 +5525,7 @@
       else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); sendSwipe(2); }
       else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); sendSwipe(3); }
       else if (e.key === "h" || e.key === "H" || e.key === "t" || e.key === "T") { btnTip.click(); }
-      else if (e.key === "r" || e.key === "R") { doPaidRetry(); }
+      else if (e.key === "r" || e.key === "R") { if (lastStatus === 0) { e.preventDefault(); openRestartConfirm(); } else doPaidRetry(); }
       else if (e.key === "m" || e.key === "M") { toggleMuteAll(); }
       else if (e.key === " ") {
         if (!engine) return;
