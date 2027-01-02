@@ -2394,10 +2394,15 @@
     };
 
     function detectInitialLang() {
-      const nav = (navigator.language || "en").toLowerCase();
-      if (nav.startsWith("pt")) return "pt";
-      if (nav.startsWith("es")) return "es";
-      if (nav.startsWith("he") || nav.startsWith("iw")) return "he";
+      const langs = (Array.isArray(navigator.languages) && navigator.languages.length > 0)
+        ? navigator.languages
+        : [navigator.language || "en"];
+      for (const raw of langs) {
+        const nav = String(raw || "").trim().toLowerCase();
+        if (nav.startsWith("pt")) return "pt";
+        if (nav.startsWith("es")) return "es";
+        if (nav.startsWith("he") || nav.startsWith("iw")) return "he";
+      }
       return "en";
     }
 
