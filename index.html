@@ -1715,8 +1715,8 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - cd3ee87</span></div>
-          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 15:13</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - a96f9ff</span></div>
+          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 15:15</span></div>
           <div class="about-kv" style="align-items:flex-start;"><span id="abLblCreators" class="about-k">Authors</span><span class="about-v" style="text-align:end; line-height:1.35;">Marcos Laredo<br />Gemini Helium<br />Antigravity</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">TypeScript (Single Engine)</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">TypeScript</span></div>
@@ -1940,10 +1940,10 @@
     const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.4.0 - cd3ee87";
+    const APP_VERSION = "v2.4.0 - a96f9ff";
     const APP_SEMVER = "2.4.0";
-    const APP_COMMIT = "cd3ee87";
-    const BUILD_DATE = "2027.01.02 - 15:13";
+    const APP_COMMIT = "a96f9ff";
+    const BUILD_DATE = "2027.01.02 - 15:15";
     window.APP_VERSION = APP_VERSION;
     window.APP_SEMVER = APP_SEMVER;
     window.APP_COMMIT = APP_COMMIT;
@@ -2394,10 +2394,15 @@
     };
 
     function detectInitialLang() {
-      const nav = (navigator.language || "en").toLowerCase();
-      if (nav.startsWith("pt")) return "pt";
-      if (nav.startsWith("es")) return "es";
-      if (nav.startsWith("he") || nav.startsWith("iw")) return "he";
+      const langs = (Array.isArray(navigator.languages) && navigator.languages.length > 0)
+        ? navigator.languages
+        : [navigator.language || "en"];
+      for (const raw of langs) {
+        const nav = String(raw || "").trim().toLowerCase();
+        if (nav.startsWith("pt")) return "pt";
+        if (nav.startsWith("es")) return "es";
+        if (nav.startsWith("he") || nav.startsWith("iw")) return "he";
+      }
       return "en";
     }
 
