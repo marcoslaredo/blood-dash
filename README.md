@@ -1,50 +1,45 @@
-# Blood Dash
+# Rune Dash
 
-A mobile-first neon swipe-dash arcade game with endless **procedurally generated, BFS-verified random stages**, written in [Blood](https://github.com/anomalyco/blood) (`v0.0.26`) and compiled to a **47 KB WebAssembly** engine.
+A mobile-first neon swipe-dash arcade game with endless **procedurally generated, BFS-verified random stages**, powered by a **single-engine TypeScript core** (`src/engine/`) bundled directly into a self-contained HTML5 web app.
+
+> Legacy Blood (`v0.0.26`) → WebAssembly implementation is archived on branch `legacy/blood-wasm` (tag `v2.2.0-blood-legacy`).
 
 ## Features
 
 - **Mobile-First Controls:** Swipe anywhere on the board (with mid-dash input buffering), tap the compact thumb D-pad, or play on desktop with Arrow keys / `WASD`.
-- **Guaranteed-Solvable Random Stages (`stage.blood`):** Generates 4 distinct procedural layouts (Pillars, Chambers, Ring Vault, Cavern) across 5 color biomes. Every stage is verified by an exact `(cell, collected_cores_mask)` state-space BFS (`solve_full_stage_par`) to guarantee a softlock-free path from Start → all Energy Cores → Exit Portal and compute exact `PAR` moves.
-- **Progressive Mechanics:** Static spikes (Stage 1+), timed pulse traps & patrolling sentinels & shield pickups (Stage 2+), and twin warp pads (Stage 3+).
-- **Zero-`Unsafe` Blood → WASM Engine (`engine.blood`, `main.blood`):** Compiles cleanly to `wasm32-unknown-unknown --emit cdylib` with zero host imports, using `std.hot` boxed handles and a flat `Int32Array` render snapshot.
-- **Property-Based Verification (`game_tests.blood`):** Uses Blood's built-in taped property tests (`blood test --seeds 64`) to prove stage solvability across random seeds and depths.
+- **Guaranteed-Solvable Random Stages (`src/engine/stage.ts`):** Generates 8 distinct procedural layouts across 5 color biomes. Every stage is verified by an exact `(cell, collected_cores_mask)` state-space BFS (`solveFullStagePar`) to guarantee a softlock-free path from Start → all Energy Cores → Exit Portal and compute exact `PAR` moves.
+- **Progressive Mechanics:** Static spikes, timed pulse traps, patrolling/charging/orbiting/hunting sentinels, shield pickups, twin warp pads, breakable walls with dizzy stun, and Boss stages every 5 levels.
+- **Single-Engine TypeScript Core (`src/engine/`):** Zero WASM or mirror duplication; packs a flat `Int32Array` render snapshot (`v7`).
+- **Automated Verification (`src/engine/game.test.ts`):** 10 `node --test` suites covering procedural stage validity, 100% star collectability, difficulty scaling, scoring/penalties, tip engine, snapshot v7, input buffering/death scene, breakable walls/reverse dash, and portal-exit spike i-frame regression.
 
 ## Play on GitHub Pages
 
-Enable **Settings → Pages → Deploy from a branch → `main` / `(root)`** to play directly in any mobile or desktop browser via `index.html`.
+[https://marcoslaredo.github.io/rune-dash/](https://marcoslaredo.github.io/rune-dash/)
 
 ## Build & Test
 
-Requires [Blood](https://github.com/anomalyco/blood) (`v0.0.26+`), Clang 16+, `wasm-ld` (`lld`), and Node.js.
+Requires Node.js 22+.
 
 ```sh
-# Type-check, lint, and run unit + 64-seed property tests
-blood check
-blood lint
-blood test
-blood test --seeds 64
+git clone https://github.com/marcoslaredo/rune-dash.git
+cd rune-dash
+npm install
 
-# Run the CLI ASCII stage preview
-blood run
-
-# Compile the Blood engine to WebAssembly
-mkdir -p build
-blood build blood_dash --target wasm32-unknown-unknown --emit cdylib --opt s -o build/blood_dash.wasm
-
-# Bundle into self-contained index.html & web/index.html
-node build_web.mjs
+npm run typecheck
+npm test
+npm run build
 ```
 
 ## Project Structure
 
 | File | Purpose |
 |---|---|
-| `package.blood` | Blood package manifest & WASM FFI export symbols (`game_*`) |
-| `rng.blood` | Deterministic SplitMix64 PRNG |
-| `stage.blood` | Procedural multi-style stage generator & exact `(cell, core_mask)` BFS solver |
-| `engine.blood` | 60fps simulation, input buffering, sentinels, pulse traps, warps, FX, and snapshot packer |
-| `main.blood` | WASM `@export("game_*")` API and CLI ASCII stage preview |
-| `game_tests.blood` | Unit tests, simulation tests, and property-based solvability proofs |
+| `src/engine/rng.ts` | Deterministic SplitMix64 PRNG, `mixSeed`, and daily challenge seed (`getDailySeed64`) |
+| `src/engine/stage.ts` | Procedural multi-style stage generator & exact BFS/SCC/PAR solvers |
+| `src/engine/engine.ts` | 60fps simulation, input buffering, sentinels, pulse traps, warps, FX, and snapshot v7 packer |
+| `src/engine/index.ts` | Barrel export for the engine |
+| `src/engine/game.test.ts` | 10 unit & property tests (`node --test`) |
 | `web/template.html` | Mobile-first HTML5 Canvas renderer, touch swipe & D-pad controls, procedural Web Audio SFX |
-| `build_web.mjs` | Embeds compiled `build/blood_dash.wasm` into `index.html` and `web/index.html` |
+| `build_web.mjs` | Bundles `src/engine/index.ts` via esbuild into `index.html` and `web/index.html` |
+| `docs/ARCHITECTURE.md` | Dependency map, data model, enums, timers, and invariants |
+| `api/server.mjs` | Cloud Run leaderboard API (`blood-dash-api`) backed by Firestore (`blood-dash-db`) |
