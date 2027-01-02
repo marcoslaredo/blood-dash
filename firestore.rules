@@ -50,7 +50,7 @@ service cloud.firestore {
         && (!('trailId' in data) || (data.trailId is int && data.trailId >= 0 && data.trailId <= 100))
         && (!('silver' in data) || (data.silver is int && data.silver >= 0))
         && (!('gold' in data) || (data.gold is int && data.gold >= 0))
-        && (!('ownedSkins' in data) || (data.ownedSkins is list && data.ownedSkins.size() <= 100))
+        && (!('ownedSkins' in data) || (data.ownedSkins is list && data.ownedSkins.size() <= 200))
         && (!('settings' in data) || (
           data.settings is map
           && data.settings.keys().hasOnly([

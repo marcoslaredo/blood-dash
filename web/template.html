@@ -2065,6 +2065,13 @@
         shopNeedCoins: "Moedas insuficientes", shopUnlocked: (n) => `✨ Skin ${n} desbloqueada!`,
         skinNames: { classic: "Clássico", frost: "Gelo", ember: "Brasa", venom: "Veneno", amethyst: "Ametista", solar: "Solar" },
         shopCats: { all: "Todos", basic: "Básicos", animals: "Animais", nature: "Natureza", vikings: "Vikings", rpg: "RPG" },
+        acctNickPh: "Nome de exibição (opcional)",
+        acctForgot: "Esqueceu a senha?",
+        acctResetSent: "E-mail de redefinição enviado!",
+        acctConflictTitle: "Conta já existe",
+        acctConflictBody: "Deseja recuperar o progresso da conta existente ou sobrescrevê-lo com seu progresso atual de convidado?",
+        acctRecoverBtn: "Recuperar progresso existente",
+        acctOverwriteBtn: "Sobrescrever com progresso atual",
         updateAvailable: "🔄 Nova versão disponível",
         updateReload: "Atualizar",
         abLblShortcuts: "Atalhos de Teclado",
@@ -2181,6 +2188,13 @@
         shopNeedCoins: "Not enough coins", shopUnlocked: (n) => `✨ Unlocked ${n} skin!`,
         skinNames: { classic: "Classic", frost: "Frostbite", ember: "Ember", venom: "Venom", amethyst: "Amethyst", solar: "Solar Crown" },
         shopCats: { all: "All", basic: "Basic", animals: "Animals", nature: "Nature", vikings: "Vikings", rpg: "RPG" },
+        acctNickPh: "Display name (optional)",
+        acctForgot: "Forgot password?",
+        acctResetSent: "Password reset email sent!",
+        acctConflictTitle: "Account already exists",
+        acctConflictBody: "Choose whether to recover the existing account progress or overwrite it with your current guest progress.",
+        acctRecoverBtn: "Recover existing progress",
+        acctOverwriteBtn: "Overwrite with guest progress",
         updateAvailable: "🔄 New version available",
         updateReload: "Reload",
         abLblShortcuts: "Keyboard Shortcuts",
@@ -2297,6 +2311,13 @@
         shopNeedCoins: "Monedas insuficientes", shopUnlocked: (n) => `✨ ¡Skin ${n} desbloqueada!`,
         skinNames: { classic: "Clásico", frost: "Escarcha", ember: "Brasa", venom: "Veneno", amethyst: "Amatista", solar: "Solar" },
         shopCats: { all: "Todos", basic: "Básicos", animals: "Animales", nature: "Naturaleza", vikings: "Vikingos", rpg: "RPG" },
+        acctNickPh: "Nombre visible (opcional)",
+        acctForgot: "¿Olvidaste tu contraseña?",
+        acctResetSent: "¡Correo de restablecimiento enviado!",
+        acctConflictTitle: "La cuenta ya existe",
+        acctConflictBody: "¿Deseas recuperar el progreso de la cuenta existente o sobrescribirlo con tu progreso actual de invitado?",
+        acctRecoverBtn: "Recuperar progreso existente",
+        acctOverwriteBtn: "Sobrescribir con progreso actual",
         rewardTipToast: "🎁 ¡+1 Pista recibida!",
         fullscreenTitle: "Pantalla completa",
         replayTutLbl: "🎓 Tutorial Interactivo",
@@ -2405,6 +2426,13 @@
         shopNeedCoins: "אין מספיק מטבעות", shopUnlocked: (n) => `✨ סקין ${n} נפתח!`,
         skinNames: { classic: "קלאסי", frost: "כפור", ember: "גחלת", venom: "ארס", amethyst: "אמטיסט", solar: "כתר שמש" },
         shopCats: { all: "הכל", basic: "בסיסי", animals: "חיות", nature: "טבע", vikings: "ויקינגים", rpg: "RPG" },
+        acctNickPh: "שם תצוגה (אופציונלי)",
+        acctForgot: "שכחת סיסמה?",
+        acctResetSent: "נשלח מייל לאיפוס סיסמה!",
+        acctConflictTitle: "החשבון כבר קיים",
+        acctConflictBody: "בחר אם לשחזר את התקדמות החשבון הקיים או לדרוס אותה עם ההתקדמות הנוכחית כאורח.",
+        acctRecoverBtn: "שחזר התקדמות קיימת",
+        acctOverwriteBtn: "דרוס עם התקדמות אורח",
         updateAvailable: "🔄 גרסה חדשה זמינה",
         updateReload: "רענן",
         abLblShortcuts: "קיצורי מקלדת",
@@ -4271,12 +4299,15 @@
       setTxt("setAccountTitle", tr.secAccount);
       setTxt("acctBonusBanner", tr.acctBonusDesc);
       setTxt("btnLinkEmailSubmit", tr.acctEmailSubmit);
+      setTxt("btnAcctForgot", tr.acctForgot);
       setTxt("btnAcctSignOut", tr.acctSignOut);
       setTxt("btnAcctDelete", tr.acctDelete);
       setTxt("overLinkText", tr.overLinkText);
       setTxt("btnOverLinkOpen", tr.overLinkBtn);
       const aEm = document.getElementById("acctEmailInput");
       const aPw = document.getElementById("acctPassInput");
+      const aNk = document.getElementById("acctNickInput");
+      if (aNk && tr.acctNickPh) aNk.placeholder = tr.acctNickPh;
       if (aEm) aEm.placeholder = tr.acctEmailPh;
       if (aPw) aPw.placeholder = tr.acctPassPh;
       if (typeof syncAccountUi === "function") syncAccountUi();
