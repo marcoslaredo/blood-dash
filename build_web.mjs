@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-const APP_VERSION = "2.4.0";
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const APP_VERSION = pkg.version || "2.4.0";
 
 function getGitHash() {
   try {
@@ -21,13 +22,18 @@ function getUtcBuildDate() {
   return `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())} - ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-const versionFull = `v${APP_VERSION} - ${getGitHash()}`;
+const gitCommit = getGitHash();
+const versionFull = `v${APP_VERSION} - ${gitCommit}`;
 const buildDate = getUtcBuildDate();
+const builtAt = new Date().toISOString();
+const versionJson = JSON.stringify({ version: APP_VERSION, commit: gitCommit, builtAt }, null, 2) + "\n";
 
 const entryPath = fileURLToPath(new URL("./src/engine/index.ts", import.meta.url));
 const tmplPath = new URL("./web/template.html", import.meta.url);
 const webOutPath = new URL("./web/index.html", import.meta.url);
 const rootOutPath = new URL("./index.html", import.meta.url);
+const webVersionPath = new URL("./web/version.json", import.meta.url);
+const rootVersionPath = new URL("./version.json", import.meta.url);
 
 const bundled = await build({
   entryPoints: [entryPath],
@@ -48,6 +54,8 @@ if (!tmpl.includes("/* __TS_ENGINE_BUNDLE__ */")) {
 const html = tmpl
   .replace("/* __TS_ENGINE_BUNDLE__ */", () => engineJs)
   .replaceAll("__APP_VERSION_FULL__", versionFull)
+  .replaceAll("__APP_SEMVER__", APP_VERSION)
+  .replaceAll("__APP_COMMIT__", gitCommit)
   .replaceAll("__BUILD_DATE__", buildDate);
 
 if (/AIzaSy/.test(html)) {
@@ -56,6 +64,8 @@ if (/AIzaSy/.test(html)) {
 
 writeFileSync(webOutPath, html, "utf8");
 writeFileSync(rootOutPath, html, "utf8");
+writeFileSync(webVersionPath, versionJson, "utf8");
+writeFileSync(rootVersionPath, versionJson, "utf8");
 console.log(
-  `Built index.html & web/index.html (${html.length} bytes, ${versionFull}, published ${buildDate} UTC, TS engine bundle: ${engineJs.length} bytes, zero embedded API keys)`
+  `Built index.html, web/index.html & version.json (${html.length} bytes, ${versionFull}, published ${buildDate} UTC, TS engine bundle: ${engineJs.length} bytes, zero embedded API keys)`
 );
