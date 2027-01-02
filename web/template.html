@@ -1344,6 +1344,7 @@
         </div>
         <div class="score-group">
           <span dir="ltr"><span style="color:var(--fg-muted); font-size:11px;">PTS</span> <span id="scoreVal" class="score-num">0</span></span>
+          <button id="btnShop" type="button" class="theme-btn" aria-label="Skin Shop" title="Skins">🎨</button>
           <button id="btnScoresTop" type="button" class="theme-btn" aria-label="Leaderboard" title="Top 8">🏆</button>
           <button id="btnRetryTop" type="button" class="theme-btn" aria-label="Retry Stage" title="Retry Stage">↺</button>
           <button id="btnMuteTop" type="button" class="theme-btn" aria-label="Mute or Unmute Audio" title="Mute / Unmute">🔊</button>
@@ -1360,6 +1361,10 @@
           <span id="shieldBadge" class="mini-badge badge-shield is-hidden">SHD</span>
         </div>
         <div style="display:flex; align-items:center; gap:5px;">
+          <span id="coinHudPill" dir="ltr" style="display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; font-family:monospace; padding:2px 6px; border-radius:999px; background:var(--glass); border:1px solid var(--glass-border); cursor:pointer;" title="Skin Shop">
+            <span style="color:#cbd5e1;">●<span id="coinSilverVal">0</span></span>
+            <span style="color:#facc15;">●<span id="coinGoldVal">0</span></span>
+          </span>
           <div id="coresBadge" class="cores-pill" dir="ltr">❖ 0/3</div>
           <span id="comboBadge" class="mini-badge badge-combo is-hidden">×2</span>
         </div>
@@ -1787,6 +1792,23 @@
     </div>
   </div>
 
+  <!-- Skin Shop Modal -->
+  <div id="shopModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Skin Shop">
+    <div class="modal-card" style="max-width:340px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <div id="shopTitle" style="font-size:15px; font-weight:800; color:var(--fg);">🎨 Skin Shop</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span dir="ltr" style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:800; font-family:monospace; padding:3px 8px; border-radius:999px; background:var(--glass); border:1px solid var(--glass-border);">
+            <span style="color:#cbd5e1;">●<span id="shopSilverVal">0</span></span>
+            <span style="color:#facc15;">●<span id="shopGoldVal">0</span></span>
+          </span>
+          <button id="btnCloseShop" type="button" class="theme-btn" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+    </div>
+  </div>
+
   <!-- Discreet Auto-Save Toast -->
   <div id="saveToast" class="save-toast is-hidden" aria-live="polite">✓ Saved</div>
 
@@ -1939,6 +1961,7 @@
     const TIPS_STORAGE_KEY = "blood_dash_tips_v1";
     const STREAK_STORAGE_KEY = "blood_dash_streak_v1";
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
+    const WALLET_STORAGE_KEY = "blood_dash_wallet_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
     const APP_VERSION = "__APP_VERSION_FULL__";
     const APP_SEMVER = "__APP_SEMVER__";
@@ -2020,6 +2043,9 @@
         tipIn: (mmss) => `+1 em ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diário ${dt}`,
         toastSeedLoaded: "🎯 Fase de desafio carregada!",
+        shopTitle: "🎨 Loja de Skins", shopFree: "Grátis", shopBuy: "Comprar", shopEquip: "Equipar", shopEquipped: "Equipada",
+        shopNeedCoins: "Moedas insuficientes", shopUnlocked: (n) => `✨ Skin ${n} desbloqueada!`,
+        skinNames: { classic: "Clássico", frost: "Gelo", ember: "Brasa", venom: "Veneno", amethyst: "Ametista", solar: "Solar" },
         updateAvailable: "🔄 Nova versão disponível",
         updateReload: "Atualizar",
         abLblShortcuts: "Atalhos de Teclado",
@@ -2132,6 +2158,9 @@
         tipIn: (mmss) => `+1 in ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Daily ${dt}`,
         toastSeedLoaded: "🎯 Challenge stage loaded!",
+        shopTitle: "🎨 Skin Shop", shopFree: "Free", shopBuy: "Buy", shopEquip: "Equip", shopEquipped: "Equipped",
+        shopNeedCoins: "Not enough coins", shopUnlocked: (n) => `✨ Unlocked ${n} skin!`,
+        skinNames: { classic: "Classic", frost: "Frostbite", ember: "Ember", venom: "Venom", amethyst: "Amethyst", solar: "Solar Crown" },
         updateAvailable: "🔄 New version available",
         updateReload: "Reload",
         abLblShortcuts: "Keyboard Shortcuts",
@@ -2244,6 +2273,9 @@
         tipIn: (mmss) => `+1 en ${mmss}`,
         dailyBoardTitle: (dt) => `Top 8 • Diario ${dt}`,
         toastSeedLoaded: "🎯 ¡Fase de desafío cargada!",
+        shopTitle: "🎨 Tienda de Skins", shopFree: "Gratis", shopBuy: "Comprar", shopEquip: "Equipar", shopEquipped: "Equipada",
+        shopNeedCoins: "Monedas insuficientes", shopUnlocked: (n) => `✨ ¡Skin ${n} desbloqueada!`,
+        skinNames: { classic: "Clásico", frost: "Escarcha", ember: "Brasa", venom: "Veneno", amethyst: "Amatista", solar: "Solar" },
         rewardTipToast: "🎁 ¡+1 Pista recibida!",
         fullscreenTitle: "Pantalla completa",
         replayTutLbl: "🎓 Tutorial Interactivo",
@@ -2348,6 +2380,9 @@
         tipIn: (mmss) => `+1 בעוד ${mmss}`,
         dailyBoardTitle: (dt) => `טופ 8 • יומי ${dt}`,
         toastSeedLoaded: "🎯 שלב אתגר נטען!",
+        shopTitle: "🎨 חנות סקינים", shopFree: "חינם", shopBuy: "קנה", shopEquip: "בחר", shopEquipped: "נבחר",
+        shopNeedCoins: "אין מספיק מטבעות", shopUnlocked: (n) => `✨ סקין ${n} נפתח!`,
+        skinNames: { classic: "קלאסי", frost: "כפור", ember: "גחלת", venom: "ארס", amethyst: "אמטיסט", solar: "כתר שמש" },
         updateAvailable: "🔄 גרסה חדשה זמינה",
         updateReload: "רענן",
         abLblShortcuts: "קיצורי מקלדת",
@@ -3622,8 +3657,9 @@
     let saveToastHideTimer = null;
 
     let restartConfirmOpen = false;
+    let shopOpen = false;
     function isAnyModalOpen() {
-      return splashOpen || wallWarnOpen || bossWarnOpen || restartConfirmOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
+      return splashOpen || wallWarnOpen || bossWarnOpen || restartConfirmOpen || shopOpen || onboardingOpen || scoresOpen || nickModalOpen || settingsOpen || gamePaused;
     }
 
     // Floating Idle Hint Button (3s inactivity on any stage -> solid opaque seal)
@@ -4379,6 +4415,127 @@
     function saveCosmetics(c) {
       try { window.localStorage.setItem(COSMETICS_STORAGE_KEY, JSON.stringify(c)); } catch (_) {}
     }
+
+    // Coin Economy (Silver & Gold) + Skin Shop (localStorage blood_dash_wallet_v1 + cloud sync hooks)
+    let walletState = null;
+    let lastEngineCoins = { silver: 0, gold: 0 };
+    function loadWallet() {
+      if (walletState) return walletState;
+      let parsed = null;
+      try {
+        const raw = window.localStorage.getItem(WALLET_STORAGE_KEY);
+        if (raw) parsed = JSON.parse(raw);
+      } catch (_) {}
+      const cos = loadCosmetics();
+      walletState = RuneDashEngine.normalizeWallet(parsed || { silver: 0, gold: 0, ownedSkins: [0, cos.skinId], equippedSkin: cos.skinId });
+      return walletState;
+    }
+    function syncCoinHud() {
+      const w = loadWallet();
+      const sv = document.getElementById("coinSilverVal");
+      const gv = document.getElementById("coinGoldVal");
+      const ssv = document.getElementById("shopSilverVal");
+      const sgv = document.getElementById("shopGoldVal");
+      if (sv) sv.textContent = String(w.silver);
+      if (gv) gv.textContent = String(w.gold);
+      if (ssv) ssv.textContent = String(w.silver);
+      if (sgv) sgv.textContent = String(w.gold);
+    }
+    function saveWallet(nextWallet, syncCloud = true) {
+      walletState = RuneDashEngine.normalizeWallet(nextWallet);
+      try { window.localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(walletState)); } catch (_) {}
+      const cos = loadCosmetics();
+      if (cos.skinId !== walletState.equippedSkin) {
+        saveCosmetics({ skinId: walletState.equippedSkin, trailId: cos.trailId });
+      }
+      if (engine && engine.setSkin) engine.setSkin(walletState.equippedSkin);
+      syncCoinHud();
+      if (syncCloud) scheduleCloudProfileSync();
+    }
+    function getEquippedSkinDef() {
+      const w = loadWallet();
+      return RuneDashEngine.getSkinById(w.equippedSkin) || RuneDashEngine.SKINS[0];
+    }
+    const shopModal = document.getElementById("shopModal");
+    const shopGrid = document.getElementById("shopGrid");
+    function renderShopGrid() {
+      if (!shopGrid) return;
+      const w = loadWallet();
+      const tr = T();
+      const titleEl = document.getElementById("shopTitle");
+      if (titleEl) titleEl.textContent = tr.shopTitle || "🎨 Skin Shop";
+      syncCoinHud();
+      shopGrid.innerHTML = "";
+      for (const skin of RuneDashEngine.SKINS) {
+        const owned = w.ownedSkins.includes(skin.id);
+        const equipped = w.equippedSkin === skin.id;
+        const canAfford = skin.currency === "free" || (skin.currency === "silver" ? w.silver >= skin.price : w.gold >= skin.price);
+        const name = (tr.skinNames && tr.skinNames[skin.key]) || skin.key;
+        const swatchBg = skin.body || "linear-gradient(135deg,#22d3ee,#f59e0b)";
+        const card = document.createElement("div");
+        card.style.cssText = `padding:9px; border-radius:12px; background:var(--glass); border:1.5px solid ${equipped ? "#10b981" : "var(--glass-border)"}; display:flex; flex-direction:column; align-items:center; gap:6px;`;
+        const priceHtml = owned
+          ? ""
+          : skin.currency === "silver"
+            ? `<span dir="ltr" style="font-size:11px; font-family:monospace; color:#cbd5e1;">● ${skin.price}</span>`
+            : `<span dir="ltr" style="font-size:11px; font-family:monospace; color:#facc15;">● ${skin.price}</span>`;
+        const btnLabel = equipped ? (tr.shopEquipped || "Equipped") : (owned ? (tr.shopEquip || "Equip") : (tr.shopBuy || "Buy"));
+        const btnBg = equipped ? "#059669" : (owned ? "#0ea5e9" : (canAfford ? "#f59e0b" : "rgba(148,163,184,0.28)"));
+        const btnCol = equipped || owned ? "#ffffff" : (canAfford ? "#1c1917" : "var(--fg-muted)");
+        card.innerHTML = `
+          <div style="width:30px; height:30px; border-radius:9px; background:${swatchBg}; box-shadow:0 0 10px ${skin.glow || "rgba(34,211,238,0.4)"}; display:flex; align-items:center; justify-content:center; gap:5px;">
+            <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
+            <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
+          </div>
+          <div style="font-size:12px; font-weight:800; color:var(--fg);">${name}</div>
+          ${priceHtml || `<span style="font-size:10.5px; color:var(--fg-muted);">${skin.currency === "free" ? (tr.shopFree || "Free") : "✓"}</span>`}
+          <button type="button" data-skin-id="${skin.id}" style="width:100%; border:0; border-radius:8px; padding:5px 8px; font-size:11px; font-weight:800; background:${btnBg}; color:${btnCol}; cursor:${equipped ? "default" : "pointer"};">${btnLabel}</button>
+        `;
+        const btn = card.querySelector("button");
+        if (btn && !equipped) {
+          btn.addEventListener("click", () => {
+            const cur = loadWallet();
+            if (cur.ownedSkins.includes(skin.id)) {
+              const res = RuneDashEngine.equipSkin(cur, skin.id);
+              if (res.ok) { saveWallet(res.wallet); playUiClick(740); renderShopGrid(); }
+            } else {
+              const res = RuneDashEngine.purchaseSkin(cur, skin.id);
+              if (res.ok) {
+                saveWallet(res.wallet);
+                playUiClick(880);
+                showToast(tr.shopUnlocked ? tr.shopUnlocked(name) : `Unlocked ${name}!`);
+                renderShopGrid();
+              } else {
+                playUiClick(240);
+                showToast(tr.shopNeedCoins || "Not enough coins");
+              }
+            }
+          });
+        }
+        shopGrid.appendChild(card);
+      }
+    }
+    function openShopModal() {
+      if (!shopModal) return;
+      shopOpen = true;
+      renderShopGrid();
+      shopModal.classList.remove("is-hidden");
+      updateAudioDucking();
+      playUiClick(620);
+    }
+    function closeShopModal() {
+      if (!shopOpen) return;
+      shopOpen = false;
+      if (shopModal) shopModal.classList.add("is-hidden");
+      updateAudioDucking();
+    }
+    const btnShop = document.getElementById("btnShop");
+    const coinHudPill = document.getElementById("coinHudPill");
+    const btnCloseShop = document.getElementById("btnCloseShop");
+    if (btnShop) btnShop.addEventListener("click", openShopModal);
+    if (coinHudPill) coinHudPill.addEventListener("click", openShopModal);
+    if (btnCloseShop) btnCloseShop.addEventListener("click", closeShopModal);
+    if (shopModal) shopModal.addEventListener("click", (e) => { if (e.target === shopModal) closeShopModal(); });
     function isLinkedUser() {
       const u = fbAuth ? fbAuth.currentUser : null;
       return Boolean(u && !u.isAnonymous);
@@ -4505,11 +4662,24 @@
             } catch (_) {}
           }
         }
-        if (Number.isFinite(data.skinId) || Number.isFinite(data.trailId)) {
+        if (Number.isFinite(data.skinId) || Number.isFinite(data.trailId) || Number.isFinite(data.silver) || Number.isFinite(data.gold) || Array.isArray(data.ownedSkins)) {
+          const curW = loadWallet();
+          const cloudSkin = Number.isFinite(data.skinId) ? Math.max(0, Math.min(100, Number(data.skinId) | 0)) : curW.equippedSkin;
+          const mergedOwned = Array.from(new Set([
+            ...curW.ownedSkins,
+            ...(Array.isArray(data.ownedSkins) ? data.ownedSkins : []),
+            cloudSkin
+          ]));
           saveCosmetics({
-            skinId: Math.max(0, Math.min(100, Number(data.skinId) | 0)),
+            skinId: cloudSkin,
             trailId: Math.max(0, Math.min(100, Number(data.trailId) | 0))
           });
+          saveWallet({
+            silver: Math.max(curW.silver, Math.floor(Number(data.silver) || 0)),
+            gold: Math.max(curW.gold, Math.floor(Number(data.gold) || 0)),
+            ownedSkins: mergedOwned,
+            equippedSkin: cloudSkin
+          }, false);
         }
         if (data.settings && typeof data.settings === "object") {
           const s = data.settings;
@@ -5519,6 +5689,7 @@
       if (bossWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeBossWarnModal(); } return; }
       if (nickModalOpen) { if (e.key === "Escape") closeNickRestartModal(); return; }
       if (settingsOpen) { if (e.key === "Escape") closeSettingsModal(); return; }
+      if (shopOpen) { if (e.key === "Escape") closeShopModal(); return; }
       if (scoresOpen) { if (e.key === "Escape") closeScoresModal(); return; }
       if (e.key === "Escape" || e.key === "p" || e.key === "P") {
         if (lastStatus === 0) { e.preventDefault(); setPaused(!gamePaused); }
@@ -5573,7 +5744,9 @@
       const snapVer = snap[0];
       const gw = snap[1], gh = snap[2], status = snap[3], stageNum = snap[4];
       const themeIdx = snap[5] % BIOMES.length, biomeDef = BIOMES[themeIdx];
-      const pal = currentTheme === "light" ? biomeDef.light : biomeDef.dark;
+      const basePal = currentTheme === "light" ? biomeDef.light : biomeDef.dark;
+      const eqSkin = getEquippedSkinDef();
+      const pal = eqSkin && eqSkin.body ? { ...basePal, player: eqSkin.body, playerGlow: eqSkin.glow || basePal.playerGlow, playerEye: eqSkin.eye || basePal.playerEye } : basePal;
       const isLight = currentTheme === "light";
       const score = snap[6], sessionBest = snap[7], hearts = snap[8], maxHearts = snap[9];
       const hasShield = snap[10] === 1, coresCol = snap[11], coresTot = snap[12];
@@ -5646,6 +5819,18 @@
       }
 
       playSfx(sfxFlags, combo);
+      if (engine && engine.getCoins) {
+        const cNow = engine.getCoins();
+        const dS = Math.max(0, cNow.silver - lastEngineCoins.silver);
+        const dG = Math.max(0, cNow.gold - lastEngineCoins.gold);
+        if (dS > 0 || dG > 0) {
+          lastEngineCoins = { silver: cNow.silver, gold: cNow.gold };
+          const curW = loadWallet();
+          saveWallet({ ...curW, silver: curW.silver + dS, gold: curW.gold + dG }, false);
+          if (dG > 0) { spawnScorePopup(`+${dG} 🪙`, px, py - 0.35, "#facc15"); playUiClick(1040); }
+          else if (dS > 0) { spawnScorePopup(`+${dS} ●`, px, py - 0.3, "#e2e8f0"); playUiClick(820); }
+        }
+      }
       if (sfxFlags & (4096 | 8192)) {
         const hitDir = (moveDir >= 0 && moveDir <= 3)
           ? moveDir
@@ -6247,6 +6432,40 @@
             ctx.moveTo(-r * 0.36, -r * 0.06); ctx.lineTo(r * 0.36, -r * 0.06);
             ctx.stroke();
             ctx.restore();
+          } else if (item === 5 || item === 6) {
+            // SILVER (5) & GOLD (6) COINS: smooth 3D horizontal spin with metallic rim & gleam
+            const isGold = item === 6;
+            const r = cellW * (isGold ? 0.27 : 0.23);
+            const spin = Math.cos(tSec * (isGold ? 4.8 : 4.2) + i * 0.9);
+            const sx = Math.max(0.22, Math.abs(spin));
+            ctx.save();
+            ctx.translate(cx, cy + Math.sin(tSec * 3.2 + i) * cellH * 0.035);
+            if (isGold) {
+              const cg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.65);
+              cg.addColorStop(0, "rgba(250, 204, 21, 0.45)");
+              cg.addColorStop(1, "rgba(250, 204, 21, 0)");
+              ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.scale(sx, 1);
+            const grad = ctx.createLinearGradient(-r, -r, r, r);
+            if (isGold) {
+              grad.addColorStop(0, "#fef9c3");
+              grad.addColorStop(0.5, "#facc15");
+              grad.addColorStop(1, "#b45309");
+            } else {
+              grad.addColorStop(0, "#f8fafc");
+              grad.addColorStop(0.5, "#cbd5e1");
+              grad.addColorStop(1, "#64748b");
+            }
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = isGold ? "#fef08a" : "#e2e8f0";
+            ctx.lineWidth = Math.max(1.2, cellW * 0.04);
+            ctx.stroke();
+            ctx.strokeStyle = isGold ? "rgba(180,83,9,0.55)" : "rgba(71,85,105,0.5)";
+            ctx.lineWidth = Math.max(1, cellW * 0.03);
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
           }
         }
       }
@@ -6841,6 +7060,8 @@
       engine = RuneDashEngine.createEngine(seed, initialDiff);
       engineLabel = "TypeScript Engine";
       applySavedTipsToEngine();
+      syncCoinHud();
+      if (engine.setSkin) engine.setSkin(loadWallet().equippedSkin);
       document.getElementById("aboutEngineVal").textContent = engineLabel;
       syncDiffButtons(initialDiff);
       applyControlsVisibility();

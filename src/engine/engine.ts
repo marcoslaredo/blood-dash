@@ -9,6 +9,8 @@ import {
   ENEMY_HUNTER,
   ENEMY_ORBITER,
   ENEMY_PATROL,
+  ITEM_COIN_GOLD,
+  ITEM_COIN_SILVER,
   ITEM_CORE,
   ITEM_GEM,
   ITEM_NONE,
@@ -61,6 +63,8 @@ export const SFX_WALL_CRACK = 4096;
 export const SFX_WALL_BREAK = 8192;
 export const SFX_REVERSE = 16384;
 export const SFX_RISK_CORE = 32768;
+export const SFX_COIN_SILVER = 65536;
+export const SFX_COIN_GOLD = 131072;
 
 export const COLOR_PLAYER = 0;
 export const COLOR_GEM = 1;
@@ -119,6 +123,8 @@ export interface EngineHandle {
   reverse(): number;
   nextStage(): number;
   bossHit(bxMilli: number, byMilli: number): number;
+  getCoins(): { silver: number; gold: number };
+  setSkin(skinId: number): number;
   snapshot(): Int32Array | null;
 }
 
@@ -174,6 +180,8 @@ export class Game {
   wall_break_power = 1;
   skin_id = 0;
   trail_id = 0;
+  silver_coins = 0;
+  gold_coins = 0;
   warp_cooldown_ms = 0;
   time_ms = 0;
   clear_timer_ms = 0;
@@ -667,6 +675,16 @@ export class Game {
       this.addScore(20);
       this.sfx_flags |= SFX_SHIELD;
       this.spawnBurst(cx * 1000, cy * 1000, 12, COLOR_SHIELD);
+    } else if (item === ITEM_COIN_SILVER) {
+      this.stage.items[idx] = ITEM_NONE;
+      this.silver_coins += 1;
+      this.sfx_flags |= SFX_COIN_SILVER;
+      this.spawnBurst(cx * 1000, cy * 1000, 8, COLOR_GEM);
+    } else if (item === ITEM_COIN_GOLD) {
+      this.stage.items[idx] = ITEM_NONE;
+      this.gold_coins += 1;
+      this.sfx_flags |= SFX_COIN_GOLD;
+      this.spawnBurst(cx * 1000, cy * 1000, 12, COLOR_PORTAL);
     }
 
     const tile = this.stage.tiles[idx];
@@ -1184,6 +1202,8 @@ export function createEngine(seed: bigint | number, initialDiff = DIFF_EASY): En
     reverse: () => (g.reverseDash() ? 1 : 0),
     nextStage: () => { g.advanceNextStage(); return 1; },
     bossHit: (bx, by) => { g.bossHit(bx, by); return 1; },
+    getCoins: () => ({ silver: g.silver_coins, gold: g.gold_coins }),
+    setSkin: (skinId) => { g.skin_id = Math.max(0, Math.floor(skinId)); return g.skin_id; },
     snapshot: () => {
       const n = g.writeSnapshot(snapBuf);
       return n > 0 ? snapBuf.subarray(0, n) : null;

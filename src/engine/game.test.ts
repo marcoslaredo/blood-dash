@@ -12,6 +12,8 @@ import {
   ENEMY_CHARGER,
   ENEMY_ORBITER,
   ENEMY_PATROL,
+  ITEM_COIN_GOLD,
+  ITEM_COIN_SILVER,
   ITEM_GEM,
   ITEM_SHIELD,
   TILE_EMPTY,
@@ -49,6 +51,8 @@ import {
   MAX_HEARTS,
   RETRY_COST_MIN,
   REVERSE_COST_MIN,
+  SFX_COIN_GOLD,
+  SFX_COIN_SILVER,
   STATUS_DYING,
   STATUS_GAME_OVER,
   STATUS_PLAYING,
@@ -56,6 +60,7 @@ import {
   TIP_COST_MIN,
   createEngine,
 } from "./engine.ts";
+import { SKINS, equipSkin, normalizeWallet, purchaseSkin } from "./shop.ts";
 
 function assertStageValid(st: StageData): void {
   const gw = st.width;
@@ -592,4 +597,86 @@ test("10. portal exit sliding into spike with active i-frames never tunnels past
   assert.equal(g.cell_y, 2);
   assert.equal(g.is_moving, false);
   assert.equal(g.hearts, 3);
+});
+
+test("11. silver and gold coins spawn deterministically and increment balance + SFX on pickup", () => {
+  const st1 = generateStageWithDifficulty(1234n, 5, DIFF_HARD);
+  const st2 = generateStageWithDifficulty(1234n, 5, DIFF_HARD);
+  assert.deepEqual(st1.items, st2.items);
+  const silverCount = st1.items.filter((it) => it === ITEM_COIN_SILVER).length;
+  const goldCount = st1.items.filter((it) => it === ITEM_COIN_GOLD).length;
+  assert.ok(silverCount >= 1);
+  assert.ok(goldCount >= 1);
+
+  const g = new Game(888n);
+  const gw = g.stage.width;
+  g.stage.sentinels = [];
+  g.stage.tiles.fill(TILE_EMPTY);
+  g.stage.items.fill(0);
+  for (let x = 0; x < gw; x++) {
+    g.stage.tiles[cellIdx(gw, x, 0)] = TILE_WALL;
+    g.stage.tiles[cellIdx(gw, x, g.stage.height - 1)] = TILE_WALL;
+  }
+  for (let y = 0; y < g.stage.height; y++) {
+    g.stage.tiles[cellIdx(gw, 0, y)] = TILE_WALL;
+    g.stage.tiles[cellIdx(gw, gw - 1, y)] = TILE_WALL;
+  }
+  g.cell_x = 1;
+  g.cell_y = 1;
+  g.player_x_milli = 1000;
+  g.player_y_milli = 1000;
+  g.stage.items[cellIdx(gw, 2, 1)] = ITEM_COIN_SILVER;
+  g.stage.items[cellIdx(gw, 3, 1)] = ITEM_COIN_GOLD;
+  g.status = STATUS_PLAYING;
+
+  g.swipe(DIR_RIGHT);
+  for (let i = 0; i < 12; i++) g.step(30);
+  assert.equal(g.silver_coins, 1);
+  assert.equal(g.gold_coins, 1);
+  assert.equal(g.stage.items[cellIdx(gw, 2, 1)], 0);
+  assert.equal(g.stage.items[cellIdx(gw, 3, 1)], 0);
+  assert.ok((g.sfx_flags & SFX_COIN_SILVER) !== 0);
+  assert.ok((g.sfx_flags & SFX_COIN_GOLD) !== 0);
+});
+
+test("12. skin shop validates purchases (insufficient funds, already owned) and equips skins", () => {
+  const initial = normalizeWallet(null);
+  assert.deepEqual(initial, { silver: 0, gold: 0, ownedSkins: [0], equippedSkin: 0 });
+  assert.ok(SKINS.length >= 6);
+
+  // Insufficient silver
+  const failSilver = purchaseSkin(initial, 1);
+  assert.equal(failSilver.ok, false);
+  assert.equal(failSilver.reason, "insufficient_funds");
+  assert.deepEqual(failSilver.wallet.ownedSkins, [0]);
+
+  // Equip unowned skin rejected
+  const failEquip = equipSkin(initial, 1);
+  assert.equal(failEquip.ok, false);
+  assert.equal(failEquip.reason, "not_owned");
+
+  // Purchase silver skin succeeds and auto-equips
+  const funded = normalizeWallet({ silver: 20, gold: 10, ownedSkins: [0], equippedSkin: 0 });
+  const buySilver = purchaseSkin(funded, 1);
+  assert.equal(buySilver.ok, true);
+  assert.equal(buySilver.wallet.silver, 5);
+  assert.equal(buySilver.wallet.equippedSkin, 1);
+  assert.ok(buySilver.wallet.ownedSkins.includes(1));
+
+  // Repurchasing already owned skin fails without deducting coins
+  const buyAgain = purchaseSkin(buySilver.wallet, 1);
+  assert.equal(buyAgain.ok, false);
+  assert.equal(buyAgain.reason, "already_owned");
+  assert.equal(buyAgain.wallet.silver, 5);
+
+  // Purchase gold skin succeeds
+  const buyGold = purchaseSkin(buySilver.wallet, 4);
+  assert.equal(buyGold.ok, true);
+  assert.equal(buyGold.wallet.gold, 2);
+  assert.equal(buyGold.wallet.equippedSkin, 4);
+
+  // Equip back to starter skin
+  const eqClassic = equipSkin(buyGold.wallet, 0);
+  assert.equal(eqClassic.ok, true);
+  assert.equal(eqClassic.wallet.equippedSkin, 0);
 });
