@@ -661,7 +661,8 @@ test("12. skin shop exposes 125 skins (25 basic + 100 sprite), valid 5x5 bounds 
       assert.equal(s.sprite.gridSize, 5);
       assert.ok(s.sprite.row >= 0 && s.sprite.row <= 4);
       assert.ok(s.sprite.col >= 0 && s.sprite.col <= 4);
-      assert.equal(s.sprite.path, `./public/skins/${s.category}.jpeg`);
+      const cellNum = s.sprite.row * 5 + s.sprite.col + 1;
+      assert.equal(s.sprite.path, `./public/skins/${s.category}/${cellNum}.png`);
       const isHigh = s.category === "vikings" || s.category === "rpg";
       if (s.currency === "silver") {
         assert.ok(s.price % 5 === 0);

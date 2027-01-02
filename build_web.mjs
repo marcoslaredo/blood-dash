@@ -69,7 +69,7 @@ writeFileSync(rootVersionPath, versionJson, "utf8");
 const publicSkinsSrc = fileURLToPath(new URL("./public/skins", import.meta.url));
 const webSkinsDst = fileURLToPath(new URL("./web/public/skins", import.meta.url));
 if (existsSync(publicSkinsSrc)) {
-  cpSync(publicSkinsSrc, webSkinsDst, { recursive: true, force: true });
+  cpSync(publicSkinsSrc, webSkinsDst, { recursive: true, force: true, filter: (p) => !p.endsWith(".jpeg") });
 }
 console.log(
   `Built index.html, web/index.html & version.json (${html.length} bytes, ${versionFull}, published ${buildDate} UTC, TS engine bundle: ${engineJs.length} bytes, zero embedded API keys)`
