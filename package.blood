@@ -1,6 +1,0 @@
-Package {
-    name: "blood_dash"
-    version: "0.1.0"
-    entry: "blood_dash.main"
-    ffi: Ffi { symbols: ["game_*"] }
-}

@@ -1,0 +1,16 @@
+{
+  "name": "blood-dash",
+  "version": "2.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/engine/game.test.ts",
+    "build": "node build_web.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

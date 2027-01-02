@@ -8,6 +8,7 @@
 *.obj
 /blood_dash
 build/
+node_modules/
 api/node_modules/
 firebase-applet-config.json
 .firebaserc
