@@ -4,8 +4,8 @@ export type SkinCategory = "basic" | SpriteSheetId;
 
 export interface SkinSpriteRef {
   sheet: SpriteSheetId;
-  /** Relative URL served from public/skins/<sheet>.jpeg */
-  path: `./public/skins/${SpriteSheetId}.jpeg`;
+  /** Relative URL to centered 128x128 transparent PNG under public/skins/<sheet>/<1..25>.png */
+  path: `./public/skins/${SpriteSheetId}/${number}.png`;
   row: number;
   col: number;
   gridSize: 5;
@@ -112,7 +112,7 @@ function buildSpriteSheetSkins(
       eye: "#0f172a",
       sprite: {
         sheet,
-        path: `./public/skins/${sheet}.jpeg`,
+        path: `./public/skins/${sheet}/${i + 1}.png`,
         row: Math.floor(i / 5),
         col: i % 5,
         gridSize: 5,
@@ -123,35 +123,35 @@ function buildSpriteSheetSkins(
 }
 
 const ANIMAL_COLORS = [
-  "#f59e0b", "#fb923c", "#94a3b8", "#a16207", "#f97316",
-  "#38bdf8", "#eab308", "#d97706", "#64748b", "#f43f5e",
-  "#84cc16", "#22c55e", "#0ea5e9", "#c084fc", "#facc15",
-  "#fb7185", "#14b8a6", "#a855f7", "#e11d48", "#06b6d4",
-  "#f59e0b", "#6366f1", "#10b981", "#ec4899", "#fbbf24",
+  "#e2503c", "#9cce48", "#b86f40", "#b86b40", "#ec535d",
+  "#b84047", "#c67f45", "#4093b8", "#f38330", "#b87240",
+  "#efb54f", "#b87040", "#ec832d", "#9aa4b8", "#80c645",
+  "#b87a33", "#4084b8", "#7140b8", "#eba252", "#ee6a53",
+  "#72b840", "#f2752d", "#8440b8", "#7240b8", "#40b868",
 ] as const;
 
 const NATURE_COLORS = [
-  "#22c55e", "#10b981", "#84cc16", "#16a34a", "#4ade80",
-  "#38bdf8", "#06b6d4", "#0ea5e9", "#2dd4bf", "#14b8a6",
-  "#facc15", "#f59e0b", "#fb923c", "#f97316", "#eab308",
-  "#f472b6", "#ec4899", "#e879f9", "#a855f7", "#c084fc",
-  "#34d399", "#60a5fa", "#fb7185", "#a3e635", "#fde047",
+  "#df444a", "#e7a02c", "#89b840", "#ec536f", "#e95287",
+  "#8a4cd9", "#4ad3c0", "#e65d42", "#88b840", "#e57130",
+  "#6cb840", "#70b840", "#f45d55", "#e04ece", "#f8d957",
+  "#8bb840", "#e07325", "#b8713c", "#4db840", "#e3a82d",
+  "#f45f55", "#6fb840", "#40b888", "#52b0ea", "#dc9230",
 ] as const;
 
 const VIKING_COLORS = [
-  "#ef4444", "#dc2626", "#38bdf8", "#64748b", "#f59e0b",
-  "#b91c1c", "#0284c7", "#475569", "#d97706", "#f97316",
-  "#e11d48", "#2563eb", "#94a3b8", "#ca8a04", "#0ea5e9",
-  "#f43f5e", "#1d4ed8", "#cbd5e1", "#eab308", "#14b8a6",
-  "#fbbf24", "#7c3aed", "#06b6d4", "#f87171", "#facc15",
+  "#b86638", "#b83a34", "#daab4c", "#dcab47", "#7740b8",
+  "#b86e40", "#3a6cb8", "#49d1be", "#b83c39", "#4dafdd",
+  "#8db840", "#b8873e", "#b83b33", "#b88040", "#d4644a",
+  "#406bb8", "#b88540", "#40b86b", "#d4a44a", "#b86740",
+  "#7040b8", "#d5a74b", "#e2b44b", "#4087b8", "#4dddce",
 ] as const;
 
 const RPG_COLORS = [
-  "#8b5cf6", "#6366f1", "#3b82f6", "#ef4444", "#10b981",
-  "#a855f7", "#ec4899", "#0ea5e9", "#f97316", "#22c55e",
-  "#c084fc", "#f43f5e", "#06b6d4", "#f59e0b", "#14b8a6",
-  "#7c3aed", "#e11d48", "#2563eb", "#eab308", "#4ade80",
-  "#d946ef", "#38bdf8", "#fb7185", "#facc15", "#a78bfa",
+  "#e3b14f", "#7040b8", "#72b840", "#e1884f", "#4048b8",
+  "#b84087", "#b86040", "#6b40b8", "#90b840", "#40b8a9",
+  "#9fb840", "#dfb14e", "#6eb840", "#e5a846", "#cd443c",
+  "#e89751", "#b87240", "#f1ac4a", "#e4507f", "#54d6f0",
+  "#f37328", "#7340b8", "#b88c40", "#b82a33", "#e0534e",
 ] as const;
 
 export const SKINS: readonly SkinDef[] = [

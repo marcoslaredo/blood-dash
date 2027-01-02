@@ -4513,7 +4513,9 @@
       if (sgv) sgv.textContent = String(w.gold);
     }
     function saveWallet(nextWallet, syncCloud = true) {
+      const prevSkin = walletState ? walletState.equippedSkin : -1;
       walletState = RuneDashEngine.normalizeWallet(nextWallet);
+      if (prevSkin !== walletState.equippedSkin) window.__runeTrailState = null;
       try { window.localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(walletState)); } catch (_) {}
       const cos = loadCosmetics();
       if (cos.skinId !== walletState.equippedSkin) {
@@ -4584,7 +4586,7 @@
         const btnBg = equipped ? "#059669" : (owned ? "#0ea5e9" : (canAfford ? "#f59e0b" : "rgba(148,163,184,0.28)"));
         const btnCol = equipped || owned ? "#ffffff" : (canAfford ? "#1c1917" : "var(--fg-muted)");
         const previewHtml = skin.sprite
-          ? `<div style="width:42px; height:42px; border-radius:10px; background-color:${swatchBg}; background-image:url('${skin.sprite.path}'); background-size:${skin.sprite.gridSize * 100}% ${skin.sprite.gridSize * 100}%; background-position:${skin.sprite.col * 25}% ${skin.sprite.row * 25}%; background-repeat:no-repeat; box-shadow:0 0 10px ${skin.glow || swatchBg};"></div>`
+          ? `<div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center;"><img src="${skin.sprite.path}" alt="" loading="lazy" style="width:46px; height:46px; object-fit:contain; filter:drop-shadow(0 0 6px ${skin.primary || "#22d3ee"});" /></div>`
           : `<div style="width:36px; height:36px; border-radius:9px; background:${swatchBg}; box-shadow:0 0 10px ${skin.glow || "rgba(34,211,238,0.4)"}; display:flex; align-items:center; justify-content:center; gap:5px;">
               <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
               <span style="width:4px; height:4px; border-radius:50%; background:${skin.eye || "#0f172a"};"></span>
@@ -6809,7 +6811,7 @@
       const skinTrailCol = eqSkin && (eqSkin.primary || eqSkin.body);
       const trailCol = skinTrailCol || (feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#f59e0b" : pal.playerGlow));
       const nowPerf = performance.now();
-      const rtStageKey = `${stageNum}:${snap[28] >>> 0}:${status === 2 ? "over" : "live"}`;
+      const rtStageKey = `${stageNum}:${snap[28] >>> 0}:${status === 2 ? "over" : "live"}:${eqSkin ? eqSkin.id : 0}`;
       if (!window.__runeTrailState || window.__runeTrailState.key !== rtStageKey) {
         window.__runeTrailState = { key: rtStageKey, items: [], lastRow: null, lastCol: null, idx: 0 };
       }
@@ -6844,13 +6846,13 @@
           const haloR = cellW * (0.24 + 0.14 * rawA);
           ctx.save();
           ctx.globalAlpha = alpha * (isLight ? 0.18 : 0.22);
-          ctx.fillStyle = it.color;
+          ctx.fillStyle = trailCol;
           ctx.beginPath();
           ctx.arc(tx, ty, haloR, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = alpha * (feverLevel >= 2 ? 0.95 : (isLight ? 0.78 : 0.9));
-          ctx.fillStyle = it.color;
-          ctx.shadowColor = it.color;
+          ctx.fillStyle = trailCol;
+          ctx.shadowColor = trailCol;
           ctx.shadowBlur = cellW * 0.28 * rawA;
           ctx.font = `700 ${Math.max(12, Math.round(cellW * 0.48))}px "Segoe UI Symbol", "Noto Sans Runic", serif`;
           ctx.textAlign = "center";
@@ -6907,20 +6909,11 @@
 
         const spImg = eqSkin && eqSkin.sprite ? getSpriteSheetImage(eqSkin.sprite) : null;
         if (spImg) {
-          const sp = eqSkin.sprite;
-          const sw = spImg.naturalWidth / sp.gridSize;
-          const sh = spImg.naturalHeight / sp.gridSize;
+          const spSize = pr * 2.36;
           ctx.shadowColor = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#fbbf24" : (eqSkin.primary || pal.playerGlow));
-          ctx.shadowBlur = cellW * (feverLevel >= 2 ? 0.52 : 0.36);
-          ctx.fillStyle = eqSkin.primary || pal.player;
-          roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.38);
-          ctx.fill();
+          ctx.shadowBlur = cellW * (feverLevel >= 2 ? 0.45 : 0.28);
+          ctx.drawImage(spImg, -spSize / 2, -spSize / 2, spSize, spSize);
           ctx.shadowBlur = 0;
-          ctx.save();
-          roundRectPath(ctx, -pr, -pr, pr * 2, pr * 2, pr * 0.38);
-          ctx.clip();
-          ctx.drawImage(spImg, sp.col * sw, sp.row * sh, sw, sh, -pr, -pr, pr * 2, pr * 2);
-          ctx.restore();
         } else if (isLight && !(eqSkin && eqSkin.body)) {
           // Radiant Sunlit Golden Hero in Light Mode (warm amber-gold gradient + golden glow + sparkling eyes!)
           const hg = ctx.createRadialGradient(0, 0, pr * 0.3, 0, 0, pr * 1.65);
