@@ -1720,8 +1720,8 @@
           <div id="aboutTagline" style="font-size:11.5px; color:var(--fg-muted); margin-top:2px;">Arcane Swipe-Dash Arcade</div>
         </div>
         <div class="set-section">
-          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - 3ed9977</span></div>
-          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 15:26</span></div>
+          <div class="about-kv"><span id="abLblVersion" class="about-k">Version</span><span class="about-v" dir="ltr" style="font-family:monospace;">v2.4.0 - 0d3f887</span></div>
+          <div class="about-kv"><span id="abLblPublished" class="about-k">Published</span><span class="about-v" dir="ltr" style="font-family:monospace;">2027.01.02 - 15:33</span></div>
           <div class="about-kv" style="align-items:flex-start;"><span id="abLblCreators" class="about-k">Authors</span><span class="about-v" style="text-align:end; line-height:1.35;">Marcos Laredo<br />Gemini Helium<br />Antigravity</span></div>
           <div class="about-kv"><span id="abLblLang" class="about-k">Core Language</span><span class="about-v">TypeScript (Single Engine)</span></div>
           <div class="about-kv"><span id="abLblEngine" class="about-k">Runtime</span><span id="aboutEngineVal" class="about-v" style="font-family:monospace;">TypeScript</span></div>
@@ -1963,10 +1963,10 @@
     const DAILY_BOARD_STORAGE_KEY = "blood_dash_daily_board_v1";
     const WALLET_STORAGE_KEY = "blood_dash_wallet_v1";
     const TIP_RECHARGE_MS = 15 * 60 * 1000;
-    const APP_VERSION = "v2.4.0 - 3ed9977";
+    const APP_VERSION = "v2.4.0 - 0d3f887";
     const APP_SEMVER = "2.4.0";
-    const APP_COMMIT = "3ed9977";
-    const BUILD_DATE = "2027.01.02 - 15:26";
+    const APP_COMMIT = "0d3f887";
+    const BUILD_DATE = "2027.01.02 - 15:33";
     window.APP_VERSION = APP_VERSION;
     window.APP_SEMVER = APP_SEMVER;
     window.APP_COMMIT = APP_COMMIT;
@@ -4583,10 +4583,19 @@
       }
       if (linked && oBan) oBan.classList.add("is-hidden");
     }
+    function skinIdToKey(id) {
+      const s = RuneDashEngine.getSkinById(id);
+      return s ? s.key : "classic";
+    }
+    function skinKeyToId(key) {
+      const s = RuneDashEngine.SKINS.find((x) => x.key === key);
+      return s ? s.id : 0;
+    }
     function buildCloudUserPayload() {
       const tipSt = loadTipState();
       const strSt = loadDailyStreakRaw();
       const cos = loadCosmetics();
+      const w = loadWallet();
       return {
         nickname: String(lastUsedNickname || "").slice(0, 16),
         tips: Math.max(0, Math.min(5, tipSt.tips | 0)),
@@ -4594,8 +4603,11 @@
         streakCount: Math.max(0, Math.min(10000, strSt.count | 0)),
         streakLastDate: /^\d{4}-\d{2}-\d{2}$/.test(strSt.lastDate) ? strSt.lastDate : "",
         linkBonusClaimed: Boolean(cloudProfile.linkBonusClaimed),
-        skinId: cos.skinId,
+        skinId: skinIdToKey(w.equippedSkin),
         trailId: cos.trailId,
+        silver: w.silver,
+        gold: w.gold,
+        ownedSkins: w.ownedSkins.map(skinIdToKey),
         settings: {
           masterVol: userSettings.masterVol,
           musicVol: userSettings.musicVol,
@@ -4662,14 +4674,11 @@
             } catch (_) {}
           }
         }
-        if (Number.isFinite(data.skinId) || Number.isFinite(data.trailId) || Number.isFinite(data.silver) || Number.isFinite(data.gold) || Array.isArray(data.ownedSkins)) {
+        if (typeof data.skinId === "string" || Number.isFinite(data.silver) || Number.isFinite(data.gold) || Array.isArray(data.ownedSkins)) {
           const curW = loadWallet();
-          const cloudSkin = Number.isFinite(data.skinId) ? Math.max(0, Math.min(100, Number(data.skinId) | 0)) : curW.equippedSkin;
-          const mergedOwned = Array.from(new Set([
-            ...curW.ownedSkins,
-            ...(Array.isArray(data.ownedSkins) ? data.ownedSkins : []),
-            cloudSkin
-          ]));
+          const cloudSkin = typeof data.skinId === "string" ? skinKeyToId(data.skinId) : curW.equippedSkin;
+          const cloudOwned = Array.isArray(data.ownedSkins) ? data.ownedSkins.map(skinKeyToId) : [];
+          const mergedOwned = Array.from(new Set([...curW.ownedSkins, ...cloudOwned, cloudSkin]));
           saveCosmetics({
             skinId: cloudSkin,
             trailId: Math.max(0, Math.min(100, Number(data.trailId) | 0))
@@ -5826,7 +5835,7 @@
         if (dS > 0 || dG > 0) {
           lastEngineCoins = { silver: cNow.silver, gold: cNow.gold };
           const curW = loadWallet();
-          saveWallet({ ...curW, silver: curW.silver + dS, gold: curW.gold + dG }, false);
+          saveWallet({ ...curW, silver: curW.silver + dS, gold: curW.gold + dG }, true);
           if (dG > 0) { spawnScorePopup(`+${dG} 🪙`, px, py - 0.35, "#facc15"); playUiClick(1040); }
           else if (dS > 0) { spawnScorePopup(`+${dS} ●`, px, py - 0.3, "#e2e8f0"); playUiClick(820); }
         }

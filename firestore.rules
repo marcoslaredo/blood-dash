@@ -37,7 +37,8 @@ service cloud.firestore {
     function isValidUserDoc(data) {
       return data.keys().hasOnly([
           'nickname', 'tips', 'nextTipAt', 'streakCount', 'streakLastDate',
-          'linkBonusClaimed', 'skinId', 'trailId', 'settings', 'updatedAt'
+          'linkBonusClaimed', 'skinId', 'trailId', 'silver', 'gold', 'ownedSkins',
+          'settings', 'updatedAt'
         ])
         && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 16))
         && (!('tips' in data) || (data.tips is int && data.tips >= 0 && data.tips <= 5))
@@ -45,8 +46,11 @@ service cloud.firestore {
         && (!('streakCount' in data) || (data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 10000))
         && (!('streakLastDate' in data) || (data.streakLastDate is string && (data.streakLastDate == '' || data.streakLastDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))))
         && (!('linkBonusClaimed' in data) || data.linkBonusClaimed is bool)
-        && (!('skinId' in data) || (data.skinId is int && data.skinId >= 0 && data.skinId <= 100))
+        && (!('skinId' in data) || (data.skinId is string && data.skinId.size() <= 64))
         && (!('trailId' in data) || (data.trailId is int && data.trailId >= 0 && data.trailId <= 100))
+        && (!('silver' in data) || (data.silver is int && data.silver >= 0))
+        && (!('gold' in data) || (data.gold is int && data.gold >= 0))
+        && (!('ownedSkins' in data) || (data.ownedSkins is list && data.ownedSkins.size() <= 100))
         && (!('settings' in data) || (
           data.settings is map
           && data.settings.keys().hasOnly([
