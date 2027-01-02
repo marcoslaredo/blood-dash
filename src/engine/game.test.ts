@@ -639,10 +639,24 @@ test("11. silver and gold coins spawn deterministically and increment balance + 
   assert.ok((g.sfx_flags & SFX_COIN_GOLD) !== 0);
 });
 
-test("12. skin shop validates purchases (insufficient funds, already owned) and equips skins", () => {
+test("12. skin shop exposes 25 skins with 1G=5S pricing, validates purchases, and equips skins", () => {
   const initial = normalizeWallet(null);
   assert.deepEqual(initial, { silver: 0, gold: 0, ownedSkins: [0], equippedSkin: 0 });
-  assert.ok(SKINS.length >= 6);
+  assert.equal(SKINS.length, 25);
+  for (const s of SKINS) {
+    if (s.id === 0) {
+      assert.equal(s.currency, "free");
+      assert.equal(s.price, 0);
+    } else {
+      assert.ok(s.primary && s.primary.startsWith("#"));
+      if (s.currency === "silver") {
+        assert.ok(s.price >= 15 && s.price <= 35 && s.price % 5 === 0);
+      } else {
+        assert.equal(s.currency, "gold");
+        assert.ok(s.price >= 3 && s.price <= 7);
+      }
+    }
+  }
 
   // Insufficient silver
   const failSilver = purchaseSkin(initial, 1);
@@ -655,7 +669,7 @@ test("12. skin shop validates purchases (insufficient funds, already owned) and 
   assert.equal(failEquip.ok, false);
   assert.equal(failEquip.reason, "not_owned");
 
-  // Purchase silver skin succeeds and auto-equips
+  // Purchase silver skin (15S) succeeds and auto-equips
   const funded = normalizeWallet({ silver: 20, gold: 10, ownedSkins: [0], equippedSkin: 0 });
   const buySilver = purchaseSkin(funded, 1);
   assert.equal(buySilver.ok, true);
@@ -669,14 +683,23 @@ test("12. skin shop validates purchases (insufficient funds, already owned) and 
   assert.equal(buyAgain.reason, "already_owned");
   assert.equal(buyAgain.wallet.silver, 5);
 
-  // Purchase gold skin succeeds
+  // Purchase gold skin (id 4 = Amethyst, 5G) succeeds
   const buyGold = purchaseSkin(buySilver.wallet, 4);
   assert.equal(buyGold.ok, true);
-  assert.equal(buyGold.wallet.gold, 2);
+  assert.equal(buyGold.wallet.gold, 5);
   assert.equal(buyGold.wallet.equippedSkin, 4);
 
+  // Purchase 25th skin (id 24 = Celestial, 7G) fails with 5G, succeeds with 7G
+  const fail24 = purchaseSkin(buyGold.wallet, 24);
+  assert.equal(fail24.ok, false);
+  assert.equal(fail24.reason, "insufficient_funds");
+  const buy24 = purchaseSkin({ ...buyGold.wallet, gold: 7 }, 24);
+  assert.equal(buy24.ok, true);
+  assert.equal(buy24.wallet.gold, 0);
+  assert.equal(buy24.wallet.equippedSkin, 24);
+
   // Equip back to starter skin
-  const eqClassic = equipSkin(buyGold.wallet, 0);
+  const eqClassic = equipSkin(buy24.wallet, 0);
   assert.equal(eqClassic.ok, true);
   assert.equal(eqClassic.wallet.equippedSkin, 0);
 });

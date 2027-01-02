@@ -1807,7 +1807,7 @@
           <button id="btnCloseShop" type="button" class="theme-btn" aria-label="Close">✕</button>
         </div>
       </div>
-      <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+      <div id="shopGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; max-height:58vh; overflow-y:auto; padding-inline-end:2px;"></div>
     </div>
   </div>
 
@@ -4505,8 +4505,8 @@
         const owned = w.ownedSkins.includes(skin.id);
         const equipped = w.equippedSkin === skin.id;
         const canAfford = skin.currency === "free" || (skin.currency === "silver" ? w.silver >= skin.price : w.gold >= skin.price);
-        const name = (tr.skinNames && tr.skinNames[skin.key]) || skin.key;
-        const swatchBg = skin.body || "linear-gradient(135deg,#22d3ee,#f59e0b)";
+        const name = (tr.skinNames && tr.skinNames[skin.key]) || skin.label || skin.key;
+        const swatchBg = skin.primary || skin.body || "linear-gradient(135deg,#22d3ee,#f59e0b)";
         const card = document.createElement("div");
         card.style.cssText = `padding:9px; border-radius:12px; background:var(--glass); border:1.5px solid ${equipped ? "#10b981" : "var(--glass-border)"}; display:flex; flex-direction:column; align-items:center; gap:6px;`;
         const priceHtml = owned
@@ -6737,7 +6737,8 @@
 
       const nPart = snap[pos++], partStart = pos; pos += nPart * 5;
       const nTrail = snap[pos++];
-      const trailCol = feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#f59e0b" : pal.playerGlow);
+      const skinTrailCol = eqSkin && (eqSkin.primary || eqSkin.body);
+      const trailCol = skinTrailCol || (feverLevel >= 3 ? "#fb7185" : (feverLevel >= 2 ? "#f59e0b" : pal.playerGlow));
       for (let t = 0; t < nTrail; t++) {
         const tx = (snap[pos] / 1000 + 0.5) * cellW, ty = (snap[pos + 1] / 1000 + 0.5) * cellH;
         const alpha = Math.max(0, Math.min(1, snap[pos + 2] / 1000)); pos += 3;
