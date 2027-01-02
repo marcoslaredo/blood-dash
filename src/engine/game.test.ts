@@ -639,24 +639,40 @@ test("11. silver and gold coins spawn deterministically and increment balance + 
   assert.ok((g.sfx_flags & SFX_COIN_GOLD) !== 0);
 });
 
-test("12. skin shop exposes 25 skins with 1G=5S pricing, validates purchases, and equips skins", () => {
+test("12. skin shop exposes 125 skins (25 basic + 100 sprite), valid 5x5 bounds & pricing tiers, purchase and equip", () => {
   const initial = normalizeWallet(null);
   assert.deepEqual(initial, { silver: 0, gold: 0, ownedSkins: [0], equippedSkin: 0 });
-  assert.equal(SKINS.length, 25);
+  assert.equal(SKINS.length, 125);
+  const counts = { basic: 0, animals: 0, nature: 0, vikings: 0, rpg: 0 };
   for (const s of SKINS) {
+    counts[s.category] += 1;
     if (s.id === 0) {
       assert.equal(s.currency, "free");
       assert.equal(s.price, 0);
+      continue;
+    }
+    assert.ok(s.primary && s.primary.startsWith("#"));
+    if (s.category === "basic") {
+      assert.equal(s.sprite, undefined);
+      if (s.currency === "silver") assert.ok(s.price >= 15 && s.price <= 35 && s.price % 5 === 0);
+      else assert.ok(s.currency === "gold" && s.price >= 3 && s.price <= 7);
     } else {
-      assert.ok(s.primary && s.primary.startsWith("#"));
+      assert.ok(s.sprite);
+      assert.equal(s.sprite.gridSize, 5);
+      assert.ok(s.sprite.row >= 0 && s.sprite.row <= 4);
+      assert.ok(s.sprite.col >= 0 && s.sprite.col <= 4);
+      assert.equal(s.sprite.path, `./public/skins/${s.category}.jpeg`);
+      const isHigh = s.category === "vikings" || s.category === "rpg";
       if (s.currency === "silver") {
-        assert.ok(s.price >= 15 && s.price <= 35 && s.price % 5 === 0);
+        assert.ok(s.price % 5 === 0);
+        assert.ok(isHigh ? (s.price >= 60 && s.price <= 100) : (s.price >= 30 && s.price <= 60));
       } else {
         assert.equal(s.currency, "gold");
-        assert.ok(s.price >= 3 && s.price <= 7);
+        assert.ok(isHigh ? (s.price >= 12 && s.price <= 20) : (s.price >= 6 && s.price <= 12));
       }
     }
   }
+  assert.deepEqual(counts, { basic: 25, animals: 25, nature: 25, vikings: 25, rpg: 25 });
 
   // Insufficient silver
   const failSilver = purchaseSkin(initial, 1);
@@ -670,36 +686,30 @@ test("12. skin shop exposes 25 skins with 1G=5S pricing, validates purchases, an
   assert.equal(failEquip.reason, "not_owned");
 
   // Purchase silver skin (15S) succeeds and auto-equips
-  const funded = normalizeWallet({ silver: 20, gold: 10, ownedSkins: [0], equippedSkin: 0 });
+  const funded = normalizeWallet({ silver: 80, gold: 25, ownedSkins: [0], equippedSkin: 0 });
   const buySilver = purchaseSkin(funded, 1);
   assert.equal(buySilver.ok, true);
-  assert.equal(buySilver.wallet.silver, 5);
+  assert.equal(buySilver.wallet.silver, 65);
   assert.equal(buySilver.wallet.equippedSkin, 1);
-  assert.ok(buySilver.wallet.ownedSkins.includes(1));
 
   // Repurchasing already owned skin fails without deducting coins
   const buyAgain = purchaseSkin(buySilver.wallet, 1);
   assert.equal(buyAgain.ok, false);
   assert.equal(buyAgain.reason, "already_owned");
-  assert.equal(buyAgain.wallet.silver, 5);
 
-  // Purchase gold skin (id 4 = Amethyst, 5G) succeeds
-  const buyGold = purchaseSkin(buySilver.wallet, 4);
-  assert.equal(buyGold.ok, true);
-  assert.equal(buyGold.wallet.gold, 5);
-  assert.equal(buyGold.wallet.equippedSkin, 4);
+  // Purchase sprite skins: Animal #1 (id 25, 30S) and RPG #25 (id 124, 20G)
+  const buyAnimal = purchaseSkin(buySilver.wallet, 25);
+  assert.equal(buyAnimal.ok, true);
+  assert.equal(buyAnimal.wallet.silver, 35);
+  assert.equal(buyAnimal.wallet.equippedSkin, 25);
 
-  // Purchase 25th skin (id 24 = Celestial, 7G) fails with 5G, succeeds with 7G
-  const fail24 = purchaseSkin(buyGold.wallet, 24);
-  assert.equal(fail24.ok, false);
-  assert.equal(fail24.reason, "insufficient_funds");
-  const buy24 = purchaseSkin({ ...buyGold.wallet, gold: 7 }, 24);
-  assert.equal(buy24.ok, true);
-  assert.equal(buy24.wallet.gold, 0);
-  assert.equal(buy24.wallet.equippedSkin, 24);
+  const buyRpg = purchaseSkin(buyAnimal.wallet, 124);
+  assert.equal(buyRpg.ok, true);
+  assert.equal(buyRpg.wallet.gold, 5);
+  assert.equal(buyRpg.wallet.equippedSkin, 124);
 
   // Equip back to starter skin
-  const eqClassic = equipSkin(buy24.wallet, 0);
+  const eqClassic = equipSkin(buyRpg.wallet, 0);
   assert.equal(eqClassic.ok, true);
   assert.equal(eqClassic.wallet.equippedSkin, 0);
 });

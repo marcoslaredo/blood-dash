@@ -10,5 +10,6 @@
 build/
 node_modules/
 api/node_modules/
+web/public/
 firebase-applet-config.json
 .firebaserc
