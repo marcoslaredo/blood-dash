@@ -5431,6 +5431,7 @@
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (wallWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeWallWarn(); } return; }
+      if (bossWarnOpen) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeBossWarnModal(); } return; }
       if (nickModalOpen) { if (e.key === "Escape") closeNickRestartModal(); return; }
       if (settingsOpen) { if (e.key === "Escape") closeSettingsModal(); return; }
       if (scoresOpen) { if (e.key === "Escape") closeScoresModal(); return; }
